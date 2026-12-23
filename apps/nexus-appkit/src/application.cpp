@@ -67,9 +67,9 @@ void nexus::ensureIconTheme()
     if (!QIcon::themeName().isEmpty() && QIcon::themeName() != "hicolor"_L1) {
         return;
     }
-    QIcon::setThemeSearchPaths(QIcon::themeSearchPaths() +
-                               QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, u"icons"_s,
-                                                         QStandardPaths::LocateDirectory));
+    QIcon::setThemeSearchPaths(
+        QIcon::themeSearchPaths() +
+        QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, u"icons"_s, QStandardPaths::LocateDirectory));
     QIcon::setThemeName(u"breeze"_s);
 }
 
