@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS Dock
+Comment=Dock with pinned and running applications
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/nexus-dock
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_virtual_desktop_management,org_kde_plasma_activation_feedback

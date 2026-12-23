@@ -9,7 +9,7 @@ COPY tools/packages /tmp/packages
 RUN set -eu; \
     apt-get update; \
     sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
-        /tmp/packages/desktop.txt /tmp/packages/checks.txt /tmp/packages/iso.txt \
+        /tmp/packages/desktop.txt /tmp/packages/apps.txt /tmp/packages/checks.txt /tmp/packages/iso.txt \
         | DEBIAN_FRONTEND=noninteractive xargs apt-get install -y --no-install-recommends; \
     rm -rf /var/lib/apt/lists/* /tmp/packages
 
