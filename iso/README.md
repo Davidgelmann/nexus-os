@@ -35,9 +35,17 @@ tools/container.sh --iso tests/iso/reproducible-rootfs.sh
 
 Results go to `iso/output`, which Git ignores.
 
+The test builds twice, on two simulated hosts that differ in host name, DNS
+settings, umask, time zone, locale, home directory, `TMPDIR` and output path.
+It fails if the archives differ or contain a value from either host.
+
+The image has no `/etc/hostname` and no `/etc/resolv.conf`, and its
+`/etc/machine-id` is empty. Each installed or live system has to get its own.
+
 ## Known limitations
 
 - The root filesystem has no kernel, boot loader or desktop. It cannot boot.
-- Reproducibility is tested on one machine with two builds, not across
-  different hosts.
+- The test runs on one machine, so both builds share the kernel, clock, CPU
+  and container image. Identical archives from two different machines are not
+  confirmed yet. Compare the checksum with the one in the CI log.
 - Files in `iso/output` belong to root, because the container runs as root.

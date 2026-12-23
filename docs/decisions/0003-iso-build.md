@@ -19,7 +19,12 @@ The normal Ubuntu archive changes daily, so it cannot provide that.
    Ubuntu's signed `shim` and GRUB for UEFI, and GRUB for BIOS.
 4. **Environment:** builds run in the project container, which needs the
    `SYS_ADMIN` capability to mount `/proc` in the new root filesystem.
-5. **Proof:** a test builds twice and compares the results byte by byte.
+5. **No host state:** the build clears the caller's environment except for
+   proxies and `TMPDIR`, fixes umask, locale and time zone, and removes the
+   `/etc/hostname` and `/etc/resolv.conf` that `mmdebstrap` copies from the
+   build host. Both stay absent, and `/etc/machine-id` stays empty.
+6. **Proof:** a test builds twice, with different host settings, compares the
+   results byte by byte and searches them for values from the hosts.
 
 ## Alternatives
 
@@ -36,9 +41,22 @@ The normal Ubuntu archive changes daily, so it cannot provide that.
   Phase 2 has to write those APT sources.
 - Snapshots have no security fixes made after their date. Move the snapshot
   forward before each release.
+- Phase 2 has to set the host name and `/etc/resolv.conf` in the live session
+  and the installed system.
 - An identical image also needs a fixed container image. Phase 8 should pin it.
 
 ## Verification
 
-`tests/iso/reproducible-rootfs.sh` passed on 23 December 2026. Both builds of
-the base root filesystem were identical.
+The first version of `tests/iso/reproducible-rootfs.sh` passed on 23 December
+2026, but it built twice on the same host. Comparing its checksum with the one
+from CI showed that two machines produced different archives from the same
+packages. The builder's `/etc/hostname` and `/etc/resolv.conf` were in the
+image.
+
+The test now simulates two hosts. On 23 December 2026 it failed with the old
+build script, where only those two files differed, and passed with the
+corrected one. A separate build with an earlier snapshot time showed no trace
+of the build machine's clock in file times or `/etc/shadow`.
+
+This does not prove that two real machines give the same archive. That needs a
+new comparison with CI.
