@@ -20,6 +20,11 @@ QString reducedMotionKey()
     return QStringLiteral("appearance/reducedMotion");
 }
 
+QString reducedTransparencyKey()
+{
+    return QStringLiteral("appearance/reducedTransparency");
+}
+
 } // namespace
 
 AppearanceSettings::AppearanceSettings(QObject *parent)
@@ -35,13 +40,22 @@ AppearanceSettings::AppearanceSettings(QObject *parent)
             qCWarning(lcAppearance) << "Ignoring unknown colour mode" << storedMode;
         }
     }
-    // QVariant::toBool() would read any other text as true.
-    const QString storedMotion = m_settings.value(reducedMotionKey(), false).toString();
-    if (storedMotion == "true"_L1 || storedMotion == "1"_L1) {
-        m_reducedMotion = true;
-    } else if (storedMotion != "false"_L1 && storedMotion != "0"_L1) {
-        qCWarning(lcAppearance) << "Ignoring unknown reduced motion value" << storedMotion;
+    m_reducedMotion = storedFlag(reducedMotionKey());
+    m_reducedTransparency = storedFlag(reducedTransparencyKey());
+}
+
+/// Reads a switch that is off by default. QVariant::toBool() would read any
+/// unknown text as true.
+bool AppearanceSettings::storedFlag(const QString &key) const
+{
+    const QString stored = m_settings.value(key, false).toString();
+    if (stored == "true"_L1 || stored == "1"_L1) {
+        return true;
     }
+    if (stored != "false"_L1 && stored != "0"_L1) {
+        qCWarning(lcAppearance) << "Ignoring unknown value of" << key << stored;
+    }
+    return false;
 }
 
 void AppearanceSettings::setColorMode(ColorMode mode)
@@ -67,6 +81,16 @@ void AppearanceSettings::setReducedMotion(bool reduced)
     m_reducedMotion = reduced;
     store(reducedMotionKey(), reduced);
     Q_EMIT reducedMotionChanged();
+}
+
+void AppearanceSettings::setReducedTransparency(bool reduced)
+{
+    if (m_reducedTransparency == reduced) {
+        return;
+    }
+    m_reducedTransparency = reduced;
+    store(reducedTransparencyKey(), reduced);
+    Q_EMIT reducedTransparencyChanged();
 }
 
 void AppearanceSettings::store(const QString &key, const QVariant &value)
