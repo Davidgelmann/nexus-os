@@ -26,12 +26,20 @@ Rectangle {
     implicitWidth: row.implicitWidth + 2 * Theme.spaceXs
     implicitHeight: Theme.controlHeight + 2 * Theme.spaceXs
     radius: Theme.radiusMd + Theme.spaceXs
-    color: Theme.colors.background
+    color: Qt.alpha(Theme.colors.background, 0.6)
     border.width: 1
     border.color: Theme.colors.border
 
     Accessible.role: Accessible.Grouping
     Accessible.name: accessibleName
+
+    SelectionPill {
+        objectName: "selectionPill"
+        offset: Qt.point(row.x, row.y)
+        tint: Theme.colors.accent
+        solidColor: Theme.colors.accent
+        target: repeater.count > 0 ? repeater.itemAt(root.options.findIndex(option => option.value === root.currentValue)) : null
+    }
 
     RowLayout {
         id: row
@@ -54,7 +62,7 @@ Rectangle {
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                implicitWidth: contentItem.implicitWidth + 2 * Theme.spaceMd
+                implicitWidth: Math.ceil(metrics.advanceWidth) + 2 * Theme.spaceMd
                 text: modelData.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
@@ -71,9 +79,35 @@ Rectangle {
                 Keys.onLeftPressed: root.selectAt(index - 1)
                 Keys.onRightPressed: root.selectAt(index + 1)
 
+                scale: segment.pressed && !Theme.reducedMotion ? 0.97 : 1
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.durationNormal
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.easeSpring
+                    }
+                }
+
+                // Selected text is heavier. Reserving that width keeps the layout still.
+                TextMetrics {
+                    id: metrics
+
+                    font.family: segment.font.family
+                    font.pixelSize: segment.font.pixelSize
+                    font.weight: Font.DemiBold
+                    text: segment.text
+                }
+
                 background: Rectangle {
                     radius: Theme.radiusMd
-                    color: segment.current ? Theme.colors.accent : segment.hovered ? Theme.colors.surfaceHover : "transparent"
+                    color: Qt.alpha(Theme.colors.surfaceHover, segment.hovered && !segment.current ? 0.7 : 0)
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.durationFast
+                        }
+                    }
 
                     FocusRing {
                         shown: segment.visualFocus
@@ -88,6 +122,12 @@ Rectangle {
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.durationNormal
+                        }
+                    }
                 }
             }
         }

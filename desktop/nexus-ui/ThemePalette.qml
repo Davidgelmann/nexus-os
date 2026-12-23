@@ -14,4 +14,16 @@ QtObject {
     required property color onAccent
     required property color accentSubtle
     required property color focus
+
+    // Glass. The tint's alpha decides how much of the backdrop shows through,
+    // so it also decides whether text on glass stays readable.
+    required property color glassTint
+    required property color glassRim
+    required property color glassShadow
+
+    // Wallpaper. The first colour is the ground, the others are the ribbons.
+    required property color wallpaperBase
+    required property color wallpaperPrimary
+    required property color wallpaperSecondary
+    required property color wallpaperHighlight
 }
