@@ -1,4 +1,42 @@
 nexus_add_shell_component(NAME launcher MODULE Launcher
+    SOURCES
+        src/appcatalog.cpp
+        src/appcatalog.h
+        src/appentry.cpp
+        src/appentry.h
+        src/applistmodel.cpp
+        src/applistmodel.h
+        src/calculator.cpp
+        src/calculator.h
+        src/launcheractions.cpp
+        src/launcheractions.h
+        src/launchershortcut.cpp
+        src/launchershortcut.h
+        src/roundpicture.cpp
+        src/roundpicture.h
+        src/searchmodel.cpp
+        src/searchmodel.h
+        src/searchquery.cpp
+        src/searchquery.h
+        src/usagestore.cpp
+        src/usagestore.h
+        src/userinfo.cpp
+        src/userinfo.h
     QML_FILES
+        qml/AppGrid.qml
+        qml/AppMenu.qml
+        qml/AppTile.qml
+        qml/CategoryBar.qml
+        qml/LauncherCard.qml
         qml/Main.qml
+        qml/MessageBar.qml
+        qml/QuietButton.qml
+        qml/ResultList.qml
+        qml/SearchField.qml
+        qml/UserBadge.qml
+    LIBRARIES
+        KF6::CoreAddons
+        KF6::GlobalAccel
+        KF6::KIOGui
+        KF6::Service
 )
