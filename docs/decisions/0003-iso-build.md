@@ -58,5 +58,7 @@ build script, where only those two files differed, and passed with the
 corrected one. A separate build with an earlier snapshot time showed no trace
 of the build machine's clock in file times or `/etc/shadow`.
 
-This does not prove that two real machines give the same archive. That needs a
-new comparison with CI.
+After the fix, the cloud build machine and a GitHub runner produced the same
+archive from commit `4984c1b`, with SHA-256 `f991c05f...30fff772`
+([CI run](https://github.com/Davidgelmann/nexus-os/actions/runs/51452725289)).
+Both used the same container definition within an hour of each other.

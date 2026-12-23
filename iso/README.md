@@ -46,6 +46,6 @@ The image has no `/etc/hostname` and no `/etc/resolv.conf`, and its
 
 - The root filesystem has no kernel, boot loader or desktop. It cannot boot.
 - The test runs on one machine, so both builds share the kernel, clock, CPU
-  and container image. Identical archives from two different machines are not
-  confirmed yet. Compare the checksum with the one in the CI log.
+  and container image. Two machines gave the same archive once, on 23 December
+  2026. No automatic check compares machines.
 - Files in `iso/output` belong to root, because the container runs as root.

@@ -11,7 +11,7 @@ are not skipped.
 - [x] Qt 6/QML prototype with theme, both colour modes and navigation
 - [x] Unit tests, formatting, static analysis and CI
 - [x] Root filesystem from a pinned snapshot as the start of the ISO pipeline
-- [ ] Root filesystem confirmed identical on two different machines
+- [x] Root filesystem confirmed identical on two different machines
 
 **Exit:** all checks pass locally and in CI, and the prototype shows its first
 frame under KWin.
