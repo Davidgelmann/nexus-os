@@ -5,13 +5,16 @@
 1. Create a branch from `main`: `feature/...`, `fix/...` or `docs/...`.
 2. Make focused commits. Start the subject with a verb: "Add dock autohide".
 3. Run `tools/container.sh tools/validate-build.sh`. Every line must say PASS.
+   If you changed `iso/`, also run
+   `tools/container.sh --iso tests/iso/reproducible-rootfs.sh`.
 4. Open a pull request. CI must pass before it merges.
 
 `main` stays buildable. Do not commit to it directly.
 
 ## Code rules
 
-- **C++:** C++20, formatted by `clang-format`. Warnings are errors.
+- **C++:** C++20, formatted by `clang-format`. Compiler and `clang-tidy` warnings
+  are errors.
 - **QML:** formatted by `qmlformat`, no `qmllint` warnings. Take colours, sizes
   and durations from `Theme`. Every control works from the keyboard.
 - **Shell:** Bash with `set -euo pipefail`, passing `shellcheck` and `shfmt`.
@@ -29,7 +32,8 @@ Add a new one that supersedes them.
 
 ## Structure
 
-The layout follows the project plan with these additions:
+The layout follows the original project plan, which is not in this repository,
+with these additions:
 
 | Addition | Reason |
 | --- | --- |

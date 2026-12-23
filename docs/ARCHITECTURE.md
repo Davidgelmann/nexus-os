@@ -46,9 +46,11 @@ Read from the Ubuntu archive on 23 December 2026:
    their function, including accessibility.
 
 Separate processes mean that a crash in the dock does not take down the panel.
-systemd user units restart them.
+systemd user units will restart them.
 
 ## Processes and rights
+
+This is the target. The prototype runs as the user and uses no D-Bus service.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |
@@ -64,7 +66,7 @@ No graphical program runs as root.
 - `Nexus.UI`, the shared QML design module
 - `nexus-shell`, a prototype window that uses it
 - the `rootfs` build stage
-- checks, tests and CI
+- the development container, scripts, checks, tests and CI
 
 Everything else in this document is a plan.
 

@@ -14,12 +14,16 @@ before committing.
   `resolute-updates`.
 - The archive also has `calamares-settings-ubuntu-common` and settings packages
   for Kubuntu and Lubuntu. These show working configurations on this base.
-- Bugs were reported against it while 26.04 was in development, among them a
-  crash in Kubuntu's installer and a failure when running `dracut`. We have not
-  checked whether each one is fixed.
-- In May 2025, a proposal on Ubuntu's Technical Board list asked all flavours to
-  move to Ubuntu's own installer. Flavour developers objected. Calamares may get
-  less attention in Ubuntu later.
+- Installer bugs were reported while 26.04 was in development. We have not
+  checked whether these two are fixed:
+  - An installer crash on Kubuntu. A developer traced it to
+    `calamares-settings-ubuntu` and `livecd-rootfs` being out of step, not to
+    Calamares itself. NEXUS does not use `livecd-rootfs`, so the packaged
+    settings may not fit our image unchanged.
+  - A failure when running `dracut` on Lubuntu.
+- In May 2025, Ubuntu's Technical Board list discussed a request that all
+  flavours move to Ubuntu's own installer. Flavour developers objected.
+  Calamares may get less attention in Ubuntu later.
 
 ## Proposal
 
@@ -40,6 +44,6 @@ Canonical's image layout and is harder to rebrand.
 ## Sources
 
 - [calamares-settings-ubuntu on Launchpad](https://launchpad.net/ubuntu/+source/calamares-settings-ubuntu)
-- [Kubuntu 26.04 installer crash, bug 2143930](https://lists.snapcraft.io/archives/foundations-bugs/2026-March/546635.html)
-- [dracut failure, bug 2142456](https://lists.snapcraft.io/archives/lubuntu-devel/2026-February/002199.html)
-- [Technical Board discussion, May 2025](https://lists.snapcraft.io/archives/technical-board/2025-May/003027.html)
+- [Kubuntu 26.04 installer crash, bug 2143930](https://lists.ubuntu.com/archives/foundations-bugs/2026-March/546633.html)
+- [dracut failure, bug 2142456](https://lists.ubuntu.com/archives/lubuntu-devel/2026-February/002199.html)
+- [Technical Board discussion, May 2025](https://lists.ubuntu.com/archives/technical-board/2025-May/003024.html)

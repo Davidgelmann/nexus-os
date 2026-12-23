@@ -9,7 +9,7 @@ is the source of truth. `Theme.qml` holds sizes and durations, and
 ## Principles
 
 1. **Quiet surfaces, one accent.** Neutral greys carry the layout. Teal marks
-   the selected or active element and nothing else.
+   the selected, active or focused element and nothing else.
 2. **Readable first.** Text meets WCAG AA contrast in both modes. A unit test
    measures it.
 3. **Keyboard equal to mouse.** Every control has a visible focus ring.
@@ -19,15 +19,15 @@ is the source of truth. `Theme.qml` holds sizes and durations, and
 
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `background` | `#f3f5f6` | `#0f1416` | Window |
+| `background` | `#f3f5f6` | `#0f1416` | Window, segmented control |
 | `surface` | `#ffffff` | `#182023` | Cards, side bar |
-| `surfaceHover` | `#e8ecee` | `#222c30` | Hovered items |
+| `surfaceHover` | `#e8ecee` | `#222c30` | Hovered items, switches that are off |
 | `border` | `#d5dcdf` | `#2c383d` | Decorative outlines |
 | `controlBorder` | `#74838a` | `#73848b` | Outlines that identify a control |
 | `textPrimary` | `#12191c` | `#edf2f3` | Main text |
 | `textSecondary` | `#4d5b61` | `#a5b3b9` | Supporting text |
 | `accent` | `#0b6e69` | `#56cfc4` | Selection, active state |
-| `onAccent` | `#ffffff` | `#06201e` | Text on accent |
+| `onAccent` | `#ffffff` | `#06201e` | Text and switch knob on accent |
 | `accentSubtle` | `#d9eeec` | `#173a38` | Selected navigation item |
 | `focus` | `#0b6e69` | `#56cfc4` | Focus ring |
 
@@ -55,11 +55,24 @@ missing.
 | `controlHeight` | 40 px |
 | `durationFast`, `durationNormal` | 120, 200 ms, or 0 with Reduce motion |
 
-## Controls
+`radiusSm`, `fontCaption` and `durationNormal` are defined but not used yet.
 
-`NexusLabel`, `NexusCard`, `NexusPage`, `NexusSwitch`, `SegmentedControl`,
-`NavigationItem`, `NavigationBar` and `FocusRing`. They are built on Qt Quick
-Templates, so Qt supplies behaviour and NEXUS supplies the look.
+## Components
+
+| Group | Types | Built on |
+| --- | --- | --- |
+| Controls | `NexusSwitch`, `NavigationItem`, the buttons in `SegmentedControl` | Qt Quick Templates |
+| Containers | `NexusCard`, `NexusPage`, `NavigationBar`, `SegmentedControl` | Qt Quick and Qt Quick Layouts |
+| Basic parts | `NexusLabel`, `FocusRing` | Qt Quick |
+
+For the controls, Qt supplies the behaviour and NEXUS supplies the look. Arrow
+keys in `NavigationBar`, `SegmentedControl` and `NexusPage` are NEXUS code.
+
+## Known limitations
+
+- Reduce motion is a NEXUS setting. The desktop's own setting is not read.
+- The outline of `SegmentedControl` uses the decorative `border` colour. The
+  selected option is marked by the accent colour and heavier text.
 
 ## Not decided yet
 

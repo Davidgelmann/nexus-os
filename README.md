@@ -1,14 +1,14 @@
 # NEXUS OS
 
-NEXUS OS is a Linux distribution in early development, based on Ubuntu 26.04
-LTS with KDE Plasma, KWin and Wayland. The goal is a complete desktop operating
-system with its own interface, installer and image.
+NEXUS OS is a Linux distribution in early development. It is based on Ubuntu
+26.04 LTS and will use KDE Plasma, KWin and Wayland. The goal is a complete
+desktop operating system with its own interface, installer and image.
 
 **There is nothing to install yet.** Phase 1, the foundation, contains:
 
 - a Qt 6/QML design module and a desktop prototype that runs in a window
 - scripts to check, build and test the project
-- a reproducible Ubuntu base root filesystem, which cannot boot yet
+- a build for an Ubuntu base root filesystem, which cannot boot yet
 
 A bootable image is the goal of Phase 2. See the [roadmap](docs/ROADMAP.md).
 
@@ -25,7 +25,8 @@ tools/container.sh tools/validate-build.sh
 ```
 
 This builds an Ubuntu 26.04 development container, compiles the prototype and
-runs every check. To see the prototype itself, follow
+runs the checks. The root filesystem has a separate test, described in
+[tests/README.md](tests/README.md). To see the prototype itself, follow
 [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Documentation

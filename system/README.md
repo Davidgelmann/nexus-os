@@ -9,7 +9,7 @@ language here. Services wrap existing interfaces instead of replacing them:
 | Folder | Builds on | Phase |
 | --- | --- | --- |
 | `nexus-core/` | Shared Rust types, logging and D-Bus helpers | 3 |
-| `nexus-settings/` | KConfig, `localed`, `timedated` | 4 |
+| `nexus-settings/` | KConfig, `localed`, `timedated` | 3 and 4 |
 | `nexus-update/` | PackageKit or APT, Flatpak, polkit | 4 and 6 |
 | `nexus-hardware/` | udev, UPower, `ubuntu-drivers` | 6 |
 | `nexus-network/` | NetworkManager over D-Bus | 6 |

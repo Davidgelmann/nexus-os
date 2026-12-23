@@ -13,5 +13,5 @@ module.
 | `nexus-welcome/` | First-run introduction |
 | `nexus-control-center/` | Settings, Control Center and Update Center interface |
 
-Until they exist, the image uses KDE's Dolphin, Konsole, Discover and System
-Settings.
+The first images, from Phase 2, will use KDE's Dolphin, Konsole, Discover and
+System Settings.
