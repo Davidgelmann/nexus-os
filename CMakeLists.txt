@@ -20,7 +20,14 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(GNUInstallDirs)
 include(CTest)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+# KDE's modules supply the "KF6" package name used below.
+find_package(ECM 6.22 REQUIRED NO_MODULE)
+list(APPEND CMAKE_MODULE_PATH "${ECM_MODULE_PATH}")
+find_package(KF6 REQUIRED COMPONENTS GlobalAccel KIO Service WindowSystem)
+find_package(LayerShellQt REQUIRED)
+find_package(LibTaskManager REQUIRED)
+find_package(LibNotificationManager REQUIRED)
 qt_standard_project_setup(REQUIRES 6.10)
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 

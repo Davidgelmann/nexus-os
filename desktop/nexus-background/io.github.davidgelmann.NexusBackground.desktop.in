@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS Background
+Comment=Desktop background
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/nexus-background
+NoDisplay=true
