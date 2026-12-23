@@ -1,0 +1,6 @@
+# Smallest root filesystem that has systemd and working APT over HTTPS.
+# The kernel, live-boot support and desktop are added in Phase 2.
+apt
+ca-certificates
+systemd-sysv
+ubuntu-keyring
