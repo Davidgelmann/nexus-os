@@ -56,6 +56,19 @@ cat >"$XDG_CONFIG_HOME/kdeglobals" <<'CONFIG'
 [Icons]
 Theme=breeze
 CONFIG
+# KDE only knows the applications that a menu contains, and KWin looks for the
+# programs it trusts among those. The desktop brings this file, the container
+# has none.
+mkdir -p -- "$XDG_CONFIG_HOME/menus"
+cat >"$XDG_CONFIG_HOME/menus/applications.menu" <<'MENU'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+  <Name>Applications</Name>
+  <DefaultAppDirs/>
+  <DefaultDirectoryDirs/>
+  <Include><All/></Include>
+</Menu>
+MENU
 
 # The server picks a free display number itself.
 exec 3>"$work_dir/display"
