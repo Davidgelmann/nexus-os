@@ -1,0 +1,10 @@
+# Root filesystem and image assembly used by iso/build.sh.
+dosfstools
+grub-common
+grub-efi-amd64-bin
+grub-pc-bin
+mmdebstrap
+mtools
+squashfs-tools
+ubuntu-keyring
+xorriso

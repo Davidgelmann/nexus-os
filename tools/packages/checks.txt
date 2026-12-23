@@ -1,0 +1,9 @@
+# Formatting, static analysis and test tools used by tools/validate-build.sh.
+bats
+clang-format
+clang-tidy
+dbus-daemon
+desktop-file-utils
+kwin-wayland
+shellcheck
+shfmt
