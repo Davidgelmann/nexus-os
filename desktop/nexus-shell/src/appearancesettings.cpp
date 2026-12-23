@@ -3,6 +3,8 @@
 #include <QLoggingCategory>
 #include <QMetaEnum>
 
+using namespace Qt::StringLiterals;
+
 Q_LOGGING_CATEGORY(lcAppearance, "nexus.shell.appearance")
 
 namespace
@@ -33,7 +35,13 @@ AppearanceSettings::AppearanceSettings(QObject *parent)
             qCWarning(lcAppearance) << "Ignoring unknown colour mode" << storedMode;
         }
     }
-    m_reducedMotion = m_settings.value(reducedMotionKey(), false).toBool();
+    // QVariant::toBool() would read any other text as true.
+    const QString storedMotion = m_settings.value(reducedMotionKey(), false).toString();
+    if (storedMotion == "true"_L1 || storedMotion == "1"_L1) {
+        m_reducedMotion = true;
+    } else if (storedMotion != "false"_L1 && storedMotion != "0"_L1) {
+        qCWarning(lcAppearance) << "Ignoring unknown reduced motion value" << storedMotion;
+    }
 }
 
 void AppearanceSettings::setColorMode(ColorMode mode)

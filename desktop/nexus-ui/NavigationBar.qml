@@ -21,6 +21,10 @@ FocusScope {
             target.forceActiveFocus(Qt.TabFocusReason);
     }
 
+    function focusCurrent(): void {
+        moveFocus(items.findIndex(item => item.id === currentId), 0);
+    }
+
     implicitWidth: grid.implicitWidth
     implicitHeight: grid.implicitHeight
 

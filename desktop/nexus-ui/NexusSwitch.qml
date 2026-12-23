@@ -4,8 +4,18 @@ import QtQuick.Templates as T
 T.Switch {
     id: root
 
+    // Qt changes `checked` for an assistive tool without emitting `toggled`, so
+    // the owner would never learn about it.
+    function toggleByUser(): void {
+        toggle();
+        toggled();
+    }
+
+    Accessible.onPressAction: toggleByUser()
+    Accessible.onToggleAction: toggleByUser()
+
     implicitWidth: contentItem.implicitWidth + indicator.width + Theme.spaceMd
-    implicitHeight: Theme.controlHeight
+    implicitHeight: Math.max(Theme.controlHeight, contentItem.implicitHeight)
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
 

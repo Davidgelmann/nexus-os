@@ -50,6 +50,31 @@ private Q_SLOTS:
         QCOMPARE(settings.colorMode(), AppearanceSettings::ColorMode::System);
     }
 
+    void readsStoredReducedMotion_data()
+    {
+        QTest::addColumn<QString>("stored");
+        QTest::addColumn<bool>("expected");
+        QTest::addColumn<bool>("valid");
+        QTest::newRow("true") << "true" << true << true;
+        QTest::newRow("false") << "false" << false << true;
+        QTest::newRow("one") << "1" << true << true;
+        QTest::newRow("zero") << "0" << false << true;
+        QTest::newRow("unknown") << "maybe" << false << false;
+    }
+
+    void readsStoredReducedMotion()
+    {
+        QFETCH(QString, stored);
+        QFETCH(bool, expected);
+        QFETCH(bool, valid);
+        QSettings().setValue("appearance/reducedMotion", stored);
+        if (!valid) {
+            QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Ignoring unknown reduced motion value"));
+        }
+        const AppearanceSettings settings;
+        QCOMPARE(settings.reducedMotion(), expected);
+    }
+
     void rejectsInvalidMode()
     {
         AppearanceSettings settings;

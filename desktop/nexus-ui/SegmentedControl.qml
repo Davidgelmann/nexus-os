@@ -66,6 +66,7 @@ Rectangle {
                 Accessible.name: text
                 Accessible.checkable: true
                 Accessible.checked: current
+                Accessible.onPressAction: click()
 
                 Keys.onLeftPressed: root.selectAt(index - 1)
                 Keys.onRightPressed: root.selectAt(index + 1)

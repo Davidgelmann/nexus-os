@@ -16,6 +16,7 @@ T.AbstractButton {
     Accessible.role: Accessible.PageTab
     Accessible.name: text
     Accessible.selected: current
+    Accessible.onPressAction: click()
 
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()

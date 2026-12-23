@@ -29,7 +29,7 @@ Text {
         }
     }
     textFormat: Text.PlainText
-    wrapMode: Text.WordWrap
+    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 
     Accessible.role: role === NexusLabel.Role.Heading || role === NexusLabel.Role.Title ? Accessible.Heading : Accessible.StaticText
     Accessible.name: text

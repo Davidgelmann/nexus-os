@@ -19,7 +19,8 @@ parses system files. `nexus-shell-module` is the QML module `Nexus.Shell`.
 
 ## Dependencies
 
-Qt 6.10 or later: Core, Gui, Qml, Quick, Quick Layouts and Quick Templates.
+Qt 6.10 or later: Core, Gui, Qml, Quick, Quick Layouts and Quick Templates. The
+tests also need Qt Test and Qt Quick Test.
 Package names are in [`tools/packages/desktop.txt`](../tools/packages/desktop.txt).
 
 ## Build and test

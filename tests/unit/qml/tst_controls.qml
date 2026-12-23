@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import QtTest
 import Nexus.UI
 
@@ -44,6 +45,46 @@ Item {
         onSelected: value => currentValue = value
     }
 
+    NexusCard {
+        id: narrowCard
+
+        x: 210
+        width: 180
+
+        NexusSwitch {
+            id: longSwitch
+
+            Layout.fillWidth: true
+            text: "A long translated text that needs several lines in a narrow window"
+        }
+
+        NexusLabel {
+            id: longWord
+
+            Layout.fillWidth: true
+            text: "Betriebssystemversionsbezeichnung"
+        }
+    }
+
+    NexusPage {
+        id: page
+
+        y: 210
+        width: 400
+        height: 90
+
+        Item {
+            Layout.preferredHeight: 300
+        }
+
+        NexusSwitch {
+            id: lowSwitch
+
+            Layout.fillWidth: true
+            text: "Below the fold"
+        }
+    }
+
     SignalSpy {
         id: activatedSpy
 
@@ -58,6 +99,38 @@ Item {
         function init() {
             activatedSpy.clear();
             segments.currentValue = 0;
+            page.contentY = 0;
+        }
+
+        function test_longTextStaysInside() {
+            verify(longSwitch.contentItem.lineCount > 1);
+            verify(longSwitch.height >= longSwitch.contentItem.contentHeight, "the switch grows with its text");
+            verify(longWord.contentWidth <= longWord.width, "a long word breaks");
+        }
+
+        function test_pageShowsFocusedControl() {
+            lowSwitch.forceActiveFocus(Qt.TabFocusReason);
+            const top = lowSwitch.mapToItem(page, 0, 0).y;
+            verify(top >= 0 && top + lowSwitch.height <= page.height, `top is ${top}`);
+        }
+
+        function test_pageScrollsWithKeyboard_data() {
+            return [
+                {
+                    tag: "Page Down",
+                    key: Qt.Key_PageDown
+                },
+                {
+                    tag: "Down",
+                    key: Qt.Key_Down
+                }
+            ];
+        }
+
+        function test_pageScrollsWithKeyboard(data) {
+            page.forceActiveFocus(Qt.TabFocusReason);
+            keyClick(data.key);
+            verify(page.contentY > 0);
         }
 
         function test_navigationReportsClick() {

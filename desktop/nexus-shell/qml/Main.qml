@@ -29,6 +29,13 @@ Window {
             console.warn("Unknown page:", id);
     }
 
+    // A shortcut can hide the page that has focus. Without this, key presses
+    // would still change controls on the hidden page.
+    onCurrentPageChanged: {
+        if (!navigation.activeFocus)
+            navigation.focusCurrent();
+    }
+
     width: 1080
     height: 720
     minimumWidth: 400

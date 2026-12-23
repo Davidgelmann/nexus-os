@@ -20,6 +20,5 @@ RowLayout {
     NexusLabel {
         Layout.fillWidth: true
         text: root.value.length > 0 ? root.value : qsTr("Not available")
-        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
     }
 }
