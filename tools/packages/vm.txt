@@ -1,0 +1,4 @@
+# Virtual machine boot tests (Phase 2 onwards).
+ovmf
+qemu-system-x86
+qemu-utils

@@ -1,0 +1,66 @@
+# Roadmap
+
+A phase is finished when every exit criterion has been shown to work. Phases
+are not skipped.
+
+## Phase 1: Foundation (current)
+
+- [x] Ubuntu release chosen and documented
+- [x] Repository, documentation and decisions
+- [x] Build, validation and container scripts
+- [x] Qt 6/QML prototype with theme, both colour modes and navigation
+- [x] Unit tests, formatting, static analysis and CI
+- [x] Root filesystem from a pinned snapshot as the start of the ISO pipeline
+- [x] Root filesystem confirmed identical on two different machines
+
+**Exit:** all checks pass locally and in CI, and the prototype shows its first
+frame under KWin.
+
+## Phase 2: Bootable image
+
+- Kernel, `casper` live support and boot loader for UEFI and BIOS
+- Plasma Wayland session with NEXUS defaults, wallpaper and boot theme
+- NEXUS packages for branding and settings, own `os-release`
+- `iso/build.sh --stage image`
+
+**Exit:** the image boots in QEMU with UEFI and BIOS to a Plasma Wayland
+desktop, an automated test confirms it, and two builds are identical.
+
+## Phase 3: NEXUS desktop
+
+- Panel, dock, launcher and notifications on layer-shell
+- Session management, themes and shared settings
+
+**Exit:** daily tasks work without `plasmashell`, with keyboard and screen reader.
+
+## Phase 4: Applications
+
+- Files, Terminal, Settings, Control Center, Welcome, Store, Update Center
+
+**Exit:** each application replaces its KDE counterpart for common tasks.
+
+## Phase 5: Installer
+
+- Calamares with NEXUS branding, partitioning and encryption options
+
+**Exit:** erase-disk, dual-boot and encrypted installs work in virtual
+machines and boot afterwards. Physical tests start only after that.
+
+## Phase 6: System integration
+
+- Drivers, network, audio, Bluetooth, power, updates, Flatpak, recovery
+
+**Exit:** a failed update can be undone, and a hardware test list exists.
+
+## Phase 7: Gaming
+
+- Steam, Proton, GPU drivers, performance tests
+
+**Exit:** documented results for a list of games. Proton does not run every
+Windows game: anti-cheat, drivers and hardware all matter.
+
+## Phase 8: Release engineering
+
+- Versioning, signed checksums, release notes, update channels
+
+**Exit:** a tagged commit produces a tested, signed image without manual steps.

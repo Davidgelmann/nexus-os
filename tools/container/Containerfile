@@ -1,0 +1,17 @@
+# NEXUS OS development image. Build it through tools/container.sh, which uses
+# the repository root as context.
+FROM ubuntu:26.04
+
+COPY tools/packages /tmp/packages
+
+# Package lists are shared with tools/dev-setup.sh so both stay in step.
+# The vm profile is left out: boot tests run on the host, where KVM is.
+RUN set -eu; \
+    apt-get update; \
+    sed -e 's/#.*//' -e '/^[[:space:]]*$/d' \
+        /tmp/packages/desktop.txt /tmp/packages/checks.txt /tmp/packages/iso.txt \
+        | DEBIAN_FRONTEND=noninteractive xargs apt-get install -y --no-install-recommends; \
+    rm -rf /var/lib/apt/lists/* /tmp/packages
+
+ENV LANG=C.UTF-8
+WORKDIR /workspace
