@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS Shell (prototype)
+Comment=Early development prototype of the NEXUS desktop
+Exec=nexus-shell
+Terminal=false
+Categories=Qt;Utility;
