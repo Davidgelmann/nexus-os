@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Change how this computer looks and works
+Exec=nexus-settings
+Icon=preferences-system
+Categories=Qt;Settings;

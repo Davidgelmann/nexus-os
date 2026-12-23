@@ -2,6 +2,7 @@
 kio-extras
 libappstreamqt-dev
 libkf6archive-dev
+libkf6dbusaddons-dev
 libkf6solid-dev
 libkscreen-dev
 libpackagekitqt6-dev

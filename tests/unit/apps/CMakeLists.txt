@@ -1,0 +1,25 @@
+# A Qt Test program that loads an application's QML module, or only Nexus.AppKit
+# when APP is empty. NAME.cpp is its source, further sources and libraries
+# follow. Test programs get SCREENSHOT_DIR for pictures of what they render.
+function(nexus_add_app_test name app)
+    cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "SOURCES;LIBRARIES")
+    if(app STREQUAL "")
+        set(module nexus-appkit)
+        set(plugins nexus-appkitplugin nexus-shellkitplugin nexus-uiplugin)
+    else()
+        set(module nexus-${app}-module)
+        get_target_property(plugins ${module} NEXUS_APP_PLUGINS)
+    endif()
+    nexus_add_test(${name} ${module} ${arg_LIBRARIES})
+    if(arg_SOURCES)
+        target_sources(${name} PRIVATE ${arg_SOURCES})
+    endif()
+    nexus_link_qml_plugins(${name} ${plugins})
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/tests/unit/apps")
+    target_compile_definitions(${name} PRIVATE SCREENSHOT_DIR="${CMAKE_BINARY_DIR}/screenshots")
+endfunction()
+
+add_subdirectory(appkit)
+foreach(app IN LISTS NEXUS_APPS)
+    add_subdirectory(${app})
+endforeach()

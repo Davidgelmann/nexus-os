@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse and organise your files
+Exec=nexus-files %U
+Icon=system-file-manager
+Categories=Qt;System;FileManager;

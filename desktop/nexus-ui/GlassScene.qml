@@ -11,6 +11,12 @@ Item {
 
     default property alias content: contentLayer.data
 
+    // Dialogs and menus live here, above the content. See OverlayItem.
+    readonly property Item overlay: overlayLayer
+    property int modalCount: 0
+    // Shortcuts of the content should not work while this is true.
+    readonly property bool modal: modalCount > 0
+
     // Textures for GlassSurface.
     readonly property Item sharpBackdrop: sharp
     readonly property Item softBackdrop: soft
@@ -82,6 +88,12 @@ Item {
 
     Item {
         id: contentLayer
+
+        anchors.fill: parent
+    }
+
+    Item {
+        id: overlayLayer
 
         anchors.fill: parent
     }

@@ -3,8 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Page navigation. `items` is a list of { id, label } objects. The bar is
-// vertical by default and horizontal when `compact` is set.
+// Page navigation. `items` is a list of { id, label, symbol } objects, where
+// symbol is optional. The bar is vertical by default and horizontal when
+// `compact` is set.
 FocusScope {
     id: root
 
@@ -65,6 +66,7 @@ FocusScope {
 
                 Layout.fillWidth: true
                 text: modelData.label
+                symbol: modelData.symbol ?? ""
                 current: modelData.id === root.currentId
                 onClicked: root.activated(modelData.id)
 

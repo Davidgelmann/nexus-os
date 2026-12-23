@@ -6,8 +6,10 @@ T.AbstractButton {
     id: root
 
     property bool current: false
+    // Optional symbol before the text.
+    property string symbol
 
-    implicitWidth: Math.ceil(metrics.advanceWidth) + 2 * Theme.spaceMd
+    implicitWidth: Math.ceil(metrics.advanceWidth) + 2 * Theme.spaceMd + (symbol.length > 0 ? 28 : 0)
     implicitHeight: Theme.controlHeight
     focusPolicy: Qt.StrongFocus
     font.family: Theme.fontFamily
@@ -58,7 +60,7 @@ T.AbstractButton {
     }
 
     contentItem: Text {
-        leftPadding: Theme.spaceMd
+        leftPadding: Theme.spaceMd + (root.symbol.length > 0 ? 28 : 0)
         rightPadding: Theme.spaceMd
         text: root.text
         font: root.font
@@ -71,6 +73,15 @@ T.AbstractButton {
             ColorAnimation {
                 duration: Theme.durationNormal
             }
+        }
+
+        NexusSymbol {
+            x: Theme.spaceMd
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.symbol.length > 0
+            name: root.symbol
+            size: 18
+            color: root.current ? Theme.colors.accent : Theme.colors.textPrimary
         }
     }
 }

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Update Center
+Comment=Keep this computer up to date
+Exec=nexus-update-center
+Icon=system-software-update
+Categories=Qt;System;
