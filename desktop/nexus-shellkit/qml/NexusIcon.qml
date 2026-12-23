@@ -9,8 +9,6 @@ Image {
 
     width: size
     height: size
-    implicitWidth: size
-    implicitHeight: size
     sourceSize: Qt.size(Math.ceil(size * Screen.devicePixelRatio), Math.ceil(size * Screen.devicePixelRatio))
     source: name === "" ? "" : "image://icon/" + encodeURIComponent(name)
     fillMode: Image.PreserveAspectFit
