@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs a command in the Ubuntu 26.04 development container, building the image
 # first if its definition changed. Works on any host with Docker or Podman.
+# COMMAND runs with your user and group ID, so new files belong to you.
 #
 # Usage: tools/container.sh [--iso] [--dry-run] [--] COMMAND [ARGUMENT]...
 #
@@ -56,8 +57,30 @@ if [[ "$iso" == 1 ]]; then
     # mmdebstrap mounts /proc and /sys inside the new root filesystem.
     run_args+=(--cap-add SYS_ADMIN --security-opt apparmor=unconfined)
 else
+    user_id="$(id -u)"
+    group_id="$(id -g)"
     # KWin's binary carries this capability and cannot start without it.
-    run_args+=(--cap-add SYS_NICE --user "$(id -u):$(id -g)" -e HOME=/tmp)
+    run_args+=(--cap-add SYS_NICE --user "$user_id:$group_id" -e HOME=/tmp)
+    if [[ "$user_id" != 0 ]]; then
+        # Programs such as D-Bus refuse to start for a user ID without a name,
+        # so the container gets account files that name this one.
+        accounts='<temporary folder>'
+        if [[ "$DRY_RUN" != 1 ]]; then
+            accounts="$(mktemp -d)"
+            trap 'rm -rf -- "$accounts"' EXIT
+            printf '%s\n' "nexus:x:$user_id:$group_id::/tmp:/bin/bash" \
+                'root:x:0:0:root:/root:/bin/bash' \
+                'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin' >"$accounts/passwd"
+            printf '%s\n' "nexus:x:$group_id:" 'root:x:0:' 'nogroup:x:65534:' >"$accounts/group"
+            chmod 644 -- "$accounts/passwd" "$accounts/group"
+        fi
+        run_args+=(-v "$accounts/passwd:/etc/passwd:ro" -v "$accounts/group:/etc/group:ro")
+        # Rootless Podman otherwise maps this ID to one that cannot write to
+        # the repository. The docker command can be Podman too.
+        if [[ "$("$engine" --version)" == *podman* ]]; then
+            run_args+=(--userns=keep-id)
+        fi
+    fi
 fi
 [[ -t 0 && -t 1 ]] && run_args+=(-it)
 

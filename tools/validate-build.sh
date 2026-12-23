@@ -8,7 +8,7 @@
 #   --list           list the check names
 #   -h, --help       show this help
 #
-# Checks that need a build use build/dev and create it when needed. Nothing
+# Checks that need a build use build/dev and bring it up to date first. Nothing
 # outside build/ is written.
 #
 # Exit codes: 0 all passed, 1 a check failed, 2 usage, 3 a tool is missing.
@@ -85,9 +85,8 @@ check_desktop-entry() {
 check_scripts() { need bats && bats tests/unit/tools; }
 check_build() { tools/build-desktop.sh; }
 
-ensure_build() {
-    [[ -x build/dev/desktop/nexus-shell/nexus-shell ]] || tools/build-desktop.sh --no-tests
-}
+# An existing build may be older than the sources, so this always runs.
+ensure_build() { tools/build-desktop.sh --no-tests; }
 
 check_qml-lint() {
     need qmllint cmake

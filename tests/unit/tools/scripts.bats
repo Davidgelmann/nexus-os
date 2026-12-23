@@ -109,6 +109,70 @@ mock() {
     [ ! -s "$CALLS" ]
 }
 
+# mock_engine EXIT_CODE [VERSION]: a container engine for user ID 1234 that
+# keeps the account files it is given and ends "run" with EXIT_CODE.
+mock_engine() {
+    export ENGINE_STATUS="$1" ENGINE_VERSION="${2:-Docker version 29}"
+    export TMPDIR="$BATS_TEST_TMPDIR/tmp with space"
+    mkdir -p "$TMPDIR"
+    printf '#!/bin/sh\necho 1234\n' >"$MOCKS/id"
+    cat >"$MOCKS/docker" <<'ENGINE'
+#!/usr/bin/env bash
+case "$1" in
+--version) echo "$ENGINE_VERSION" ;;
+run)
+    printf '%s\n' "$@" >"$CALLS"
+    for argument in "$@"; do
+        case "$argument" in
+        *:/etc/passwd:ro) cp -- "${argument%:/etc/passwd:ro}" "$BATS_TEST_TMPDIR/passwd" ;;
+        *:/etc/group:ro) cp -- "${argument%:/etc/group:ro}" "$BATS_TEST_TMPDIR/group" ;;
+        esac
+    done
+    exit "$ENGINE_STATUS"
+    ;;
+esac
+ENGINE
+    chmod +x "$MOCKS/id" "$MOCKS/docker"
+    PATH="$MOCKS:$PATH"
+}
+
+@test "container passes on the exit code and removes its temporary files" {
+    for code in 0 1 42; do
+        mock_engine "$code"
+        run "$ROOT/tools/container.sh" some-command 'a b'
+        [ "$status" -eq "$code" ]
+        grep -qx 'a b' "$CALLS"
+        [ -z "$(ls -A "$TMPDIR")" ]
+    done
+}
+
+@test "container names the host user inside without giving it more rights" {
+    mock_engine 0
+    run "$ROOT/tools/container.sh" true
+    [ "$status" -eq 0 ]
+    grep -qx '1234:1234' "$CALLS"
+    grep -q '^[a-z]*:x:1234:1234:' "$BATS_TEST_TMPDIR/passwd"
+    grep -q '^[a-z]*:x:1234:' "$BATS_TEST_TMPDIR/group"
+    [ "$(grep -A 1 -x -e --cap-add "$CALLS")" = $'--cap-add\nSYS_NICE' ]
+    ! grep -Eq 'privileged|keep-id' "$CALLS"
+}
+
+@test "container keeps the user ID with Podman" {
+    mock_engine 0 "podman version 5.7.0"
+    run "$ROOT/tools/container.sh" true
+    [ "$status" -eq 0 ]
+    grep -qx -e --userns=keep-id "$CALLS"
+}
+
+@test "container dry run writes nothing" {
+    mock_engine 0
+    run "$ROOT/tools/container.sh" --dry-run true
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"[dry-run] docker run"*"/etc/passwd:ro"* ]]
+    [ -z "$(ls -A "$TMPDIR")" ]
+    [ ! -s "$CALLS" ]
+}
+
 @test "VERSION is a valid version" {
     [[ "$(<"$ROOT/VERSION")" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]
 }

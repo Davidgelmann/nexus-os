@@ -21,6 +21,12 @@ tools/build-iso.sh                           # base root filesystem
 The first run builds the container image and downloads about 550 MB. The image
 is rebuilt when a package list changes.
 
+Commands run with your own user and group ID, so new files belong to you. The
+container knows this ID as `nexus`, through two small account files that
+`tools/container.sh` creates in the temporary folder and removes afterwards.
+`tools/build-iso.sh` is the exception: it runs as root, and with Docker its
+output belongs to root.
+
 ## Natively on Ubuntu 26.04
 
 ```sh
@@ -80,6 +86,10 @@ KVM or a Windows PC with WSL 2 and nested virtualization is suitable.
 
 - **`kwin_wayland: Operation not permitted`:** the container lacks
   `CAP_SYS_NICE`. Start it through `tools/container.sh`.
+- **`Could not get password database information`:** the container was started
+  without the account files. Start it through `tools/container.sh`.
+- **The engine cannot mount files from `/tmp`:** set `TMPDIR` to a folder that
+  it can read, for example one in your home folder.
 - **Proxy or private certificate authority:** pass engine options through
   `NEXUS_CONTAINER_ARGS` and `NEXUS_CONTAINER_RUN_ARGS`. See
   `tools/container.sh --help`.
