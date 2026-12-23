@@ -1,0 +1,8 @@
+/build/
+/iso/output/
+*.iso
+*.qcow2
+CMakeUserPresets.json
+.vscode/
+.idea/
+target/
