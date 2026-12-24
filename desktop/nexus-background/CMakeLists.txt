@@ -4,6 +4,8 @@ nexus_add_shell_component(NAME background MODULE Background
         src/applicationlookup.h
         src/picturechooser.cpp
         src/picturechooser.h
+        src/picturelimit.cpp
+        src/picturelimit.h
     QML_FILES
         qml/BackgroundWindow.qml
         qml/DesktopMenu.qml

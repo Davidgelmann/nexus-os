@@ -146,6 +146,47 @@ private Q_SLOTS:
         QTRY_COMPARE(bar()->property("slideOffset").toReal(), 0.0);
     }
 
+    void testDockStaysAfterItsMenu()
+    {
+        load({{u"autoHide"_s, true}, {u"menuOpen"_s, true}});
+        // The pointer went to the menu long ago.
+        QTest::qWait(700);
+        QCOMPARE(bar()->property("slideOffset").toReal(), 0.0);
+        bar()->setProperty("menuOpen", false);
+        // The pointer may be on the dock, so it must not start to hide.
+        QVERIFY(bar()->property("shown").toBool());
+        QTRY_VERIFY(!bar()->property("shown").toBool());
+    }
+
+    void testTooltipFollowsTheEntries()
+    {
+        load();
+        QTest::mouseMove(m_view.get(), slot(1));
+        const auto *tooltip = bar()->findChild<QQuickItem *>(u"dockTooltip"_s);
+        QVERIFY(tooltip != nullptr);
+        QTRY_VERIFY(tooltip->property("open").toBool());
+        QCOMPARE(tooltip->property("text").toString(), u"a"_s);
+        m_model->setPinnedApps({u"b"_s, u"a"_s});
+        QCOMPARE(tooltip->property("text").toString(), u"b"_s);
+        QCOMPARE(tooltip->property("shownText").toString(), u"b"_s);
+    }
+
+    void testHiddenDockIsAtRest()
+    {
+        load({{u"autoHide"_s, true}});
+        QCOMPARE(m_tasks->requests.size(), 0);
+        QStandardItem *window = m_tasks->item(2);
+        window->setData(true, Tasks::IsDemandingAttention);
+        QTRY_VERIFY(bar()->property("peeking").toBool());
+        QTRY_COMPARE(bar()->property("slideOffset").toReal(), 0.0);
+        QTRY_COMPARE_WITH_TIMEOUT(bar()->property("slideOffset").toReal(), bar()->property("slideDistance").toReal(),
+                                  6000);
+        QTest::qWait(1500); // The hop that was going on.
+        const QSignalSpy frames(m_view.get(), &QQuickWindow::frameSwapped);
+        QTest::qWait(3000);
+        QCOMPARE(frames.count(), 0);
+    }
+
     void testGeometryIsPublished()
     {
         load();

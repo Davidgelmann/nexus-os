@@ -108,6 +108,12 @@ OverlayWindow {
     scope: "nexus-desktop-menu"
     title: qsTr("Desktop menu")
     onDismissed: problem = ""
+    // KWin closes the window for Alt+F4 and when its screen goes away. Without
+    // this `open` stays true and the menu never comes back.
+    onClosing: close => {
+        close.accepted = false;
+        root.dismiss();
+    }
 
     ShellSurface {
         id: card
@@ -116,8 +122,9 @@ OverlayWindow {
         readonly property bool flipX: root.clickX + width + Theme.spaceMd > root.width
         readonly property bool flipY: root.clickY + height + Theme.spaceMd > root.height
 
-        x: Math.max(Theme.spaceSm, flipX ? root.clickX - width : root.clickX)
-        y: Math.max(Theme.spaceSm, flipY ? root.clickY - height : root.clickY)
+        // The screen can be smaller than at the click when a message is shown.
+        x: Math.max(Theme.spaceSm, Math.min(root.width - width - Theme.spaceSm, flipX ? root.clickX - width : root.clickX))
+        y: Math.max(Theme.spaceSm, Math.min(root.height - height - Theme.spaceSm, flipY ? root.clickY - height : root.clickY))
         width: Math.max(220, Math.min(320, column.implicitWidth + 2 * Theme.spaceSm))
         height: column.implicitHeight + 2 * Theme.spaceSm
         opacity: root.progress

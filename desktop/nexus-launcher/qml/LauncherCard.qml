@@ -25,6 +25,8 @@ FocusScope {
 
     // Forgets what was typed and selected.
     function reset(): void {
+        // It would close a launcher that was opened again meanwhile.
+        closeTimer.stop();
         menu.close();
         field.clear();
         categories.select("");
@@ -50,7 +52,7 @@ FocusScope {
     }
 
     function launch(app: string, action: string): void {
-        if (root.launching !== "")
+        if (app === "" || root.launching !== "")
             return;
         root.message = "";
         root.launching = app;

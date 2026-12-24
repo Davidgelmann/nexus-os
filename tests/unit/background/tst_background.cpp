@@ -97,6 +97,35 @@ private Q_SLOTS:
         QTRY_COMPARE(pixel(), m_wallpaper);
     }
 
+    // The picture is read again when the screen changes its size.
+    void pictureThatDisappearsGivesWallpaper()
+    {
+        QVERIFY(save(Qt::red, "gone.png"));
+        show("gone.png");
+        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QVERIFY(QFile::remove(m_work.filePath("gone.png")));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("gone.png"));
+        m_view->resize(300, 100);
+        QTRY_VERIFY(!picture());
+        QTRY_COMPARE(pixel(), m_wallpaper);
+        show("red.png");
+        QTRY_COMPARE(pixel(), QColor(Qt::red));
+    }
+
+    // Filling the screen with a thin strip would need gigabytes of memory.
+    void refusesExtremeShapes()
+    {
+        QImage strip(30000, 1, QImage::Format_RGB32);
+        strip.fill(Qt::red);
+        QVERIFY(strip.save(m_work.filePath("strip.png")));
+        const QSignalSpy failed(m_view->rootObject(), SIGNAL(failed()));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("needs too much memory"));
+        show("strip.png");
+        QTRY_VERIFY(m_view->rootObject()->property("settled").toBool());
+        QCOMPARE(failed.count(), 1);
+        QTRY_COMPARE(pixel(), m_wallpaper);
+    }
+
 private:
     bool save(const QColor &color, const QString &name)
     {
@@ -115,7 +144,13 @@ private:
         return m_view->rootObject()->property("current").value<QQuickItem *>();
     }
 
-    [[nodiscard]] QColor pixel() const { return m_view->grabWindow().pixelColor(100, 50); }
+    /// Blending in software gives 1 instead of 0 on some processors.
+    [[nodiscard]] QColor pixel() const
+    {
+        const QColor color = m_view->grabWindow().pixelColor(100, 50);
+        const auto snap = [](int value) { return value <= 1 ? 0 : value; };
+        return {snap(color.red()), snap(color.green()), snap(color.blue())};
+    }
 
     QTemporaryDir m_work;
     std::unique_ptr<QQuickView> m_view;
