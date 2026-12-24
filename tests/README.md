@@ -17,12 +17,20 @@ a change breaks them.
 | `iso/` | Two root filesystem builds with different host settings are byte-identical | `tools/container.sh --iso tests/iso/reproducible-rootfs.sh` |
 | `iso/` | The same for the bootable image, plus its boot records | `tools/container.sh --iso tests/iso/reproducible-image.sh` |
 | `iso/` | The image boots in QEMU to a Plasma Wayland desktop | `tests/iso/boot-image.sh --iso FILE --firmware bios` |
-| `system/` | Empty | |
+| `unit/installer/` | Installer settings and own modules, with real LUKS key slots in a file | `tools/validate-build.sh --only installer` |
+| `unit/system/` | `Nexus.System`, the QML side of the services, with mock services | `tools/build-desktop.sh` |
+| `system/installer/` | Real installations in virtual machines: UEFI, BIOS, encrypted, dual boot, Secure Boot, cancel | `tests/system/installer/run.sh` |
+| `system/service-packages.sh` | The packages of the services: install, use as a normal user, upgrade, remove, purge | On the host: `tests/system/service-packages.sh` |
+| `system/recovery-boot.sh` | A broken update is undone in a virtual machine | See `--help` |
+
+The Rust services have their tests beside the code, in `system/*/tests`. Run them
+with `tools/validate-build.sh --only rust-tests`.
 
 CTest runs the first two folders, `bats` runs `unit/tools/`. The rest are
-scripts. `tools/validate-build.sh` runs everything except `iso/`. CI runs that,
-`reproducible-rootfs.sh`, and `boot-image.sh` with BIOS and UEFI. It does not run
-`reproducible-image.sh`.
+scripts. `tools/validate-build.sh` runs everything except `iso/` and `system/`. CI
+runs that, `reproducible-rootfs.sh` and `boot-image.sh`. Start
+`reproducible-image.sh` and `system/` by hand. The installer tests
+there take one to two hours without KVM.
 
 `integration/glass-rendering.sh` also saves every page in both modes as
 `build/dev/screenshots/glass-*.png`. A frame count as its second argument
@@ -110,4 +118,9 @@ and `reproducible-image.sh` needs about 25 GiB of disk space.
   on the processor.
 - Without KVM, QEMU emulates a CPU without AVX, because emulated AVX makes
   Mesa's software renderer crash.
-- Nothing tests installing, because there is no installer yet.
+- `system/installer/` uses a small Ubuntu test image unless it gets a NEXUS
+  image with `--iso`.
+- No test uses a real radio, battery, backlight, sound card or graphics driver.
+  [The hardware test list](../docs/HARDWARE_TESTS.md) is for that.
+- `system/service-packages.sh` runs in a container, where Flatpak cannot run its
+  triggers and GRUB finds no disk. A stand-in replaces `update-grub`.

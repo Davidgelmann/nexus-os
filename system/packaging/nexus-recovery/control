@@ -1,0 +1,16 @@
+Package: nexus-recovery
+Version: @VERSION@
+Architecture: amd64
+Maintainer: NEXUS OS developers <Davidgelmann@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @SHLIBS@, btrfs-progs, dbus, grub-common, polkitd
+Recommends: dracut | initramfs-tools
+Section: admin
+Priority: optional
+Homepage: https://github.com/davidgelmann/nexus-os
+Description: snapshots and restore of the NEXUS OS system
+ Makes a snapshot of the system before packages change, restores one at the next
+ restart and adds all of them to the GRUB menu.
+ .
+ This works only with the disk layout of the NEXUS OS installer, which uses
+ Btrfs. On other computers the package changes nothing.

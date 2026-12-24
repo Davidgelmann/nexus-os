@@ -1,0 +1,29 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- System snapshots on Btrfs. System bus. Every method is checked by polkit. -->
+<node>
+  <interface name="io.github.davidgelmann.NexusRecovery1">
+    <property name="Supported" type="b" access="read"/>
+    <!-- Empty when supported. -->
+    <property name="UnsupportedReason" type="s" access="read"/>
+    <!-- Newest first: id s, created x (Unix time), kind s (manual, update or before-restore), description s. -->
+    <property name="Snapshots" type="aa{sv}" access="read"/>
+    <!-- Snapshot that the next restart uses, or empty. -->
+    <property name="PendingRestore" type="s" access="read"/>
+    <!-- The snapshot that this computer was started from in the boot menu, or empty. -->
+    <property name="BootedSnapshot" type="s" access="read"/>
+    <method name="CreateSnapshot">
+      <arg name="description" type="s" direction="in"/>
+      <arg name="id" type="s" direction="out"/>
+    </method>
+    <!-- Cannot be undone. -->
+    <method name="DeleteSnapshot">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Takes effect at the next restart. The current system is kept as a before-restore snapshot. Personal files in /home are not touched. -->
+    <method name="RestoreSnapshot">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="CancelRestore"/>
+  </interface>
+</node>

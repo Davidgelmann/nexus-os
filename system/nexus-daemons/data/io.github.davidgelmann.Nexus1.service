@@ -1,0 +1,6 @@
+# Installed to /usr/share/dbus-1/services. Exec is only used by a session bus
+# that systemd does not manage.
+[D-BUS Service]
+Name=io.github.davidgelmann.Nexus1
+Exec=/usr/libexec/nexus-services/nexus-services
+SystemdService=nexus-services.service

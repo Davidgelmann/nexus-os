@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Lets the person at the screen of a live session start the installer.
+     The live user has an empty password, so asking for one protects nothing.
+     The program refuses to run outside a live session. Everyone else, such as
+     remote users, is refused. -->
+<policyconfig>
+  <vendor>NEXUS OS</vendor>
+  <vendor_url>https://github.com/davidgelmann/nexus-os</vendor_url>
+  <action id="io.github.davidgelmann.NexusInstaller.run">
+    <description>Install NEXUS OS</description>
+    <description xml:lang="de">NEXUS OS installieren</description>
+    <message>Authentication is required to install NEXUS OS</message>
+    <message xml:lang="de">Zum Installieren von NEXUS OS ist eine Anmeldung erforderlich</message>
+    <icon_name>nexus-installer</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/nexus-installer/run-as-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

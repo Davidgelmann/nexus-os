@@ -12,7 +12,7 @@ milestone gives a working system.
  NEXUS applications        apps/           Qt 6/QML          Phase 4
  NEXUS shell               desktop/        Qt 6/QML          prototype now
  KDE Plasma, KWin          Ubuntu packages Wayland session   in the live image
- NEXUS services            system/         Rust, D-Bus       Phase 3 onwards
+ NEXUS services            system/         Rust, D-Bus       working, not in an image yet
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
  Ubuntu 26.04 LTS          APT, Linux 7.0, Mesa              pinned snapshot
 ```
@@ -69,8 +69,8 @@ systemd user units will restart them.
 
 ## Processes and rights
 
-This is the target. The live image has KWin and Plasma as the user, and no NEXUS
-service yet. The prototype runs as the user and uses no D-Bus service.
+This is the target. The live image has KWin and Plasma as the user. The services
+exist, but are not in the image yet, and the prototype window does not use them.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |
@@ -79,7 +79,15 @@ service yet. The prototype runs as the user and uses no D-Bus service.
 | NEXUS user services | User | System services over D-Bus |
 | NEXUS system helpers | Root or a dedicated user, started on demand | Checked by polkit for each action |
 
-No graphical program runs as root.
+No graphical program runs as root. The installer is the one exception: Calamares
+runs as root as a whole, only in the live session.
+
+The user services are one program, `nexus-services`, which D-Bus starts on first
+use. It asks NetworkManager, BlueZ, UPower, logind, PackageKit, Flatpak and the
+sound server to do the work, and polkit decides there. The only NEXUS program
+that runs as root is `nexus-recoveryd`, for system snapshots
+([decision 0006](decisions/0006-recovery.md)). The D-Bus contracts are in
+[`system/interfaces`](../system/interfaces/README.md).
 
 ## What exists now
 
@@ -88,6 +96,8 @@ No graphical program runs as root.
 - the NEXUS packages for branding, desktop defaults and the prototype
 - a live ISO with Plasma, without an installer
 - a test that boots the ISO in QEMU with BIOS and UEFI
+- the system services, their two Debian packages, and `Nexus.System`, the QML
+  module that shows them
 - the development container, scripts, checks, tests and CI
 
 Everything else in this document is a plan.

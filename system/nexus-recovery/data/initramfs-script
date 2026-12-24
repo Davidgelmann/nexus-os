@@ -1,0 +1,39 @@
+#!/bin/sh
+# Installed to /usr/share/initramfs-tools/scripts/local-bottom/nexus-recovery.
+# Puts a layer in memory above a snapshot that was chosen in the GRUB menu, so
+# that the read-only system works normally and changes vanish at the restart.
+# With dracut, systemd does this for systemd.volatile=overlay.
+
+if [ "$1" = prereqs ]; then
+    exit 0
+fi
+
+case " $(cat /proc/cmdline) " in
+*" nexus.snapshot="*) ;;
+*) exit 0 ;;
+esac
+
+# shellcheck source=/dev/null
+. /scripts/functions
+
+# The initial RAM disk moves /run and everything in it to the started system.
+# This runs before /dev and the others are moved below the root folder.
+layers=/run/nexus-snapshot
+mkdir -p "$layers/system" "$layers/memory"
+if ! modprobe -q overlay && ! grep -q overlay /proc/filesystems; then
+    log_failure_msg "The snapshot starts read-only: the overlay module is missing."
+    exit 0
+fi
+if ! mount -t tmpfs -o mode=0755 nexus-snapshot "$layers/memory"; then
+    log_failure_msg "The snapshot starts read-only: no layer in memory."
+    exit 0
+fi
+mkdir "$layers/memory/upper" "$layers/memory/work"
+chmod 755 "$layers/memory/upper"
+# shellcheck disable=SC2154 # init sets rootmnt
+mount -n -o move "$rootmnt" "$layers/system" || exit 0
+if ! mount -t overlay -o "lowerdir=$layers/system,upperdir=$layers/memory/upper,workdir=$layers/memory/work" overlay "$rootmnt"; then
+    log_failure_msg "The snapshot starts read-only: the layers cannot be joined."
+    mount -n -o move "$layers/system" "$rootmnt"
+fi
+exit 0

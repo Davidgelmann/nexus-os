@@ -1,0 +1,50 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Wired, wireless and VPN connections through NetworkManager. -->
+<node>
+  <interface name="io.github.davidgelmann.Nexus1.Network">
+    <!-- NetworkManager answers. -->
+    <property name="Available" type="b" access="read"/>
+    <!-- disconnected, connecting, connected-local, connected-site, connected, asleep or unknown. -->
+    <property name="State" type="s" access="read"/>
+    <!-- none, portal, limited, full or unknown. -->
+    <property name="Connectivity" type="s" access="read"/>
+    <!-- wifi, ethernet, vpn, other, or empty. -->
+    <property name="PrimaryType" type="s" access="read"/>
+    <property name="PrimaryName" type="s" access="read"/>
+    <!-- 0..100 for Wi-Fi, otherwise 0. -->
+    <property name="PrimaryStrength" type="y" access="read"/>
+    <property name="NetworkingEnabled" type="b" access="readwrite"/>
+    <!-- A Wi-Fi adapter exists. -->
+    <property name="WifiAvailable" type="b" access="read"/>
+    <property name="WifiEnabled" type="b" access="readwrite"/>
+    <!-- One entry for each network name, strongest first: ssid s, strength y, security s (none, wep, wpa, wpa3, enterprise, owe), frequency u, active b, saved b. -->
+    <property name="AccessPoints" type="aa{sv}" access="read"/>
+    <!-- Saved profiles: uuid s, name s, type s, active b, autoconnect b, device s. -->
+    <property name="Connections" type="aa{sv}" access="read"/>
+    <!-- name s, type s, state s, hardwareAddress s, addresses as. -->
+    <property name="Devices" type="aa{sv}" access="read"/>
+    <!-- Asks for a new scan. Results arrive in AccessPoints. -->
+    <method name="ScanWifi"/>
+    <!-- Empty password: open network, or use the saved secret. Returns when the connection is active or fails. The password is never logged. InvalidArgument: the password is missing, impossible or wrong, so ask again. -->
+    <method name="ConnectWifi">
+      <arg name="ssid" type="s" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+      <arg name="hidden" type="b" direction="in"/>
+    </method>
+    <method name="ActivateConnection">
+      <arg name="uuid" type="s" direction="in"/>
+    </method>
+    <method name="DeactivateConnection">
+      <arg name="uuid" type="s" direction="in"/>
+    </method>
+    <!-- Deletes the saved profile. -->
+    <method name="ForgetConnection">
+      <arg name="uuid" type="s" direction="in"/>
+    </method>
+    <method name="SetAutoconnect">
+      <arg name="uuid" type="s" direction="in"/>
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
+  </interface>
+</node>

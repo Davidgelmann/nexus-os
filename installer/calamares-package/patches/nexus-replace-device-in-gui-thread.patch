@@ -1,0 +1,69 @@
+Description: Replace a rescanned device in the thread that paints it
+ revertDevice() runs in a worker thread and deletes the partitions of the old
+ device while the partition bars may be painting them. The installer then
+ crashes in ColorUtils::colorForPartition(). This happened after typing the
+ encryption passphrase, which makes the page plan the partitions again.
+Author: NEXUS OS developers
+Forwarded: no
+
+--- a/src/modules/partition/core/PartitionCoreModule.cpp
++++ b/src/modules/partition/core/PartitionCoreModule.cpp
+@@ -61,6 +61,7 @@
+ #include <QDir>
+ #include <QFutureWatcher>
+ #include <QStandardItemModel>
++#include <QThread>
+ #include <QtConcurrent/QtConcurrent>
+ 
+ using Calamares::Partition::isPartitionFreeSpace;
+@@ -1102,24 +1103,39 @@
+     {
+         return;
+     }
+-    devInfo->forgetChanges();
++    // Scanning is slow, so it may run in a worker thread.
+     CoreBackend* backend = CoreBackendManager::self()->backend();
+     Device* newDev = backend->scanDevice( devInfo->device->deviceNode() );
+-    devInfo->device.reset( newDev );
+-    devInfo->partitionModel->init( newDev, m_osproberLines );
+ 
+-    m_deviceModel->swapDevice( dev, newDev );
+-
+-    QList< Device* > devices;
+-    for ( DeviceInfo* const info : m_deviceInfos )
++    // This deletes the old device with its partitions. The partition bars may be
++    // painting them, so it has to happen in the thread that paints.
++    auto replaceDevice = [ this, devInfo, dev, newDev ]()
+     {
+-        if ( info && !info->device.isNull() && info->device->type() == Device::Type::Disk_Device )
++        devInfo->forgetChanges();
++        devInfo->device.reset( newDev );
++        devInfo->partitionModel->init( newDev, m_osproberLines );
++
++        m_deviceModel->swapDevice( dev, newDev );
++
++        QList< Device* > devices;
++        for ( DeviceInfo* const info : m_deviceInfos )
+         {
+-            devices.append( info->device.data() );
++            if ( info && !info->device.isNull() && info->device->type() == Device::Type::Disk_Device )
++            {
++                devices.append( info->device.data() );
++            }
+         }
+-    }
+ 
+-    m_bootLoaderModel->init( devices );
++        m_bootLoaderModel->init( devices );
++    };
++    if ( QThread::currentThread() == thread() )
++    {
++        replaceDevice();
++    }
++    else
++    {
++        QMetaObject::invokeMethod( this, replaceDevice, Qt::BlockingQueuedConnection );
++    }
+ 
+     if ( individualRevert )
+     {

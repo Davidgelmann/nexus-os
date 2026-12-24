@@ -51,14 +51,26 @@ Both did on 24 December 2026, see [decision 0005](decisions/0005-live-boot.md#ve
 
 ## Phase 5: Installer
 
-- Calamares with NEXUS branding, partitioning and encryption options
+- [x] Calamares with NEXUS branding, partitioning and encryption options
+- [x] Compatibility with Ubuntu 26.04 checked, see
+  [decision 0004](decisions/0004-installer.md)
+- [x] Erase-disk install starts, UEFI and BIOS
+- [x] Dual-boot install beside Linux starts both systems. Windows is untested
+- [x] Encrypted install starts
+- [ ] The same tests pass with the NEXUS live image instead of the test image
 
 **Exit:** erase-disk, dual-boot and encrypted installs work in virtual
 machines and boot afterwards. Physical tests start only after that.
 
 ## Phase 6: System integration
 
-- Drivers, network, audio, Bluetooth, power, updates, Flatpak, recovery
+- [x] Services for drivers, network, audio, Bluetooth, power, updates, Flatpak
+      and recovery, tested with real daemons or mock objects
+- [x] Debian packages, tested in a container
+- [x] A broken update is undone from the boot menu in a virtual machine
+- [x] [Hardware test list](HARDWARE_TESTS.md) written
+- [ ] The services are part of an image
+- [ ] The hardware test list was worked through on a real computer
 
 **Exit:** a failed update can be undone, and a hardware test list exists.
 
