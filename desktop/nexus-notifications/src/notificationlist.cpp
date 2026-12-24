@@ -19,6 +19,8 @@ namespace
 // Long enough for two lines. A program can send much more.
 constexpr qsizetype MaximumSummary = 300;
 constexpr qsizetype MaximumLabel = 80;
+// More buttons would fill the screen.
+constexpr qsizetype MaximumActions = 6;
 
 QString line(const QVariant &value, qsizetype length)
 {
@@ -27,7 +29,7 @@ QString line(const QVariant &value, qsizetype length)
 
 QStringList labels(const QVariant &value)
 {
-    QStringList result = value.toStringList();
+    QStringList result = value.toStringList().mid(0, MaximumActions);
     std::ranges::for_each(result, [](QString &label) { label = line(label, MaximumLabel); });
     return result;
 }
@@ -120,7 +122,7 @@ QVariant NotificationList::data(const QModelIndex &index, int role) const
     case DefaultActionRole:
         return source.data(Notifications::HasDefaultActionRole).toBool();
     case ActionNamesRole:
-        return source.data(Notifications::ActionNamesRole).toStringList();
+        return source.data(Notifications::ActionNamesRole).toStringList().mid(0, MaximumActions);
     case ActionLabelsRole:
         return labels(source.data(Notifications::ActionLabelsRole));
     case ReplyRole:

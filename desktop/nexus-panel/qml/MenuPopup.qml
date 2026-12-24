@@ -33,6 +33,10 @@ PanelPopup {
     }
     readonly property bool hasIcons: current.entries.some(entry => entry.glyph || entry.icon || entry.check)
 
+    // The entry that has the keyboard focus. When the application changes the
+    // menu, the same entry or the one in its place gets it back.
+    property var focused: null
+
     signal triggered(int id)
     signal submenuOpened(int id)
 
@@ -53,18 +57,33 @@ PanelPopup {
         focusFirst();
     }
 
+    function restoreFocus(): void {
+        if (!open || !focused)
+            return;
+        const same = current.entries.findIndex(entry => !entry.separator && entry.id === focused.id);
+        const wanted = same >= 0 ? same : Math.min(focused.index, repeater.count - 1);
+        const entry = repeater.itemAt(wanted) as MenuEntry;
+        if (entry && !entry.activeFocus)
+            moveFocus(wanted - 1, 1, focused.reason);
+    }
+
     function focusFirst(): void {
+        focused = {
+            id: -1,
+            index: 0,
+            reason: Qt.TabFocusReason
+        };
         // The entries of the new menu exist after this function returns.
         Qt.callLater(() => root.moveFocus(-1, 1));
     }
 
-    function moveFocus(from: int, step: int): void {
+    function moveFocus(from: int, step: int, reason = Qt.TabFocusReason): void {
         const count = repeater.count;
         for (let i = 1; i <= count; ++i) {
             const index = ((from + step * i) % count + count) % count;
             const entry = repeater.itemAt(index) as MenuEntry;
             if (entry && entry.enabled) {
-                entry.forceActiveFocus(Qt.TabFocusReason);
+                entry.forceActiveFocus(reason);
                 flick.reveal(entry);
                 return;
             }
@@ -82,7 +101,12 @@ PanelPopup {
 
     accessibleName: root.title === "" ? qsTr("Menu") : root.title
     initialFocus: keys
-    onOpening: path = []
+    onOpening: {
+        path = [];
+        focused = null;
+    }
+    // The entries of the changed menu exist after this handler returns.
+    onCurrentChanged: Qt.callLater(root.restoreFocus)
 
     FocusScope {
         id: keys
@@ -186,17 +210,28 @@ PanelPopup {
                     Repeater {
                         id: repeater
 
-                        model: root.current.entries
+                        // Only the number. A list would create all entries
+                        // again for every change, for example of the window
+                        // title, and a click in between would get lost.
+                        model: root.current.entries.length
 
                         MenuEntry {
-                            required property var modelData
                             required property int index
+                            readonly property var modelData: root.current.entries[index] ?? ({})
 
                             width: list.width
                             entry: modelData
                             showIcon: root.hasIcons
                             onClicked: root.run(modelData)
                             onHighlighted: root.moveFocusTo(this)
+                            onActiveFocusChanged: {
+                                if (activeFocus)
+                                    root.focused = {
+                                        id: modelData.id,
+                                        index: index,
+                                        reason: focusReason
+                                    };
+                            }
                             Keys.onDownPressed: root.moveFocus(index, 1)
                             Keys.onUpPressed: root.moveFocus(index, -1)
                             Keys.onRightPressed: {

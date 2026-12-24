@@ -8,10 +8,14 @@ ListView {
     id: root
 
     required property PanelPopups popups
+    // More icons than fit here can be dragged into view.
+    property real maximumWidth: Infinity
 
-    width: contentWidth
+    width: Math.min(contentWidth, maximumWidth)
     orientation: ListView.Horizontal
-    interactive: false
+    interactive: contentWidth > maximumWidth
+    clip: interactive
+    boundsBehavior: Flickable.StopAtBounds
     model: TrayModel
 
     Accessible.role: Accessible.ToolBar

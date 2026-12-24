@@ -14,6 +14,7 @@ qt_add_executable(tst_panelbus tst_panelbus.cpp)
 target_link_libraries(tst_panelbus PRIVATE Qt6::Test nexus-warnings nexus-panel-module panel-fakebus)
 nexus_link_qml_plugins(tst_panelbus nexus-panel-moduleplugin nexus-shellkitplugin nexus-uiplugin)
 add_test(NAME tst_panelbus COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:tst_panelbus>)
+# The data folder has a service file for the bus.
 set_tests_properties(tst_panelbus PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+    ENVIRONMENT "XDG_DATA_HOME=${CMAKE_CURRENT_SOURCE_DIR}/data;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
     TIMEOUT 60)

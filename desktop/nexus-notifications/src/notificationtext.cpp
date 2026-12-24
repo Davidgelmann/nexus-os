@@ -15,6 +15,9 @@ namespace
 // Enough for any toast or history card, and cheap to lay out.
 constexpr qsizetype MaximumLength = 2000;
 constexpr qsizetype MaximumDepth = 16;
+// Elements without text need memory and layout time too.
+constexpr qsizetype MaximumMarkup = 4 * MaximumLength;
+constexpr qsizetype MaximumLink = 2000;
 
 QString plainMarkup(const QString &text)
 {
@@ -25,6 +28,9 @@ QString plainMarkup(const QString &text)
 
 bool nexus::isSafeLink(const QString &link, LinkPolicy links)
 {
+    if (link.size() > MaximumLink) {
+        return false;
+    }
     const QUrl url(link, QUrl::StrictMode);
     if (!url.isValid()) {
         return false;
@@ -51,7 +57,7 @@ QString nexus::safeMarkup(const QString &text, LinkPolicy links)
     QStringList open; // End tag for each open element, empty for dropped ones.
     qsizetype length = 0;
     bool visible = false;
-    while (!reader.atEnd() && length < MaximumLength) {
+    while (!reader.atEnd() && length < MaximumLength && result.size() < MaximumMarkup) {
         switch (reader.readNext()) {
         case QXmlStreamReader::StartElement: {
             const QStringView name = reader.name();
@@ -100,7 +106,7 @@ QString nexus::safeMarkup(const QString &text, LinkPolicy links)
     if (!visible) {
         return {};
     }
-    if (length >= MaximumLength) {
+    if (length >= MaximumLength || result.size() >= MaximumMarkup) {
         result += u'…';
     }
     while (!open.isEmpty()) {

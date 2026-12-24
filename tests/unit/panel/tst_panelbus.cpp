@@ -8,12 +8,17 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QElapsedTimer>
+#include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
 
 #include <memory>
+#include <vector>
 
 using namespace Qt::StringLiterals;
 
@@ -46,6 +51,29 @@ void registerItem(const QDBusConnection &bus, const QString &argument)
                                                           u"RegisterStatusNotifierItem"_s);
     message << argument;
     bus.call(message, QDBus::NoBlock);
+}
+
+// Creates QML that uses types of the panel.
+std::unique_ptr<QObject> createQml(QQmlEngine &engine, const QByteArray &body)
+{
+    QQmlComponent component(&engine);
+    component.setData("import QtQuick\nimport Nexus.ShellKit\nimport Nexus.Panel\n" + body, {});
+    std::unique_ptr<QObject> object(component.create());
+    if (object == nullptr) {
+        qWarning() << component.errorString();
+    }
+    return object;
+}
+
+QString focusedText(const QQuickWindow *window)
+{
+    const QQuickItem *item = window->activeFocusItem();
+    return item != nullptr ? item->property("text").toString() : QString();
+}
+
+QVariantMap menuEntry(int id, const QString &label)
+{
+    return {{u"id"_s, id}, {u"label"_s, label}, {u"enabled"_s, true}};
 }
 } // namespace
 
@@ -199,6 +227,181 @@ private Q_SLOTS:
         QTRY_COMPARE(failed.count(), 1);
         QVERIFY(menu.items().isEmpty());
         QDBusConnection::disconnectFromBus(u"application2"_s);
+    }
+
+    void menuFollowsAnApplicationThatNeverRests()
+    {
+        QDBusConnection bus = otherProcess(u"application3"_s);
+        FakeMenu fake(bus, u"/Menu"_s);
+        DBusMenu menu;
+        menu.open(bus.baseService(), u"/Menu"_s);
+        QTRY_COMPARE(menu.items().size(), 6);
+        fake.root.children.removeLast();
+        QElapsedTimer time;
+        time.start();
+        while (time.elapsed() < 500 && menu.items().size() == 6) {
+            fake.emitSignal(u"LayoutUpdated"_s, {2U, 0});
+            QTest::qWait(5);
+        }
+        QCOMPARE(menu.items().size(), 5);
+        QDBusConnection::disconnectFromBus(u"application3"_s);
+    }
+
+    void menuKeepsTheKeyboardWhenItChanges()
+    {
+        QQmlEngine engine;
+        const std::unique_ptr<QObject> popup(createQml(engine, "MenuPopup {}"));
+        auto *window = qobject_cast<QQuickWindow *>(popup.get());
+        QVERIFY(window != nullptr);
+        const QVariantList entries{menuEntry(1, u"One"_s), menuEntry(2, u"Two"_s), menuEntry(3, u"Three"_s)};
+        popup->setProperty("entries", entries);
+        QMetaObject::invokeMethod(popup.get(), "openOnActiveScreen");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(focusedText(window), u"Two"_s);
+
+        // The same entries again, then with a new one above.
+        const QPointer<QQuickItem> focused = window->activeFocusItem();
+        popup->setProperty("entries", entries);
+        QTest::qWait(20);
+        QCOMPARE(focusedText(window), u"Two"_s);
+        QVERIFY2(focused == window->activeFocusItem(), "a click that started on the entry would get lost");
+        popup->setProperty("entries", QVariantList{menuEntry(4, u"New"_s)} + entries);
+        QTRY_COMPARE(focusedText(window), u"Two"_s);
+
+        // A submenu that the application fills after it opened.
+        QVariantMap parent = menuEntry(5, u"More"_s);
+        parent.insert(u"isSubmenu"_s, true);
+        parent.insert(u"submenu"_s, QVariantList());
+        popup->setProperty("entries", QVariantList{parent});
+        QTRY_COMPARE(focusedText(window), u"More"_s);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::qWait(20);
+        parent.insert(u"submenu"_s, entries);
+        popup->setProperty("entries", QVariantList{parent});
+        QTRY_COMPARE(focusedText(window), u"One"_s);
+
+        // The compositor closes the surfaces of a screen that goes away.
+        window->close();
+        QVERIFY(!popup->property("open").toBool());
+    }
+
+    void sliderMovesFromItsLevel()
+    {
+        QQmlEngine engine;
+        const std::unique_ptr<QObject> object(createQml(engine, R"(
+            Window {
+                visible: true
+                property alias value: slider.value
+                property real requested: -1
+                QuickSlider {
+                    id: slider
+                    level: 0.5
+                    focus: true
+                    onLevelRequested: level => parent.Window.window.requested = level
+                }
+            })"));
+        auto *window = qobject_cast<QQuickWindow *>(object.get());
+        QVERIFY(window != nullptr);
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QCOMPARE(window->property("value").toReal(), 0.5);
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(window->property("requested").toReal(), 0.55);
+        QCOMPARE(window->property("value").toReal(), 0.55);
+        // Nobody confirmed the change.
+        QTRY_COMPARE(window->property("value").toReal(), 0.5);
+        QTest::mousePress(window, Qt::LeftButton, {}, {100, 16});
+        QVERIFY(qAbs(window->property("value").toReal() - 0.5) < 0.06);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, {100, 16});
+    }
+
+    void sessionButtonsKeepTheKeyboard()
+    {
+        QDBusConnection bus = otherProcess(u"services"_s);
+        const std::unique_ptr<FakeObject> fake(createNexusObject(bus, u"Power"_s));
+        QVERIFY(bus.registerService(NexusService::busName()));
+        QQmlEngine engine;
+        const std::unique_ptr<QObject> object(createQml(engine, R"(
+            Window {
+                visible: true
+                width: 400
+                height: 100
+                property alias confirming: bar.confirming
+                property alias available: bar.available
+                readonly property real percentage: SystemState.percentage
+                SessionBar {
+                    id: bar
+                    width: 400
+                }
+            })"));
+        auto *window = qobject_cast<QQuickWindow *>(object.get());
+        QVERIFY(window != nullptr);
+        QTRY_COMPARE(window->property("available").toStringList(),
+                     QStringList({u"sleep"_s, u"log-out"_s, u"restart"_s, u"power"_s}));
+        for (int i = 0; i < 3; ++i) {
+            QTest::keyClick(window, Qt::Key_Tab);
+        }
+        QCOMPARE(focusedText(window), u"Restart"_s);
+        const QPointer<QQuickItem> focused = window->activeFocusItem();
+        fake->change(u"Percentage"_s, 71.0);
+        QTRY_COMPARE(window->property("percentage").toReal(), 71.0);
+        QVERIFY(focused == window->activeFocusItem());
+
+        // The answer goes with the action that it belongs to.
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(window->property("confirming").toString(), u"restart"_s);
+        QCOMPARE(focusedText(window), u"Cancel"_s);
+        QDBusConnection::disconnectFromBus(u"services"_s);
+    }
+
+    void trayLeavesRoomInThePanel()
+    {
+        QQmlEngine engine;
+        const std::unique_ptr<QObject> object(createQml(engine, R"(
+            Window {
+                visible: true
+                width: 600
+                height: 60
+                readonly property int count: tray.count
+                readonly property real trayWidth: tray.width
+                PanelPopups { id: all }
+                TrayArea {
+                    id: tray
+                    height: 60
+                    maximumWidth: 300
+                    popups: all
+                }
+            })"));
+        QVERIFY(object != nullptr);
+        QDBusConnection bus = otherProcess(u"application4"_s);
+        std::vector<std::unique_ptr<FakeObject>> items;
+        for (int i = 0; i < 40; ++i) {
+            const QString path = u"/item%1"_s.arg(i);
+            items.push_back(std::make_unique<FakeObject>(bus, path, u"org.kde.StatusNotifierItem"_s,
+                                                         trayItemProperties(path, u"mail"_s)));
+            registerItem(bus, path);
+        }
+        QTRY_COMPARE(object->property("count").toInt(), 40);
+        QTest::qWait(400);
+        QCOMPARE(object->property("trayWidth").toReal(), 300);
+        QDBusConnection::disconnectFromBus(u"application4"_s);
+    }
+
+    void sessionActionsStayWhileTheyAreAsked()
+    {
+        // A service file makes the logout prompt available without running it.
+        SessionActions actions;
+        QTRY_VERIFY(actions.canLogOut());
+        bool vanished = false;
+        connect(&actions, &SessionActions::changed, this, [&] { vanished = vanished || !actions.canLogOut(); });
+        QSignalSpy changed(&actions, &SessionActions::changed);
+        QDBusConnection bus = otherProcess(u"plasma2"_s);
+        QVERIFY(bus.registerService(u"org.freedesktop.ScreenSaver"_s));
+        QTRY_VERIFY(actions.canLock());
+        QTest::qWait(50);
+        QVERIFY(!vanished);
+        QDBusConnection::disconnectFromBus(u"plasma2"_s);
     }
 
     void sessionActionsFollowTheirServices()

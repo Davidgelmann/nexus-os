@@ -25,8 +25,16 @@ Window {
             leaving.restart();
     }
 
+    // The compositor closes the window when its screen goes away. It opens again
+    // on another one, because there can still be toasts.
+    property bool closed: false
+    onClosing: {
+        closed = true;
+        Qt.callLater(() => root.closed = false);
+    }
+
     // The window stays until the last toast has faded out.
-    visible: (count > 0 || leaving.running) && !NotificationCenter.historyOpen
+    visible: !closed && (count > 0 || leaving.running) && !NotificationCenter.historyOpen
     title: qsTr("Notifications")
     width: 380 + 2 * margin
     color: "transparent"

@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QQmlEngine>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
 #include <QWindow>
@@ -58,6 +59,12 @@ public:
     static QIcon iconFromPixmaps(const QVariantList &pixmaps);
     /// Finds an icon by name, first in the application's own folder.
     static QIcon iconFromName(const QString &name, const QString &themePath);
+    struct IconFiles {
+        QStringList files;
+        int searched = 0; ///< How many files and folders the search looked at.
+    };
+    /// Files of an icon in the application's folder and below it.
+    static IconFiles iconFiles(const QString &name, const QString &folder);
     /// Tooltips may contain simple markup. Returns the text without it.
     static QString plainText(const QString &text);
 
@@ -67,7 +74,13 @@ Q_SIGNALS:
     void menuRequested();
 
 private Q_SLOTS:
-    void scheduleRefresh() { m_refreshTimer.start(); }
+    // Does not start again, or an application that never rests is never read.
+    void scheduleRefresh()
+    {
+        if (!m_refreshTimer.isActive()) {
+            m_refreshTimer.start();
+        }
+    }
 
 private:
     [[nodiscard]] QString status() const { return m_values.value(QStringLiteral("Status")).toString(); }

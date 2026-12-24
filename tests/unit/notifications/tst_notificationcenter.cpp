@@ -1,6 +1,7 @@
 #include "notificationcenter.h"
 #include "notificationlist.h"
 
+#include <notificationmanager/notifications.h>
 #include <notificationmanager/server.h>
 
 #include <QAbstractItemModelTester>
@@ -8,6 +9,10 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -25,7 +30,7 @@ enum Urgency : uchar {
 
 /// Sends a notification like an application does, over its own connection.
 uint send(const QString &app, const QString &summary, Urgency urgency = Normal, const QString &body = {},
-          uint replaces = 0, const QVariantMap &moreHints = {})
+          uint replaces = 0, const QVariantMap &moreHints = {}, const QStringList &actions = {})
 {
     static const QDBusConnection application =
         QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"application"_s);
@@ -34,7 +39,7 @@ uint send(const QString &app, const QString &summary, Urgency urgency = Normal, 
                                        u"org.freedesktop.Notifications"_s, u"Notify"_s);
     QVariantMap hints = moreHints;
     hints.insert(u"urgency"_s, QVariant::fromValue(uchar(urgency)));
-    message.setArguments({app, replaces, QString(), summary, body, QStringList(), hints, -1});
+    message.setArguments({app, replaces, QString(), summary, body, actions, hints, -1});
     QDBusPendingCallWatcher call(application.asyncCall(message));
     QSignalSpy finished(&call, &QDBusPendingCallWatcher::finished);
     if (!finished.wait()) {
@@ -228,6 +233,77 @@ private Q_SLOTS:
         popups->holdTimeout(-1);
         popups->cancelJob(-1);
         QCOMPARE(popups->count(), 0);
+    }
+
+    void countsUnreadWhenTheClockGoesBack()
+    {
+        // As if the history was open before the clock was corrected. All models
+        // of the library share this time.
+        NotificationManager::Notifications library;
+        library.setLastRead(QDateTime::currentDateTimeUtc().addDays(1));
+        const uint id = send(u"Mail"_s, u"One"_s);
+        QTRY_COMPARE(m_center->unread(), 1);
+        m_center->markAllRead();
+        QTRY_COMPARE(m_center->unread(), 0);
+        // Seen, but the application has something new to say.
+        send(u"Mail"_s, u"One, again"_s, Normal, {}, id);
+        QTRY_COMPARE(m_center->unread(), 1);
+        library.resetLastRead();
+    }
+
+    void limitsActions()
+    {
+        QStringList actions;
+        for (int i = 0; i < 200; ++i) {
+            actions << u"id%1"_s.arg(i) << u"Action %1"_s.arg(i);
+        }
+        send(u"Evil"_s, u"Many"_s, Normal, {}, 0, {}, actions);
+        const QStringList names = value(m_center->popups(), 0, NotificationList::ActionNamesRole).toStringList();
+        QCOMPARE(names.size(), 6);
+        QCOMPARE(names.first(), u"id0"_s);
+        QCOMPARE(value(m_center->popups(), 0, NotificationList::ActionLabelsRole).toStringList().size(), 6);
+    }
+
+    void toastsSurviveARemovedScreen()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine, u"Nexus.Notifications"_s, u"ToastWindow"_s);
+        const std::unique_ptr<QObject> object(component.create());
+        auto *window = qobject_cast<QQuickWindow *>(object.get());
+        QVERIFY2(window != nullptr, qPrintable(component.errorString()));
+        send(u"Power"_s, u"Battery empty"_s, Critical);
+        QTRY_VERIFY(window->isVisible());
+        // The compositor closes the surfaces of a screen that goes away.
+        window->close();
+        QTRY_VERIFY(window->isVisible());
+    }
+
+    void writingAReplyDoesNotRunTheAction()
+    {
+        send(u"Chat"_s, u"Anna"_s, Normal, {}, 0, {},
+             {u"default"_s, u"Open"_s, u"inline-reply"_s, u"Reply"_s});
+        QQmlEngine engine;
+        QQmlComponent component(&engine, u"Nexus.Notifications"_s, u"HistoryWindow"_s);
+        const std::unique_ptr<QObject> object(component.create());
+        auto *window = qobject_cast<QQuickWindow *>(object.get());
+        QVERIFY2(window != nullptr, qPrintable(component.errorString()));
+        window->resize(1280, 800);
+        object->setProperty("open", true);
+        QTRY_VERIFY(window->activeFocusItem() != nullptr && window->activeFocusItem()->property("canReply").toBool());
+        QQuickItem *row = window->activeFocusItem();
+        row->setProperty("replying", true);
+        QTRY_VERIFY(window->activeFocusItem()->property("placeholderText").isValid());
+        // Nothing is written yet.
+        QTest::keyClick(window, Qt::Key_Return);
+        QTest::qWait(20);
+        QVERIFY(object->property("open").toBool());
+        QCOMPARE(m_center->history()->count(), 1);
+
+        // Escape goes back to the row, so the arrow keys still work.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(window->activeFocusItem(), row);
+        QVERIFY(object->property("open").toBool());
+        object->setProperty("open", false);
     }
 
     void makesBodySafe()

@@ -31,7 +31,8 @@ public:
     Q_INVOKABLE void openSubmenu(int id);
     Q_INVOKABLE void trigger(int id);
 
-    /// Children of a layout node: (id, properties, children).
+    /// Children of a layout node: (id, properties, children). Entries beyond a
+    /// limit for the whole menu are left out.
     static QVariantList parseChildren(const QVariant &node);
     /// Underscores mark the access key. Two of them are a real one.
     static QString plainLabel(const QString &label);
@@ -41,7 +42,13 @@ Q_SIGNALS:
     void failed();
 
 private Q_SLOTS:
-    void scheduleRefresh() { m_refreshTimer.start(); }
+    // Does not start again, or an application that never rests is never read.
+    void scheduleRefresh()
+    {
+        if (!m_refreshTimer.isActive()) {
+            m_refreshTimer.start();
+        }
+    }
 
 private:
     void refresh();

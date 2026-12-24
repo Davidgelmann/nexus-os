@@ -9,6 +9,7 @@
 #include <QDBusServiceWatcher>
 #include <QObject>
 #include <QQmlEngine>
+#include <QSet>
 #include <QTimer>
 #include <QWindow>
 
@@ -107,6 +108,7 @@ private:
     void updateServer();
     void recount();
     [[nodiscard]] bool isInHistory(const QModelIndex &index) const;
+    void markUnread(uint id);
     void hideToasts(bool alsoCritical);
     void onAdded(const QModelIndex &parent, int first, int last);
 
@@ -121,6 +123,8 @@ private:
     QTimer m_recountTimer;
     QDBusServiceWatcher m_serverWatcher;
     QString m_serverOwner;
+    // By number and not by time, because the clock can be set back.
+    QSet<uint> m_unreadIds;
     int m_waiting = 0;
     int m_unread = 0;
     bool m_doNotDisturb = false;

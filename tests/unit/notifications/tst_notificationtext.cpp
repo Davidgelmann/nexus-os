@@ -57,6 +57,15 @@ private Q_SLOTS:
         QVERIFY(nexus::safeMarkup(deep).count(u"<b>"_s) <= 16);
     }
 
+    void limitsMarkupWithoutText()
+    {
+        // Elements and addresses need memory and layout time too.
+        QVERIFY(nexus::safeMarkup(u'x' + QString(u"<br/>"_s).repeated(100'000)).size() < 20'000);
+        QVERIFY(nexus::safeMarkup(u'x' + QString(u"<b></b>"_s).repeated(100'000)).size() < 20'000);
+        const QString link = u"<a href=\"https://example.org/"_s + QString(100'000, u'x') + u"\">x</a>"_s;
+        QVERIFY(nexus::safeMarkup(link).size() < 20'000);
+    }
+
     void linkPolicies()
     {
         QVERIFY(nexus::isSafeLink(u"mailto:a@example.org"_s));

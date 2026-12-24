@@ -21,11 +21,60 @@ namespace
 {
 
 constexpr qsizetype MaximumLabel = 200;
-constexpr qsizetype MaximumEntries = 500;
+// Of all submenus together. QML copies the whole menu.
+constexpr qsizetype MaximumEntries = 1000;
 
 QString menuInterface()
 {
     return u"com.canonical.dbusmenu"_s;
+}
+
+// Nesting is limited by D-Bus. `room` is the number of entries that may follow.
+// NOLINTNEXTLINE(misc-no-recursion)
+QVariantList readChildren(const QVariant &node, qsizetype &room)
+{
+    QVariantList result;
+    const QVariantList children = node.toList().value(2).toList();
+    for (const QVariant &child : children) {
+        if (room <= 0) {
+            break;
+        }
+        const QVariantList parts = child.toList();
+        const QVariantMap properties = parts.value(1).toMap();
+        if (parts.size() < 3 || !properties.value(u"visible"_s, true).toBool()) {
+            continue;
+        }
+        const bool separator = properties.value(u"type"_s).toString() == "separator"_L1;
+        // No line at the top and no two in a row.
+        if (separator && (result.isEmpty() || result.constLast().toMap().value(u"separator"_s).toBool())) {
+            continue;
+        }
+        --room;
+        const QString iconName = properties.value(u"icon-name"_s).toString();
+        QVariant icon;
+        if (!iconName.isEmpty() && QIcon::hasThemeIcon(iconName)) {
+            icon = QIcon::fromTheme(iconName);
+        } else if (const QByteArray data = properties.value(u"icon-data"_s).toByteArray(); !data.isEmpty()) {
+            icon = data;
+        }
+        const QString check = properties.value(u"toggle-type"_s).toString();
+        const bool isSubmenu = properties.value(u"children-display"_s).toString() == "submenu"_L1;
+        result.append(QVariantMap{
+            {u"id"_s, parts.at(0).toInt()},
+            {u"label"_s, DBusMenu::plainLabel(properties.value(u"label"_s).toString())},
+            {u"enabled"_s, properties.value(u"enabled"_s, true).toBool()},
+            {u"separator"_s, separator},
+            {u"check"_s, check == "checkmark"_L1 || check == "radio"_L1 ? check : QString()},
+            {u"checked"_s, properties.value(u"toggle-state"_s).toInt() == 1},
+            {u"icon"_s, icon},
+            {u"isSubmenu"_s, isSubmenu},
+            {u"submenu"_s, isSubmenu ? readChildren(child, room) : QVariantList()},
+        });
+    }
+    if (!result.isEmpty() && result.constLast().toMap().value(u"separator"_s).toBool()) {
+        result.removeLast();
+    }
+    return result;
 }
 
 } // namespace
@@ -145,51 +194,10 @@ void DBusMenu::refresh()
             });
 }
 
-// Nesting is limited by D-Bus.
-// NOLINTNEXTLINE(misc-no-recursion)
 QVariantList DBusMenu::parseChildren(const QVariant &node)
 {
-    QVariantList result;
-    const QVariantList children = node.toList().value(2).toList();
-    for (const QVariant &child : children) {
-        const QVariantList parts = child.toList();
-        const QVariantMap properties = parts.value(1).toMap();
-        if (parts.size() < 3 || !properties.value(u"visible"_s, true).toBool()) {
-            continue;
-        }
-        const bool separator = properties.value(u"type"_s).toString() == "separator"_L1;
-        // No line at the top and no two in a row.
-        if (separator && (result.isEmpty() || result.constLast().toMap().value(u"separator"_s).toBool())) {
-            continue;
-        }
-        const QString iconName = properties.value(u"icon-name"_s).toString();
-        QVariant icon;
-        if (!iconName.isEmpty() && QIcon::hasThemeIcon(iconName)) {
-            icon = QIcon::fromTheme(iconName);
-        } else if (const QByteArray data = properties.value(u"icon-data"_s).toByteArray(); !data.isEmpty()) {
-            icon = data;
-        }
-        const QString check = properties.value(u"toggle-type"_s).toString();
-        const bool isSubmenu = properties.value(u"children-display"_s).toString() == "submenu"_L1;
-        result.append(QVariantMap{
-            {u"id"_s, parts.at(0).toInt()},
-            {u"label"_s, plainLabel(properties.value(u"label"_s).toString())},
-            {u"enabled"_s, properties.value(u"enabled"_s, true).toBool()},
-            {u"separator"_s, separator},
-            {u"check"_s, check == "checkmark"_L1 || check == "radio"_L1 ? check : QString()},
-            {u"checked"_s, properties.value(u"toggle-state"_s).toInt() == 1},
-            {u"icon"_s, icon},
-            {u"isSubmenu"_s, isSubmenu},
-            {u"submenu"_s, isSubmenu ? parseChildren(child) : QVariantList()},
-        });
-        if (result.size() >= MaximumEntries) {
-            break;
-        }
-    }
-    if (!result.isEmpty() && result.constLast().toMap().value(u"separator"_s).toBool()) {
-        result.removeLast();
-    }
-    return result;
+    qsizetype room = MaximumEntries;
+    return readChildren(node, room);
 }
 
 QString DBusMenu::plainLabel(const QString &label)

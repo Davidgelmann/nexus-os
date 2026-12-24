@@ -90,7 +90,7 @@ void StatusNotifierWatcher::RegisterStatusNotifierItem(const QString &service)
 
 void StatusNotifierWatcher::RegisterStatusNotifierHost(const QString &service)
 {
-    if (service.isEmpty() || m_hosts.contains(service)) {
+    if (service.isEmpty() || service.size() > 255 || m_hosts.contains(service) || m_hosts.size() >= MaximumItems) {
         return;
     }
     m_serviceWatcher.addWatchedService(service);

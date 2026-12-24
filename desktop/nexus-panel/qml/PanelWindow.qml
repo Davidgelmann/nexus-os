@@ -150,6 +150,8 @@ Window {
 
             TrayArea {
                 height: parent.height
+                // Many icons must not cover the launcher and the window menu.
+                maximumWidth: bar.width / 3
                 popups: root.popups
             }
 

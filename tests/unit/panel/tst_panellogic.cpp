@@ -7,8 +7,12 @@
 #include "virtualdesktops.h"
 
 #include <QAbstractItemModelTester>
+#include <QDir>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
+
+#include <sys/stat.h>
 
 using namespace Qt::StringLiterals;
 
@@ -142,6 +146,34 @@ private Q_SLOTS:
         QVERIFY(StatusNotifierItem::iconFromPixmaps({u"nonsense"_s, QVariantList{}}).isNull());
     }
 
+    void iconFilesAreChecked()
+    {
+        const QTemporaryDir folder;
+        QVERIFY(QDir(folder.path()).mkpath(u"apps/16"_s));
+        QImage image(16, 16, QImage::Format_ARGB32);
+        image.fill(Qt::red);
+        const QString file = folder.filePath(u"apps/16/my-icon.png"_s);
+        QVERIFY(image.save(file));
+        QVERIFY(!StatusNotifierItem::iconFromName(file, {}).isNull());
+        QVERIFY(!StatusNotifierItem::iconFromName(u"my-icon"_s, folder.path()).isNull());
+
+        // Reading a pipe would wait for ever.
+        const QString pipe = folder.filePath(u"pipe.png"_s);
+        QCOMPARE(mkfifo(QFile::encodeName(pipe).constData(), 0600), 0);
+        QVERIFY(StatusNotifierItem::iconFromName(pipe, {}).isNull());
+        QVERIFY(StatusNotifierItem::iconFromName(u"/dev/zero"_s, {}).isNull());
+    }
+
+    void iconSearchIsLimited()
+    {
+        // The search must end before it reaches a file behind so many others.
+        const QTemporaryDir folder;
+        for (int i = 0; i < 3000; ++i) {
+            QVERIFY(QFile(folder.filePath(u"file%1"_s.arg(i))).open(QIODevice::WriteOnly));
+        }
+        QCOMPARE(StatusNotifierItem::iconFiles(u"missing"_s, folder.path()).searched, 2000);
+    }
+
     void tooltipsArePlainText()
     {
         QCOMPARE(StatusNotifierItem::plainText(u"<b>Mail</b><br/>2 &amp; more"_s), u"Mail\n2 & more"_s);
@@ -174,6 +206,26 @@ private Q_SLOTS:
         QCOMPARE(DBusMenu::plainLabel(u"end_"_s), u"end"_s);
         QCOMPARE(DBusMenu::plainLabel(u"two\nlines"_s), u"two lines"_s);
         QVERIFY(DBusMenu::plainLabel(QString(5000, u'x')).size() <= 200);
+    }
+
+    void hugeMenusAreCut()
+    {
+        QVariantList entries;
+        for (int i = 0; i < 400; ++i) {
+            entries.append(QVariant(QVariantList{i, QVariantMap{{u"label"_s, u"A"_s}}, QVariantList()}));
+        }
+        QVariantList submenus;
+        for (int i = 0; i < 400; ++i) {
+            submenus.append(QVariant(QVariantList{
+                1000 + i, QVariantMap{{u"label"_s, u"B"_s}, {u"children-display"_s, u"submenu"_s}}, entries}));
+        }
+        const QVariantList items = DBusMenu::parseChildren(QVariantList{0, QVariantMap(), submenus});
+        qsizetype total = items.size();
+        for (const QVariant &item : items) {
+            total += item.toMap().value(u"submenu"_s).toList().size();
+        }
+        QVERIFY(total >= 400);
+        QVERIFY2(total <= 2000, qPrintable(QString::number(total)));
     }
 
     void menuSeparatorsAreTidy()

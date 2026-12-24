@@ -37,6 +37,8 @@ T.Slider {
         property: "value"
         value: Math.max(0, Math.min(1, root.level))
         when: !root.pressed && !settle.running
+        // The slider keeps what the user chose, not the value before that.
+        restoreMode: Binding.RestoreNone
     }
 
     // The service confirms each step a moment later. Until then its old value

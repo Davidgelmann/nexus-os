@@ -26,6 +26,9 @@ Window {
     color: "transparent"
     flags: Qt.FramelessWindowHint
 
+    // The compositor closes the window when its screen goes away.
+    onClosing: open = false
+
     LayerShell.Window.scope: root.scope
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight

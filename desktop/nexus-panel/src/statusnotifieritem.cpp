@@ -10,6 +10,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDirIterator>
+#include <QFileInfo>
 #include <QFuture>
 #include <QLoggingCategory>
 #include <QTextDocumentFragment>
@@ -27,6 +28,9 @@ namespace
 
 constexpr qsizetype MaximumText = 400;
 constexpr int MaximumIconSide = 1024;
+constexpr qint64 MaximumIconFile = 10LL * 1024 * 1024;
+constexpr int MaximumSearch = 2000;
+constexpr qsizetype MaximumIconFiles = 20;
 
 QString itemInterface()
 {
@@ -147,21 +151,41 @@ QIcon StatusNotifierItem::iconFromName(const QString &name, const QString &theme
         return {};
     }
     if (name.startsWith(u'/')) {
+        // Reading a pipe or a device could take for ever.
+        const QFileInfo file(name);
+        if (!file.isFile() || file.size() > MaximumIconFile) {
+            return {};
+        }
         const QIcon icon(name);
         return icon.pixmap(16).isNull() ? QIcon() : icon;
     }
     if (themePath.startsWith(u'/') && !name.contains(u'/')) {
-        QDirIterator files(themePath, {name + ".svg"_L1, name + ".png"_L1}, QDir::Files, QDirIterator::Subdirectories);
         QIcon icon;
         // All sizes together make one icon.
-        for (int count = 0; files.hasNext() && count < 20; ++count) {
-            icon.addFile(files.next());
+        for (const QString &file : iconFiles(name, themePath).files) {
+            icon.addFile(file);
         }
         if (!icon.isNull() && !icon.pixmap(16).isNull()) {
             return icon;
         }
     }
     return QIcon::hasThemeIcon(name) ? QIcon::fromTheme(name) : QIcon();
+}
+
+StatusNotifierItem::IconFiles StatusNotifierItem::iconFiles(const QString &name, const QString &folder)
+{
+    const QStringList wanted{name + ".svg"_L1, name + ".png"_L1};
+    IconFiles result;
+    QDirIterator entries(folder, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    // An application can name any folder, also the root of the file system.
+    while (result.searched < MaximumSearch && result.files.size() < MaximumIconFiles && entries.hasNext()) {
+        const QFileInfo entry = entries.nextFileInfo();
+        ++result.searched;
+        if (wanted.contains(entry.fileName()) && entry.isFile() && entry.size() <= MaximumIconFile) {
+            result.files.append(entry.filePath());
+        }
+    }
+    return result;
 }
 
 QString StatusNotifierItem::plainText(const QString &text)

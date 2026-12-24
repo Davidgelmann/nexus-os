@@ -6,6 +6,8 @@
 #include <QDBusPendingReply>
 #include <QLoggingCategory>
 
+#include <memory>
+
 using namespace Qt::StringLiterals;
 
 Q_LOGGING_CATEGORY(lcSession, "nexus.panel.session")
@@ -40,24 +42,27 @@ SessionActions::SessionActions(QObject *parent)
 
 void SessionActions::refresh()
 {
-    // Running services and those that start on demand both count.
+    // Running services and those that start on demand both count. Only both
+    // answers together tell that a service is missing.
+    const auto names = std::make_shared<QStringList>();
     for (const QString &method : {u"ListNames"_s, u"ListActivatableNames"_s}) {
         const QDBusMessage message = QDBusMessage::createMethodCall(
             u"org.freedesktop.DBus"_s, u"/org/freedesktop/DBus"_s, u"org.freedesktop.DBus"_s, method);
         auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
         connect(watcher, &QDBusPendingCallWatcher::finished, this,
-                [this, running = method == "ListNames"_L1](QDBusPendingCallWatcher *finished) {
+                [this, names, last = method == "ListActivatableNames"_L1](QDBusPendingCallWatcher *finished) {
                     finished->deleteLater();
                     const QDBusPendingReply<QStringList> reply = *finished;
-                    if (reply.isError()) {
-                        return;
+                    if (!reply.isError()) {
+                        names->append(reply.value());
                     }
-                    const QStringList names = reply.value();
                     // The answers arrive in the order of the calls.
-                    m_lock = names.contains(lockService()) || (!running && m_lock);
-                    m_shutdown = names.contains(shutdownService()) || (!running && m_shutdown);
-                    m_prompt = names.contains(promptService()) || (!running && m_prompt);
-                    Q_EMIT changed();
+                    if (last) {
+                        m_lock = names->contains(lockService());
+                        m_shutdown = names->contains(shutdownService());
+                        m_prompt = names->contains(promptService());
+                        Q_EMIT changed();
+                    }
                 });
     }
 }

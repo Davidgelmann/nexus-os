@@ -2,6 +2,7 @@
 
 #include "notificationtext.h"
 
+#include <notificationmanager/notification.h>
 #include <notificationmanager/server.h>
 
 #include <QDBusConnection>
@@ -100,6 +101,12 @@ NotificationCenter::NotificationCenter(QObject *parent)
     connect(&m_all, &Notifications::lastReadChanged, this, schedule);
 
     Server &server = Server::self();
+    connect(&server, &Server::notificationAdded, this,
+            [this](const NotificationManager::Notification &notification) { markUnread(notification.id()); });
+    connect(&server, &Server::notificationReplaced, this,
+            [this](uint /*replacedId*/, const NotificationManager::Notification &notification) {
+                markUnread(notification.id());
+            });
     connect(&server, &Server::validChanged, this, &NotificationCenter::updateServer);
     connect(&server, &Server::inhibitedByApplicationChanged, this, &NotificationCenter::applyInhibition);
     connect(&server, &Server::inhibitionApplicationsChanged, this, &NotificationCenter::silencedByChanged);
@@ -253,8 +260,19 @@ void NotificationCenter::setHistoryOpen(bool open)
     Q_EMIT historyOpenChanged();
 }
 
+void NotificationCenter::markUnread(uint id)
+{
+    // The open history shows it at once.
+    if (!m_historyOpen) {
+        m_unreadIds.insert(id);
+        m_recountTimer.start();
+    }
+}
+
 void NotificationCenter::markAllRead()
 {
+    m_unreadIds.clear();
+    m_recountTimer.start();
     m_all.setLastRead(QDateTime::currentDateTimeUtc());
 }
 
@@ -315,18 +333,19 @@ bool NotificationCenter::isInHistory(const QModelIndex &index) const
 void NotificationCenter::recount()
 {
     int unread = 0;
-    const QDateTime lastRead = m_all.lastRead();
+    QSet<uint> known;
     for (int row = 0; row < m_all.rowCount(); ++row) {
         const QModelIndex index = m_all.index(row, 0);
-        if (isJob(index) || index.data(Notifications::ReadRole).toBool() || !isInHistory(index)) {
+        const uint id = index.data(Notifications::IdRole).toUInt();
+        if (isJob(index) || !m_unreadIds.contains(id)) {
             continue;
         }
-        const QDateTime updated = index.data(Notifications::UpdatedRole).toDateTime();
-        const QDateTime time = updated.isValid() ? updated : index.data(Notifications::CreatedRole).toDateTime();
-        if (time > lastRead) {
+        known.insert(id);
+        if (isInHistory(index)) {
             ++unread;
         }
     }
+    m_unreadIds = known; // Forgets those that were removed.
     if (m_unread != unread) {
         m_unread = unread;
         Q_EMIT unreadChanged();

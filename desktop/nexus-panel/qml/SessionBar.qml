@@ -110,16 +110,19 @@ Item {
         Repeater {
             id: repeater
 
-            model: root.available
+            // Only the number, because a list would create all buttons again,
+            // and lose the keyboard focus, whenever the battery changes.
+            model: root.available.length
 
             T.AbstractButton {
                 id: action
 
-                required property string modelData
+                required property int index
+                readonly property string modelData: root.available[index] ?? ""
 
                 width: actions.width / root.available.length
                 height: actions.height
-                text: root.labels[modelData]
+                text: root.labels[modelData] ?? ""
                 focusPolicy: Qt.StrongFocus
                 hoverEnabled: true
                 onClicked: root.choose(modelData)

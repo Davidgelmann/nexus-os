@@ -19,7 +19,16 @@ NotificationItem {
     Keys.onEnterPressed: toggleOrActivate()
     Keys.onSpacePressed: toggleOrActivate()
 
+    // The reply field had the keyboard.
+    onReplyingChanged: {
+        if (!replying && current)
+            forceActiveFocus(Qt.OtherFocusReason);
+    }
+
     function toggleOrActivate(): void {
+        // Return in the reply field also arrives here.
+        if (replying)
+            return;
         if (group)
             entries.setGroupExpanded(index, !groupExpanded);
         else
