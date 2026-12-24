@@ -103,7 +103,5 @@ test yet.
 
 - The session has been tested with KWin inside a virtual X server. It has not
   been tested from a login screen or on real graphics hardware.
-- `plasmashell` also shows the volume and brightness display. NEXUS has no
-  replacement yet, so changes happen without a picture.
 - Plasma widgets, activities and desktop icons do not exist in this session.
 - The colour mode "System" does not follow Plasma's day and night switch.

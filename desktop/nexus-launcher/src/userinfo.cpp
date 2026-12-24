@@ -56,9 +56,9 @@ UserInfo::UserInfo(QObject *parent)
         QDBusMessage::createMethodCall(service(), u"/org/freedesktop/Accounts"_s, service(), u"FindUserById"_s);
     call << qint64(getuid());
     auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(call), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, bus, watcher]() mutable {
-        watcher->deleteLater();
-        const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, bus](QDBusPendingCallWatcher *finished) mutable {
+        finished->deleteLater();
+        const QDBusPendingReply<QDBusObjectPath> reply = *finished;
         if (reply.isError()) {
             return; // Not installed. The names from the system stay.
         }
@@ -74,9 +74,9 @@ void UserInfo::readAccount()
         QDBusMessage::createMethodCall(service(), m_account, u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
     call << u"org.freedesktop.Accounts.User"_s;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
-        watcher->deleteLater();
-        const QDBusPendingReply<QVariantMap> reply = *watcher;
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *finished) {
+        finished->deleteLater();
+        const QDBusPendingReply<QVariantMap> reply = *finished;
         if (reply.isError()) {
             return;
         }
@@ -86,6 +86,8 @@ void UserInfo::readAccount()
         set(realName.isEmpty() ? nameFromSystem() : realName,
             icon.isFile() && icon.isReadable() ? icon.filePath() : pictureFromHome());
     });
+    // The watcher has a parent and deletes itself.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
 }
 
 void UserInfo::set(const QString &name, const QString &picture)
