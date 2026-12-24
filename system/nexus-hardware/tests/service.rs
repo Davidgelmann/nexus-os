@@ -374,6 +374,11 @@ async fn installs_only_what_it_offers() {
     let system = setup.buses.system_client().await;
     let packagekit = FakePackageKit::start(&system, Install::Succeeds).await;
     wait_for_name(&setup.client, SERVICE).await;
+    // Nobody has asked for the list yet, so the job finds out.
+    let (_, success, error) = install(&setup.hardware, "bash").await;
+    assert!(!success);
+    assert_eq!(error, format!("{ERROR}.InvalidArgument"));
+    // Now the list is known.
     for package in ["bash", "", "--reinstall", "nvidia-driver-580;1;amd64;x"] {
         let error = setup.hardware.install_driver(package).await.unwrap_err();
         assert_eq!(
@@ -383,6 +388,31 @@ async fn installs_only_what_it_offers() {
         );
     }
     assert!(packagekit.log().resolved.is_empty());
+}
+
+#[tokio::test]
+async fn returns_the_job_while_the_tool_still_runs() {
+    let setup = setup().await;
+    // The tool ends only when the test allows it.
+    let gate = setup.tree.sources().sys.join("gate");
+    setup.tree.write_tool(&format!(
+        "until [ -e '{}' ]; do sleep 0.05; done",
+        gate.display()
+    ));
+    let mut finished = setup.hardware.receive_job_finished().await.unwrap();
+    let call = setup.hardware.install_driver(DRIVER);
+    let job = tokio::time::timeout(Duration::from_secs(10), call)
+        .await
+        .expect("the call waits for the tool")
+        .unwrap();
+    let error = setup.hardware.install_driver(DRIVER).await.unwrap_err();
+    assert_eq!(error_name(&error), format!("{ERROR}.Busy"));
+    std::fs::write(gate, "").unwrap();
+    // The tool offers nothing.
+    let end = finished.next().await.unwrap();
+    let end = end.args().unwrap();
+    assert_eq!(end.job, job);
+    assert_eq!(end.error, format!("{ERROR}.InvalidArgument"));
 }
 
 #[tokio::test]

@@ -2,9 +2,14 @@
 //! logged in and has no extra rights.
 
 use std::process::ExitCode;
+use std::time::Duration;
 
-use nexus_core::{Context, Result, bus, logging};
+use nexus_core::{Context, Error, Result, bus, logging};
 use tokio::signal::unix::{SignalKind, signal};
+
+/// A service that needs longer to start is left out, so that a hanging one does
+/// not keep the others from the bus.
+const START_LIMIT: Duration = Duration::from_secs(20);
 
 #[tokio::main(worker_threads = 2)]
 async fn main() -> ExitCode {
@@ -24,8 +29,11 @@ async fn run() -> Result<()> {
     macro_rules! start {
         ($($service:ident),* $(,)?) => {
             tokio::join!($(async {
-                if let Err(error) = $service::start(&context).await {
-                    tracing::error!(%error, service = stringify!($service), "cannot start");
+                let service = stringify!($service);
+                match tokio::time::timeout(START_LIMIT, $service::start(&context)).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => tracing::error!(%error, service, "cannot start"),
+                    Err(_) => tracing::error!(service, "did not start in time"),
                 }
             }),*)
         };
@@ -48,6 +56,10 @@ async fn run() -> Result<()> {
     tokio::select! {
         _ = terminate.recv() => {}
         _ = interrupt.recv() => {}
+        // zbus does not connect again, so systemd has to start this anew.
+        () = context.system.closed() => {
+            return Err(Error::NotAvailable("the system bus closed the connection".into()));
+        }
     }
     Ok(())
 }

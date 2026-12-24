@@ -520,6 +520,7 @@ dependencies = [
  "nexus-network",
  "nexus-power",
  "nexus-update",
+ "tempfile",
  "tokio",
  "tracing",
  "zbus",

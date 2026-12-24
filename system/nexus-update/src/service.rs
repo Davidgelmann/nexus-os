@@ -19,11 +19,13 @@ use crate::packagekit::{
     self as pk, NAME, OFFLINE_INTERFACE, OfflineProxy, PackageKitProxy, TRANSACTION_INTERFACE,
 };
 use crate::transaction::{self, Outcome, Package, Progress, Request};
+use crate::wish::Wish;
 use crate::{Options, PATH, reboot};
 
-/// How often and after which time a list that could not be read is tried again.
+/// How often a list that could not be read is tried again.
 const RETRIES: u32 = 3;
-const RETRY_DELAY: Duration = Duration::from_secs(10);
+/// The longest pause before the next attempt to start PackageKit.
+const LONGEST_RETRY: Duration = Duration::from_secs(300);
 /// Signals this close together cause one update of the state.
 const COALESCE: Duration = Duration::from_millis(200);
 
@@ -37,15 +39,7 @@ struct Update {
 
 impl Update {
     fn part(&self, index: usize) -> &str {
-        self.id.split(';').nth(index).unwrap_or_default()
-    }
-
-    fn candidate(&self) -> Candidate<'_> {
-        Candidate {
-            name: self.part(0),
-            version: self.part(1),
-            architecture: self.part(2),
-        }
+        part(&self.id, index)
     }
 
     fn to_dict(&self) -> Dict {
@@ -57,6 +51,19 @@ impl Update {
             "summary" => self.summary.as_str(),
             "kind" => self.kind,
         }
+    }
+}
+
+/// A part of a package ID.
+fn part(id: &str, index: usize) -> &str {
+    id.split(';').nth(index).unwrap_or_default()
+}
+
+fn candidate(id: &str) -> Candidate<'_> {
+    Candidate {
+        name: part(id, 0),
+        version: part(id, 1),
+        architecture: part(id, 2),
     }
 }
 
@@ -108,8 +115,10 @@ impl Work {
 /// Spaces out the attempts to restore an offline update. Without network,
 /// PackageKit drops the prepared updates every two seconds after a package
 /// change, and an immediate answer to each would never end.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Backoff {
+    /// The first pause. Each repetition doubles it.
+    first: Duration,
     last: Option<Instant>,
     repeats: u32,
     /// A task already waits for the next attempt.
@@ -119,8 +128,17 @@ struct Backoff {
 impl Backoff {
     const LONGEST: Duration = Duration::from_secs(3600);
 
+    fn new(first: Duration) -> Self {
+        Self {
+            first,
+            last: None,
+            repeats: 0,
+            waiting: false,
+        }
+    }
+
     fn pause(&self) -> Duration {
-        Duration::from_secs(60 << self.repeats.min(6)).min(Self::LONGEST)
+        doubled(self.first, self.repeats, Self::LONGEST)
     }
 
     /// The time until the next attempt may start.
@@ -141,23 +159,28 @@ impl Backoff {
     }
 }
 
+/// `first`, doubled `times` times, but at most `longest`.
+fn doubled(first: Duration, times: u32, longest: Duration) -> Duration {
+    first
+        .saturating_mul(2u32.saturating_pow(times))
+        .min(longest)
+}
+
 struct Service {
     context: Context,
     options: Options,
     jobs: Jobs,
     state: Mutex<State>,
-    /// Makes "no job runs" and "start one" a single step.
-    starting: Mutex<()>,
     /// Held while PackageKit works for us, so that lists are not read
     /// in the middle of an installation.
     working: tokio::sync::Mutex<()>,
-    /// Orders the reads of the offline state.
-    offline: tokio::sync::Mutex<()>,
-    /// Whether the running job can be cancelled at this moment.
-    cancellable: AtomicBool,
-    cancellable_changed: Notify,
+    /// Orders the reads of the offline state. Holds whether updates were ready
+    /// for the restart at the last one, `None` before the first.
+    offline: tokio::sync::Mutex<Option<bool>>,
     /// The user wants the updates to install during the next restart.
-    keep_offline: AtomicBool,
+    wish: Wish,
+    /// `CancelOffline` runs, maybe with an open password dialog.
+    cancelling_offline: AtomicBool,
     restores: Mutex<Backoff>,
     /// A transaction asked for a restart. Holds until this service ends.
     restart_requested: AtomicBool,
@@ -198,12 +221,12 @@ impl Updates {
 
     #[zbus(property)]
     fn jobs(&self) -> Vec<Dict> {
-        self.service.job_list()
+        self.service.jobs.list()
     }
 
     #[zbus(out_args("job"))]
     async fn check(&self) -> Result<String> {
-        self.service.begin(Work::Check)
+        self.service.check().await
     }
 
     #[zbus(out_args("job"))]
@@ -221,7 +244,7 @@ impl Updates {
     }
 
     async fn cancel_job(&self, job: String) -> Result<()> {
-        self.service.cancel_job(&job)
+        self.service.jobs.cancel(&job)
     }
 
     #[zbus(signal)]
@@ -244,18 +267,18 @@ impl Updates {
 
 pub async fn start(context: &Context, options: Options) -> Result<()> {
     let (jobs, events) = Jobs::new();
+    let wish = Wish::load(options.state_folder.as_deref(), &options.offline_results);
+    let restores = Mutex::new(Backoff::new(options.restore_delay));
     let service = Arc::new(Service {
         context: context.clone(),
         options,
         jobs,
         state: Mutex::default(),
-        starting: Mutex::default(),
         working: tokio::sync::Mutex::default(),
         offline: tokio::sync::Mutex::default(),
-        cancellable: AtomicBool::new(true),
-        cancellable_changed: Notify::new(),
-        keep_offline: AtomicBool::new(false),
-        restores: Mutex::default(),
+        wish,
+        cancelling_offline: AtomicBool::new(false),
+        restores,
         restart_requested: AtomicBool::new(false),
         reload: Notify::new(),
     });
@@ -397,13 +420,7 @@ impl Service {
             // PackageKit ends after some idle minutes and starts on demand.
             // It counts as gone only if it cannot start again.
             if !self.can_start().await {
-                self.apply(|state| {
-                    *state = State {
-                        reboot_required: state.reboot_required,
-                        ..State::default()
-                    }
-                })
-                .await;
+                self.set_unavailable().await;
             }
             return;
         }
@@ -416,6 +433,17 @@ impl Service {
         if pending.updates || pending.owner.is_some() {
             self.reload.notify_one();
         }
+    }
+
+    /// Forgets everything that came from PackageKit.
+    async fn set_unavailable(&self) {
+        self.apply(|state| {
+            *state = State {
+                reboot_required: state.reboot_required,
+                ..State::default()
+            }
+        })
+        .await;
     }
 
     async fn can_start(&self) -> bool {
@@ -436,25 +464,41 @@ impl Service {
     }
 
     async fn reload_on_demand(self: Arc<Self>) {
-        let mut failures = 0;
+        let mut failures: u32 = 0;
+        let mut retry: Option<Duration> = None;
         loop {
             tokio::select! {
                 () = self.reload.notified() => {}
-                () = tokio::time::sleep(RETRY_DELAY), if (1..=RETRIES).contains(&failures) => {}
+                () = tokio::time::sleep(retry.unwrap_or_default()), if retry.is_some() => {}
             }
+            retry = None;
             let _working = self.working.lock().await;
             match self.load(&CancellationToken::new()).await {
                 Ok(()) => {
                     failures = 0;
                     self.restore_if_lost();
                 }
+                Err(Error::NotAvailable(reason)) if self.can_start().await => {
+                    // A crash, or a start that failed. One of them is no
+                    // reason to show an empty list. No signal tells when the
+                    // next start would work, so try again now and then.
+                    tracing::warn!(reason, "PackageKit did not answer");
+                    if failures > 0 {
+                        self.set_unavailable().await;
+                    }
+                    let first = self.options.retry_delay;
+                    retry = Some(doubled(first, failures, LONGEST_RETRY));
+                    failures = failures.saturating_add(1);
+                }
                 Err(Error::NotAvailable(reason)) => {
+                    // Its arrival on the bus causes the next look.
                     failures = 0;
                     tracing::info!(reason, "PackageKit is not available");
-                    self.apply(|state| state.available = false).await;
+                    self.set_unavailable().await;
                 }
                 Err(error) => {
-                    failures += 1;
+                    failures = failures.saturating_add(1);
+                    retry = (failures <= RETRIES).then_some(self.options.retry_delay);
                     tracing::warn!(%error, "cannot read the updates");
                 }
             }
@@ -495,18 +539,26 @@ impl Service {
 
     /// Reads whether updates wait for the next restart.
     async fn refresh_offline(&self) -> Result<()> {
-        let _order = self.offline.lock().await;
+        let mut last = self.offline.lock().await;
         let proxy = self.offline_proxy().await?;
         let prepared = proxy.update_prepared().await.map_err(pk::call_error)?;
         let triggered = proxy.update_triggered().await.map_err(pk::call_error)?;
-        if prepared {
-            // Prepared but not triggered: someone has cancelled it. If the
-            // preparation itself is gone, new package lists have undone it
-            // and `keep_offline` still tells what the user wants.
-            self.keep_offline.store(triggered, Ordering::Relaxed);
+        let ready = prepared && triggered;
+        if ready {
+            // Another program can have prepared it. During `CancelOffline`
+            // this is only the state that is about to end.
+            if !self.cancelling_offline.load(Ordering::SeqCst) {
+                self.wish.set(true);
+            }
+        } else if prepared && *last != Some(false) {
+            // It was ready and only the trigger is gone: someone has cancelled
+            // it. If the preparation itself is gone, new package lists have
+            // undone it, and the wish remains. It also remains if this service
+            // has downloaded the updates but could not trigger them yet.
+            self.wish.set(false);
         }
-        self.apply(|state| state.offline_prepared = prepared && triggered)
-            .await;
+        *last = Some(ready);
+        self.apply(|state| state.offline_prepared = ready).await;
         Ok(())
     }
 
@@ -562,24 +614,8 @@ impl Service {
 
     // --- Jobs ---
 
-    fn job_list(&self) -> Vec<Dict> {
-        let now = self.cancellable.load(Ordering::Relaxed);
-        let mut jobs = self.jobs.list();
-        for job in &mut jobs {
-            job.insert("cancellable".to_owned(), dict::value(now));
-        }
-        jobs
-    }
-
     async fn report_jobs(self: Arc<Self>, mut events: mpsc::UnboundedReceiver<Event>) {
-        loop {
-            let event = tokio::select! {
-                event = events.recv() => match event {
-                    Some(event) => event,
-                    None => return,
-                },
-                () = self.cancellable_changed.notified() => Event::ListChanged,
-            };
+        while let Some(event) = events.recv().await {
             if let Err(error) = self.report(event).await {
                 tracing::warn!(%error, "cannot report a job");
             }
@@ -606,43 +642,39 @@ impl Service {
         }
     }
 
-    fn set_cancellable(&self, cancellable: bool) {
-        if self.cancellable.swap(cancellable, Ordering::Relaxed) != cancellable {
-            self.cancellable_changed.notify_one();
+    /// Works even while `Available` is false, if the bus can start PackageKit.
+    async fn check(self: &Arc<Self>) -> Result<String> {
+        if !self.state().available && !self.can_start().await {
+            return Err(unavailable());
         }
+        self.start_job(Work::Check)
     }
 
     fn begin(self: &Arc<Self>, work: Work) -> Result<String> {
         if !self.state().available {
-            return Err(Error::NotAvailable("PackageKit is not available".into()));
+            return Err(unavailable());
         }
-        let job = {
-            let _starting = self.starting.lock().unwrap_or_else(PoisonError::into_inner);
-            let job = self.jobs.start_exclusive(work.kind(), true)?;
-            self.cancellable.store(true, Ordering::Relaxed);
-            job
-        };
+        self.start_job(work)
+    }
+
+    fn start_job(self: &Arc<Self>, work: Work) -> Result<String> {
+        let job = self.jobs.start_exclusive(work.kind(), true)?;
         let id = job.id().to_owned();
         tokio::spawn(self.clone().perform(job, work));
         Ok(id)
     }
 
-    fn cancel_job(&self, id: &str) -> Result<()> {
-        let running = !self.jobs.list().is_empty();
-        if running && !self.cancellable.load(Ordering::Relaxed) {
-            return Err(Error::Busy("this job cannot be cancelled now".into()));
-        }
-        self.jobs.cancel(id)
+    fn restores(&self) -> MutexGuard<'_, Backoff> {
+        self.restores.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Prepares the offline update again if new package lists have undone it.
     fn restore_if_lost(self: &Arc<Self>) {
         let state = self.state().clone();
-        if !self.keep_offline.load(Ordering::Relaxed) || state.offline_prepared || !state.available
-        {
+        if !self.wish.get() || state.offline_prepared || !state.available {
             return;
         }
-        let mut restores = self.restores.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut restores = self.restores();
         let now = Instant::now();
         let delay = restores.delay(now);
         if delay.is_zero() {
@@ -656,11 +688,7 @@ impl Service {
             let service = self.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(delay).await;
-                service
-                    .restores
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .waiting = false;
+                service.restores().waiting = false;
                 service.restore_if_lost();
             });
         }
@@ -672,8 +700,6 @@ impl Service {
             _working = self.working.lock() => self.work(&mut job, work, &cancel).await,
             () = cancel.cancelled() => Err(cancelled()),
         };
-        // Outside a transaction nothing keeps the next job from cancelling.
-        self.set_cancellable(true);
         if let Err(Error::NotAvailable(_)) = &result {
             self.reload.notify_one();
         }
@@ -693,10 +719,12 @@ impl Service {
                 refreshed?;
                 self.load(cancel).await?;
                 let lost = !self.state().offline_prepared;
-                if lost && self.keep_offline.load(Ordering::Relaxed) {
+                if lost && self.wish.get() {
                     // The lists are new, which is what the caller asked for.
                     if let Err(error) = self.prepare(job, false, cancel).await {
-                        self.give_up_offline(&error);
+                        // The next attempt has to wait.
+                        self.restores().started(Instant::now());
+                        self.restore_failed(&error);
                     }
                 }
                 Ok(())
@@ -714,19 +742,16 @@ impl Service {
                 if outcome.restart {
                     self.restart_requested.store(true, Ordering::Relaxed);
                 }
-                self.keep_offline.store(false, Ordering::Relaxed);
                 self.refresh_reboot().await;
-                // The packages are installed, whatever happens to the lists.
-                if let Err(error) = self.load(&CancellationToken::new()).await {
-                    tracing::warn!(%error, "cannot read the updates after installing");
-                }
+                self.verify_installed(&package_ids).await?;
+                self.wish.set(false);
                 Ok(())
             }
             Work::PrepareOffline => self.prepare(job, true, cancel).await,
             Work::RestoreOffline => {
                 let result = self.prepare(job, false, cancel).await;
                 if let Err(error) = &result {
-                    self.give_up_offline(error);
+                    self.restore_failed(error);
                 }
                 match result {
                     // Another program has installed them in the meantime.
@@ -737,9 +762,66 @@ impl Service {
         }
     }
 
-    fn give_up_offline(&self, error: &Error) {
-        tracing::warn!(%error, "the updates are no longer prepared for the next restart");
-        self.keep_offline.store(false, Ordering::Relaxed);
+    /// The apt backend reports some of its failures as success. So a requested
+    /// package that is still listed as an update was not installed.
+    async fn verify_installed(&self, package_ids: &[String]) -> Result<()> {
+        if let Err(error) = self.load(&CancellationToken::new()).await {
+            self.reload.notify_one();
+            return Err(Error::Failed(format!(
+                "cannot find out whether the updates are installed: {}",
+                error.message()
+            )));
+        }
+        let state = self.state();
+        let left: Vec<_> = state
+            .updates
+            .iter()
+            .filter(|update| package_ids.contains(&update.id))
+            .map(|update| update.part(0))
+            .collect();
+        if left.is_empty() {
+            return Ok(());
+        }
+        Err(Error::Failed(format!(
+            "PackageKit reported success but did not install {}",
+            left.join(", ")
+        )))
+    }
+
+    /// Gives up the offline update if another attempt cannot help. After other
+    /// errors, such as a missing network, `restore_if_lost` tries again.
+    fn restore_failed(&self, error: &Error) {
+        let hopeless = matches!(
+            error,
+            Error::NotFound(_) | Error::Cancelled(_) | Error::NotAuthorized(_)
+        ) || pk::is_untrusted(error);
+        if hopeless {
+            tracing::warn!(%error, "the updates are no longer prepared for the next restart");
+            self.wish.set(false);
+        } else {
+            tracing::warn!(%error, "cannot prepare the updates again yet");
+        }
+    }
+
+    /// Fails unless apt has every archive for the installation. Without them
+    /// the next restart would install nothing.
+    async fn verify_downloads(&self, package_ids: &[String]) -> Result<()> {
+        let daemon = PackageKitProxy::builder(&self.context.system)
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await?;
+        if daemon.backend_name().await.map_err(pk::call_error)? != "apt" {
+            return Ok(());
+        }
+        let candidates: Vec<_> = package_ids.iter().map(|id| candidate(id)).collect();
+        let missing = apt::missing_archives(&self.options.apt_get, &candidates).await?;
+        match missing.first() {
+            None => Ok(()),
+            Some(first) => Err(Error::Failed(format!(
+                "PackageKit reported success but did not download {} archives, such as {first}",
+                missing.len()
+            ))),
+        }
     }
 
     /// The IDs of all updates that can be installed, freshly read because
@@ -779,8 +861,19 @@ impl Service {
             if cancel.is_cancelled() {
                 return Err(cancelled());
             }
-            self.set_cancellable(false);
             job.progress(-1.0, "finishing");
+            tokio::select! {
+                verified = self.verify_downloads(&package_ids) => verified?,
+                () = cancel.cancelled() => return Err(cancelled()),
+            }
+            job.set_cancellable(false);
+            if cancel.is_cancelled() {
+                return Err(cancelled());
+            }
+            // `CancelOffline` can have come since this started by itself.
+            if !interactive && !self.wish.get() {
+                return Err(cancelled());
+            }
             let offline = self.offline_proxy().await?;
             let result = if interactive {
                 offline.trigger("reboot").await
@@ -788,9 +881,9 @@ impl Service {
                 offline.trigger_quietly("reboot").await
             };
             self.refresh_offline().await?;
-            self.set_cancellable(true);
+            job.set_cancellable(true);
             if self.state().offline_prepared {
-                self.keep_offline.store(true, Ordering::Relaxed);
+                self.wish.set(true);
                 return Ok(());
             }
             let prepared = offline.update_prepared().await.map_err(pk::call_error)?;
@@ -806,17 +899,37 @@ impl Service {
         }
     }
 
-    async fn cancel_offline(&self) -> Result<()> {
+    async fn cancel_offline(self: &Arc<Self>) -> Result<()> {
         if !self.state().available {
-            return Err(Error::NotAvailable("PackageKit is not available".into()));
+            return Err(unavailable());
         }
         if !self.jobs.list().is_empty() {
             return Err(Error::Busy("a job is running, cancel it first".into()));
         }
-        let offline = self.offline_proxy().await?;
-        offline.cancel().await.map_err(pk::call_error)?;
-        self.keep_offline.store(false, Ordering::Relaxed);
-        self.refresh_offline().await
+        if self.cancelling_offline.swap(true, Ordering::SeqCst) {
+            return Err(Error::Busy("this is being cancelled already".into()));
+        }
+        // The wish goes first. A password dialog can stay open for long, and a
+        // job that prepares the updates again must not start behind it.
+        let wished = self.wish.set(false);
+        let cancelled = async {
+            let offline = self.offline_proxy().await?;
+            offline.cancel().await.map_err(pk::call_error)
+        }
+        .await;
+        let result = match cancelled {
+            Ok(()) => self.refresh_offline().await,
+            Err(error) => {
+                if wished {
+                    self.wish.set(true);
+                }
+                Err(error)
+            }
+        };
+        self.cancelling_offline.store(false, Ordering::SeqCst);
+        // The updates can have been lost in the meantime.
+        self.restore_if_lost();
+        result
     }
 
     /// Runs a transaction that reports to `job`.
@@ -827,9 +940,9 @@ impl Service {
         interactive: bool,
         cancel: &CancellationToken,
     ) -> Result<Outcome> {
-        self.set_cancellable(false);
+        job.set_cancellable(false);
         let mut report = |progress: Progress| {
-            self.set_cancellable(progress.cancellable());
+            job.set_cancellable(progress.cancellable());
             job.progress(
                 pk::fraction(progress.percentage),
                 pk::stage(progress.status),
@@ -837,9 +950,13 @@ impl Service {
         };
         let system = &self.context.system;
         let result = transaction::run(system, request, interactive, cancel, &mut report).await;
-        self.set_cancellable(true);
+        job.set_cancellable(true);
         result
     }
+}
+
+fn unavailable() -> Error {
+    Error::NotAvailable("PackageKit is not available".into())
 }
 
 fn cancelled() -> Error {
@@ -863,12 +980,12 @@ async fn mark_security(apt_cache: &Path, updates: &mut [Update]) {
     let candidates: Vec<_> = updates
         .iter()
         .filter(hidden)
-        .map(Update::candidate)
+        .map(|update| candidate(&update.id))
         .collect();
     let security: Vec<bool> = match apt::security_updates(apt_cache, &candidates).await {
         Ok(found) => updates
             .iter()
-            .map(|update| found.contains(&update.candidate()))
+            .map(|update| found.contains(&candidate(&update.id)))
             .collect(),
         Err(error) => {
             tracing::warn!(%error, "cannot tell which updates fix security problems");
@@ -908,7 +1025,7 @@ mod tests {
     #[test]
     fn restores_ever_more_slowly() {
         let start = Instant::now();
-        let mut restores = Backoff::default();
+        let mut restores = Backoff::new(Duration::from_secs(60));
         assert_eq!(restores.delay(start), Duration::ZERO);
         restores.started(start);
         assert_eq!(restores.delay(start), Duration::from_secs(60));

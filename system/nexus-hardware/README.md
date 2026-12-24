@@ -27,6 +27,9 @@ Shows what is in this computer and installs extra drivers. It offers
   still succeeds, so unexpected output counts as an error.
 - `InstallDriver` also installs the package with ready kernel modules that
   `ubuntu-drivers list` names. Without it apt would build them with DKMS.
+- `InstallDriver` returns its job at once. If `ubuntu-drivers` has not run yet,
+  the job finds out whether it offers the package, and ends with
+  `InvalidArgument` if not.
 - If only DKMS modules exist and Secure Boot is on, the job fails with an
   explanation. The kernel would not load such modules without a new key.
 - PackageKit gets the flag "only trusted", which rejects unsigned packages, and

@@ -52,7 +52,8 @@ struct Inventory {
 }
 
 /// The packages of the last `ListDrivers`, and whether they are built in.
-type Offered = BTreeMap<String, bool>;
+/// `None` before the tool has run.
+type Offered = Option<BTreeMap<String, bool>>;
 
 #[derive(Debug)]
 struct Shared {
@@ -64,8 +65,6 @@ struct Shared {
     /// Held while the slow tool runs, so that it runs only once at a time.
     offered: tokio::sync::Mutex<Offered>,
     jobs: Jobs,
-    /// Held while a job starts. `start_exclusive` checks and then starts.
-    starting: Mutex<()>,
 }
 
 /// `io.github.davidgelmann.Nexus1.Hardware`
@@ -87,7 +86,6 @@ pub async fn start(context: &Context, sources: Sources) -> Result<()> {
             reading: tokio::sync::Mutex::default(),
             offered: tokio::sync::Mutex::default(),
             jobs,
-            starting: Mutex::default(),
         }),
     };
     let path = format!("{}/Hardware", bus::ROOT_PATH);
@@ -100,6 +98,13 @@ pub async fn start(context: &Context, sources: Sources) -> Result<()> {
     tokio::spawn(forward(events, emitter.clone()));
     tokio::spawn(hardware.watch(emitter));
     Ok(())
+}
+
+fn find_offer(offered: &Offered, package: &str) -> Result<bool> {
+    offered
+        .as_ref()
+        .and_then(|offered| offered.get(package).copied())
+        .ok_or_else(|| Error::InvalidArgument(format!("{package} is no driver for this computer")))
 }
 
 async fn read_files(sources: Sources) -> Result<Inventory> {
@@ -241,24 +246,26 @@ impl Hardware {
 
     async fn list_into(&self, offered: &mut Offered) -> Result<Vec<Driver>> {
         let drivers = drivers::list(&self.shared.sources.ubuntu_drivers).await?;
-        *offered = drivers
+        let packages = drivers
             .iter()
-            .map(|driver| (driver.package.clone(), driver.builtin))
-            .collect();
+            .map(|driver| (driver.package.clone(), driver.builtin));
+        *offered = Some(packages.collect());
         Ok(drivers)
     }
 
-    /// Whether `ListDrivers` offers the package, and if it is built in.
-    async fn offers(&self, package: &str) -> Result<Option<bool>> {
+    /// Whether the package is built in, or an error if `ListDrivers` does not
+    /// offer it. Runs the slow tool if it has not run yet.
+    async fn offers(&self, package: &str) -> Result<bool> {
         let mut offered = self.shared.offered.lock().await;
-        if !offered.contains_key(package) {
+        if offered.is_none() {
             self.list_into(&mut offered).await?;
         }
-        Ok(offered.get(package).copied())
+        find_offer(&offered, package)
     }
 
-    async fn install(&self, package: String, builtin: bool, job: &mut Job) -> Result<()> {
+    async fn install(&self, package: String, job: &mut Job) -> Result<()> {
         job.progress(-1.0, "preparing");
+        let builtin = self.offers(&package).await?;
         let sources = &self.shared.sources;
         let modules = if builtin {
             None
@@ -307,23 +314,20 @@ impl Hardware {
         if !drivers::is_package_name(&package) {
             return Err(Error::InvalidArgument("this is no package name".into()));
         }
-        let builtin = self.offers(&package).await?.ok_or_else(|| {
-            Error::InvalidArgument(format!("{package} is no driver for this computer"))
-        })?;
-        let mut job = {
-            let _starting = self
-                .shared
-                .starting
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            // The contract has no way to cancel.
-            self.shared.jobs.start_exclusive("install", false)?
-        };
+        // The answer has to come at once. If the tool has not run yet or runs
+        // now, the job checks the package.
+        if let Ok(offered) = self.shared.offered.try_lock()
+            && offered.is_some()
+        {
+            find_offer(&offered, &package)?;
+        }
+        // The contract has no way to cancel.
+        let mut job = self.shared.jobs.start_exclusive("install", false)?;
         let id = job.id().to_owned();
         let hardware = self.clone();
         let emitter = emitter.into_owned();
         tokio::spawn(async move {
-            let result = hardware.install(package, builtin, &mut job).await;
+            let result = hardware.install(package, &mut job).await;
             job.finish(result);
             // The new driver may be in use already.
             hardware.log_update(&emitter).await;

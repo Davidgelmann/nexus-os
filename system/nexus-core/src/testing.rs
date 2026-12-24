@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
@@ -23,9 +24,23 @@ pub struct TestBuses {
 impl TestBuses {
     pub fn start() -> Self {
         Self {
-            session: PrivateBus::start(),
-            system: PrivateBus::start(),
+            session: PrivateBus::start(None),
+            system: PrivateBus::start(None),
         }
+    }
+
+    /// Like [`TestBuses::start`], but the system bus starts the services
+    /// described in `data/dbus-1/services` on demand.
+    pub fn with_system_services(data: &Path) -> Self {
+        Self {
+            session: PrivateBus::start(None),
+            system: PrivateBus::start(Some(data)),
+        }
+    }
+
+    /// Ends the system bus, which closes all connections to it.
+    pub fn stop_system_bus(&mut self) {
+        self.system.process.stop();
     }
 
     /// The connections for `start` of a service. Owns the NEXUS bus name.
@@ -79,26 +94,35 @@ impl TestBuses {
 #[derive(Debug)]
 pub struct Process(pub Child);
 
-impl Drop for Process {
-    fn drop(&mut self) {
+impl Process {
+    fn stop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
 #[derive(Debug)]
 struct PrivateBus {
     address: String,
-    _process: Process,
+    process: Process,
 }
 
 impl PrivateBus {
-    fn start() -> Self {
-        let mut child = Command::new("dbus-daemon")
+    fn start(services: Option<&Path>) -> Self {
+        let mut command = Command::new("dbus-daemon");
+        command
             .args(["--session", "--nofork", "--print-address=1"])
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("dbus-daemon is missing");
+            .stdout(Stdio::piped());
+        if let Some(data) = services {
+            command.env("XDG_DATA_HOME", data);
+        }
+        let mut child = command.spawn().expect("dbus-daemon is missing");
         let mut address = String::new();
         BufReader::new(child.stdout.take().unwrap())
             .read_line(&mut address)
@@ -106,7 +130,7 @@ impl PrivateBus {
         assert!(!address.trim().is_empty(), "dbus-daemon gave no address");
         Self {
             address: address.trim().to_owned(),
-            _process: Process(child),
+            process: Process(child),
         }
     }
 

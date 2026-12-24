@@ -35,6 +35,16 @@ pub struct World {
     pub deny: bool,
     /// The installation ends with `RequireRestart`.
     pub needs_restart: bool,
+    /// Installations report success and change nothing.
+    pub does_nothing: bool,
+    /// `GetUpdates` fails.
+    pub lists_fail: bool,
+    /// Downloads fail because there is no network.
+    pub offline: bool,
+    /// The next `Cancel` is refused, as when dpkg has just started.
+    pub refuse_cancel: bool,
+    /// polkit refuses `CancelOffline` only.
+    pub deny_cancel_offline: bool,
     /// Transactions stop in this phase until `release` or a cancellation.
     pub hold: Option<Phase>,
     /// Every accepted request, for example `UpdatePackages 2 [..]`.
@@ -49,6 +59,8 @@ pub enum Phase {
     Refresh,
     Download,
     Install,
+    /// polkit shows its dialog for the end of an offline update.
+    CancelOffline,
 }
 
 pub struct PackageKit {
@@ -76,6 +88,11 @@ impl PackageKit {
             unsigned: false,
             deny: false,
             needs_restart: false,
+            does_nothing: false,
+            lists_fail: false,
+            offline: false,
+            refuse_cancel: false,
+            deny_cancel_offline: false,
             hold: None,
             calls: vec![],
             hints: vec![],
@@ -90,6 +107,7 @@ impl PackageKit {
         server.at(PATH, daemon).await.unwrap();
         let offline = Offline {
             world: world.clone(),
+            release: release.clone(),
         };
         server.at(PATH, offline).await.unwrap();
         connection
@@ -223,6 +241,7 @@ enum EngineError {
 
 struct Offline {
     world: Arc<Mutex<World>>,
+    release: Arc<Notify>,
 }
 
 #[interface(name = "org.freedesktop.PackageKit.Offline")]
@@ -249,9 +268,17 @@ impl Offline {
     }
 
     async fn cancel(&self, #[zbus(connection)] connection: &Connection) -> Result<(), EngineError> {
+        let hold = {
+            let mut world = self.world.lock().unwrap();
+            world.calls.push("OfflineCancel".into());
+            world.hold == Some(Phase::CancelOffline)
+        };
+        if hold {
+            self.release.notified().await;
+        }
         {
             let mut world = self.world.lock().unwrap();
-            if world.deny {
+            if world.deny || world.deny_cancel_offline {
                 return Err(EngineError::Code0("failed to obtain auth".into()));
             }
             world.triggered = false;
@@ -344,9 +371,29 @@ impl Transaction {
         Ok(())
     }
 
-    async fn cancel(&self, #[zbus(header)] header: Header<'_>) -> Result<(), TransactionError> {
+    async fn cancel(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), TransactionError> {
         self.check_sender(&header)?;
-        self.world.lock().unwrap().calls.push("Cancel".into());
+        let refused = {
+            let mut world = self.world.lock().unwrap();
+            world.calls.push("Cancel".into());
+            std::mem::take(&mut world.refuse_cancel)
+        };
+        if refused {
+            for allowed in [false, true] {
+                fdo::Properties::properties_changed(
+                    &emitter,
+                    "org.freedesktop.PackageKit.Transaction".try_into().unwrap(),
+                    HashMap::from([("AllowCancel", Variant::from(allowed))]),
+                    (&[]).into(),
+                )
+                .await?;
+            }
+            return Err(TransactionError::InvalidState("cannot cancel now".into()));
+        }
         self.cancel.notify_one();
         Ok(())
     }
@@ -451,6 +498,9 @@ impl Runner {
     async fn work(&self, role: Role) -> zbus::Result<End> {
         match role {
             Role::GetUpdates => {
+                if self.world.lock().unwrap().lists_fail {
+                    return Ok(Err((2, 4, "The package lists are broken")));
+                }
                 let updates = self.world.lock().unwrap().updates.clone();
                 if updates.is_empty() {
                     invalidate(&self.world, &self.connection).await;
@@ -509,6 +559,9 @@ impl Runner {
         if self.phase(Phase::Download, 8).await? {
             return Ok(Err((3, 17, "")));
         }
+        if self.world.lock().unwrap().offline {
+            return Ok(Err((2, 10, "Could not resolve the host")));
+        }
         if self.world.lock().unwrap().unsigned && flags & ONLY_TRUSTED != 0 {
             return Ok(Err((
                 2,
@@ -525,6 +578,9 @@ impl Runner {
         self.phase(Phase::Install, 9).await?;
         let (restart, hit) = {
             let mut world = self.world.lock().unwrap();
+            if world.does_nothing {
+                return Ok(Ok(()));
+            }
             world.updates.retain(|(_, id, _)| !ids.contains(id));
             let prepared = world.prepared.iter().flatten();
             let hit = prepared.into_iter().any(|id| ids.contains(id));

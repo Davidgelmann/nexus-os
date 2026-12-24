@@ -1,12 +1,19 @@
-//! Finds the security updates that PackageKit's apt backend misses.
+//! Asks apt what PackageKit's apt backend does not tell.
 //!
+//! **Security updates:**
 //! Ubuntu publishes a security fix in `<release>-security` and copies it to
 //! `<release>-updates`. The backend looks only at the first archive of a
 //! version, which is `-updates` with Ubuntu's default sources, and calls the
 //! fix a bug fix. `apt-cache policy` lists all archives of all versions.
+//!
+//! **Downloads:** the backend can report success without having downloaded
+//! anything. `apt-get --print-uris install` lists what apt would still have to
+//! fetch, with new dependencies. It changes nothing and needs no rights.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -32,18 +39,92 @@ pub async fn security_updates<'a>(
     if candidates.is_empty() {
         return Ok(HashSet::new());
     }
-    let child = Command::new(apt_cache)
-        .args(["policy", "--"])
-        .args(candidates.iter().map(|c| match c.architecture {
-            "all" | "" => c.name.to_owned(),
-            architecture => format!("{}:{architecture}", c.name),
-        }))
+    let mut arguments = vec!["policy".to_owned(), "--".to_owned()];
+    arguments.extend(candidates.iter().map(|c| qualified(c)));
+    let policy = Policy::parse(&run(apt_cache, &arguments).await?);
+    Ok(candidates
+        .into_iter()
+        .filter(|candidate| policy.fixes_security(candidate))
+        .copied()
+        .collect())
+}
+
+/// The archives that apt still has to fetch to install the candidates. Empty
+/// means that the installation works without a network.
+pub async fn missing_archives(apt_get: &Path, candidates: &[Candidate<'_>]) -> Result<Vec<String>> {
+    if let Some(wrong) = candidates
+        .iter()
+        .find(|c| !is_name(c.name) || c.version.is_empty())
+    {
+        return Err(Error::Failed(format!(
+            "PackageKit named an impossible package: {}",
+            wrong.name
+        )));
+    }
+    let mut arguments: Vec<_> = ["-qq", "--print-uris", "install", "--"]
+        .map(str::to_owned)
+        .into();
+    arguments.extend(
+        candidates
+            .iter()
+            .map(|c| format!("{}={}", qualified(c), c.version)),
+    );
+    let output = run(apt_get, &arguments).await?;
+    Ok(output
+        .lines()
+        .filter_map(archive_uri)
+        .filter(|uri| !local_file(uri).is_some_and(|file| file.exists()))
+        .map(str::to_owned)
+        .collect())
+}
+
+/// Takes the address out of `'http://host/a_1_all.deb' a_1_all.deb 26068 ..`.
+fn archive_uri(line: &str) -> Option<&str> {
+    line.strip_prefix('\'')?
+        .split_once('\'')
+        .map(|(uri, _)| uri)
+}
+
+/// apt uses the archives of a `file:` source where they are, without a copy.
+fn local_file(uri: &str) -> Option<PathBuf> {
+    let path = uri.strip_prefix("file:")?;
+    // "file:/srv" and "file:///srv" are the same.
+    let path = path.strip_prefix("//").unwrap_or(path).as_bytes();
+    let mut decoded = Vec::with_capacity(path.len());
+    let mut rest = path;
+    while let Some((&byte, tail)) = rest.split_first() {
+        let hex = |digit: &u8| char::from(*digit).to_digit(16);
+        if let (b'%', [high, low, after @ ..]) = (byte, tail)
+            && let (Some(high), Some(low)) = (hex(high), hex(low))
+        {
+            decoded.push(u8::try_from(high * 16 + low).ok()?);
+            rest = after;
+        } else {
+            decoded.push(byte);
+            rest = tail;
+        }
+    }
+    Some(OsString::from_vec(decoded).into())
+}
+
+/// The name as apt wants it, with the architecture where it matters.
+fn qualified(candidate: &Candidate) -> String {
+    match candidate.architecture {
+        "all" | "" => candidate.name.to_owned(),
+        architecture => format!("{}:{architecture}", candidate.name),
+    }
+}
+
+/// Runs a program of apt and returns what it prints.
+async fn run(program: &Path, arguments: &[String]) -> Result<String> {
+    let child = Command::new(program)
+        .args(arguments)
         // The labels in the output are translated otherwise.
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .kill_on_drop(true)
         .output();
-    let failed = |reason: String| Error::Failed(format!("{}: {reason}", apt_cache.display()));
+    let failed = |reason: String| Error::Failed(format!("{}: {reason}", program.display()));
     let output = tokio::time::timeout(TIMEOUT, child)
         .await
         .map_err(|_| failed("no answer".into()))?
@@ -52,12 +133,7 @@ pub async fn security_updates<'a>(
         let reason = String::from_utf8_lossy(&output.stderr);
         return Err(failed(reason.trim().to_owned()));
     }
-    let policy = Policy::parse(&String::from_utf8_lossy(&output.stdout));
-    Ok(candidates
-        .into_iter()
-        .filter(|candidate| policy.fixes_security(candidate))
-        .copied()
-        .collect())
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// Debian's rule for package names. It also keeps options out of the arguments.
@@ -213,6 +289,20 @@ absent:
     fn rejects_options_as_names() {
         assert!(is_name("g++-14") && is_name("libstdc++6"));
         assert!(!is_name("-o") && !is_name("") && !is_name("a b"));
+    }
+
+    #[test]
+    fn reads_what_is_left_to_fetch() {
+        // Printed by apt-get 3.2 on Ubuntu 26.04.
+        let line = "'http://archive.ubuntu.com/ubuntu/pool/main/h/hello/\
+                    hello_2.10-5build1_amd64.deb' hello_2.10-5build1_amd64.deb 26068 MD5Sum:9c61";
+        let uri = "http://archive.ubuntu.com/ubuntu/pool/main/h/hello/hello_2.10-5build1_amd64.deb";
+        assert_eq!(archive_uri(line), Some(uri));
+        assert_eq!(archive_uri("Reading package lists..."), None);
+        assert_eq!(local_file(uri), None);
+        let file = |uri| local_file(uri).unwrap();
+        assert_eq!(file("file:/srv/a%3a1.deb"), Path::new("/srv/a:1.deb"));
+        assert_eq!(file("file:///srv/100%.deb"), Path::new("/srv/100%.deb"));
     }
 
     #[tokio::test]
