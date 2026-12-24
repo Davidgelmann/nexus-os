@@ -9,7 +9,8 @@
 #   -h, --help  show this help
 #
 # Output is in build/cargo. The first run downloads the crates that
-# system/Cargo.lock names from crates.io.
+# system/Cargo.lock names from crates.io to build/cargo-home. The environment
+# variables CARGO_TARGET_DIR and CARGO_HOME change these folders.
 #
 # Exit codes: 0 success, 1 build or test failed, 2 usage, 3 a tool is missing.
 set -euo pipefail
@@ -30,6 +31,7 @@ done
 
 [[ "$DRY_RUN" == 1 ]] || require_commands cargo rustc cc pkg-config
 cd -- "$REPO_ROOT/system"
+export CARGO_HOME="${CARGO_HOME:-$REPO_ROOT/build/cargo-home}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/build/cargo}"
 
 run cargo build --workspace --locked "${profile[@]}" || die "$EXIT_FAILURE" "The build failed."

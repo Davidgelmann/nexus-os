@@ -6,7 +6,9 @@
 2. Make focused commits. Start the subject with a verb: "Add dock autohide".
 3. Run `tools/container.sh tools/validate-build.sh`. Every line must say PASS.
    If you changed `iso/`, also run
-   `tools/container.sh --iso tests/iso/reproducible-rootfs.sh`.
+   `tools/container.sh --iso tests/iso/reproducible-rootfs.sh`. If you changed
+   packaging in `system/`, build the packages and run
+   `tests/system/service-packages.sh`.
 4. Open a pull request. CI must pass before it merges.
 
 `main` stays buildable. Do not commit to it directly.
@@ -20,7 +22,9 @@
 - **Shell:** Bash with `set -euo pipefail`, passing `shellcheck` and `shfmt`.
   Source `tools/lib/common.sh` and use its exit codes. Do not write
   `value="$(command)" && next`: Bash ignores a failure of `command` there.
-- **Rust:** `cargo fmt` and `cargo clippy -- -D warnings`, once Rust code exists.
+- **Rust:** `cargo fmt`, and no `cargo clippy` warnings. No `unsafe`, and no
+  `unwrap` or `panic` outside tests. A changed D-Bus interface also changes its
+  file in `system/interfaces`, which the tests compare.
 - Unfinished features say so and fail clearly. No placeholder results.
 - A bug fix comes with a test that failed before it.
 

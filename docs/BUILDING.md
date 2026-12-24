@@ -8,13 +8,16 @@ Either of these:
   Docker, and clone into the Linux file system, not `/mnt/c`.
 - **Ubuntu 26.04 on x86_64**, for a native build.
 
-Allow about 4 GB of disk space for the container and builds.
+Allow about 8 GB of disk space for the container and builds. Most of it is for
+the Rust services.
 
 ## In the container
 
 ```sh
 tools/container.sh tools/validate-build.sh   # every check
 tools/container.sh tools/build-desktop.sh    # build and unit tests only
+tools/container.sh tools/build-system.sh     # system services and their tests
+tools/container.sh system/build-package.sh   # Debian packages of the services
 tools/build-iso.sh                           # base root filesystem
 ```
 
@@ -39,6 +42,33 @@ build/dev/desktop/nexus-shell/nexus-shell
 WSL 2 with Ubuntu 26.04 and WSLg should also show the prototype window. This
 has not been tested.
 
+## Packages of the services
+
+`system/build-package.sh` writes two packages to `build/packages`. The same
+commit gives the same files.
+
+| Package | Content |
+| --- | --- |
+| `nexus-services` | The services on the session bus, their systemd user unit, Flathub as a Flatpak source |
+| `nexus-recovery` | Snapshots and restore on the system bus, the APT hook, the GRUB menu |
+
+An image has to install both, with recommended packages. These bring drivers,
+Wi-Fi, automatic security updates and `dracut`. `nexus-recovery` calls
+`update-grub` when it is installed on a running system. In an image build or in
+the installer's chroot it does not, because the boot loader is set up later.
+
+Automatic security updates are Ubuntu's default as soon as `unattended-upgrades`
+is installed. They depend on the name of the system: an image whose `os-release`
+has another `ID` or code name also needs `Unattended-Upgrade::Allowed-Origins`
+with `Ubuntu:resolute-security`. Otherwise no update matches, without any error.
+
+This installs, uses and removes both packages in a throw-away container. Run it
+on the host, not in the development container:
+
+```sh
+tests/system/service-packages.sh
+```
+
 ## Scripts
 
 | Script | Task |
@@ -46,6 +76,8 @@ has not been tested.
 | `tools/dev-setup.sh` | Reports or installs development packages |
 | `tools/container.sh` | Runs a command in the development container |
 | `tools/build-desktop.sh` | Configures, builds and tests the desktop code |
+| `tools/build-system.sh` | Builds and tests the Rust services |
+| `system/build-package.sh` | Builds the packages of the services |
 | `tools/build-iso.sh` | Runs `iso/build.sh` in the container |
 | `tools/validate-build.sh` | Runs all checks, or one with `--only NAME` |
 
@@ -74,8 +106,13 @@ All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
 | `qml-lint`, `cpp-lint` | `qmllint`, `clang-tidy` |
 | `wayland` | Prototype starts under a headless KWin |
 | `glass` | Glass shaders render correctly with OpenGL under a headless KWin |
+| `rust-format`, `rust-lint` | `cargo fmt`, `cargo clippy` with warnings as errors |
+| `rust-tests` | `cargo test` for all services, on private buses |
 
-Logs are in `build/validation`.
+Logs are in `build/validation`. `--skip NAME` leaves a check out. The Rust checks
+download crates from crates.io into `build/cargo-home`. Set `CARGO_HOME` to use
+another folder. Tests that need a privileged container print `SKIPPED` here and
+count as passed.
 
 ## Boot tests
 

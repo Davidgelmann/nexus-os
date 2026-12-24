@@ -11,6 +11,7 @@ components that will replace parts of KDE Plasma.
 | --- | --- | --- |
 | `nexus-ui/` | QML module `Nexus.UI`: theme, palettes, controls. Depends on Qt only | Working |
 | `nexus-shell/` | Prototype window with navigation, appearance settings and system facts | Working prototype |
+| `nexus-system/` | QML module `Nexus.System`: the system services as QML types | Working, not used by the shell yet |
 | `nexus-dock/`, `nexus-launcher/`, `nexus-panel/`, `nexus-notifications/`, `nexus-widgets/` | Shell components | Phase 3, empty |
 
 `nexus-shell` has three build targets. `nexus-shell-core` is plain C++ that
