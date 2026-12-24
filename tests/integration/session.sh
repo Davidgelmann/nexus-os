@@ -87,6 +87,9 @@ cat >"$work_dir/client.sh" <<'CLIENT'
 #!/usr/bin/env bash
 set -euo pipefail
 trap 'echo "$?" >"$NEXUS_STATUS_FILE"; stop_components' EXIT
+# Qt reads KDE's icon theme setting only in such a session. KWin itself crashes
+# with it here, because the container lacks Plasma's integration plugin.
+export KDE_SESSION_VERSION=6
 source "$NEXUS_SESSION_LIB"
 source "$NEXUS_TEST_SCRIPT" "$@"
 CLIENT

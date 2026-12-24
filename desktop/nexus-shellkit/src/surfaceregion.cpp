@@ -133,6 +133,12 @@ void SurfaceRegion::setBlur(bool blur)
     Q_EMIT blurChanged();
 }
 
+bool SurfaceRegion::blurSupported()
+{
+    static const bool supported = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+    return supported;
+}
+
 void SurfaceRegion::setInput(bool input)
 {
     if (m_input == input) {

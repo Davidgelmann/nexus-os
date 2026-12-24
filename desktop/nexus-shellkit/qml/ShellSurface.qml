@@ -20,9 +20,13 @@ Item {
         radius: root.radius
         elevation: root.elevation
         interactive: root.interactive
+        // Sharp text behind the glass would be hard to tell from its content.
+        tint: region.blurSupported ? Theme.colors.glassTint : Qt.alpha(Theme.colors.glassTint, 0.95)
     }
 
     SurfaceRegion {
+        id: region
+
         anchors.fill: parent
         radius: root.radius
         blur: !Theme.reducedTransparency

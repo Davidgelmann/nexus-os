@@ -38,7 +38,6 @@ nexus_add_shell_component(NAME panel MODULE Panel
         qml/MenuEntry.qml
         qml/MenuPopup.qml
         qml/Metrics.qml
-        qml/NexusMark.qml
         qml/NotificationButton.qml
         qml/PanelButton.qml
         qml/PanelPopup.qml

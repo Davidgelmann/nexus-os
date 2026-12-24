@@ -19,6 +19,9 @@ class SurfaceRegion : public QQuickItem
 
     Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged)
     Q_PROPERTY(bool blur READ blur WRITE setBlur NOTIFY blurChanged)
+    /// Whether this compositor blurs at all. KWin does not without OpenGL or
+    /// with the effect turned off. Glass then needs a stronger tint.
+    Q_PROPERTY(bool blurSupported READ blurSupported CONSTANT)
     Q_PROPERTY(bool input READ input WRITE setInput NOTIFY inputChanged)
 
 public:
@@ -29,6 +32,7 @@ public:
     void setRadius(qreal radius);
     [[nodiscard]] bool blur() const { return m_blur; }
     void setBlur(bool blur);
+    [[nodiscard]] static bool blurSupported();
     [[nodiscard]] bool input() const { return m_input; }
     void setInput(bool input);
 
