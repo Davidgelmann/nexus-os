@@ -70,6 +70,9 @@ fi
     problem "/etc/resolv.conf does not point to systemd-resolved"
 [[ -f "$system/etc/machine-id" && ! -s "$system/etc/machine-id" ]] ||
     problem "/etc/machine-id is not empty"
+# Its content depends on when it was made, so two builds can be equal by chance.
+[[ -z "$(find "$system/var/cache/swcatalog" -type f 2>/dev/null)" ]] ||
+    problem "the software catalogue cache is in the image"
 # The path covers TMPDIR and the output folder.
 for value in "$marker" "$work_dir"; do
     if grep -rqaF -- "$value" "$work_dir/unpacked"; then

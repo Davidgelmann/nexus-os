@@ -83,6 +83,6 @@ find "$root/etc/ssl/certs" -type l -lname ssl-cert-snakeoil.pem -delete
 
 # Caches and logs that differ between builds. The system recreates them.
 find "$root/var/log" -type f -delete
-rm -rf -- "$root"/var/cache/{fontconfig,ldconfig,man}/* "$root"/tmp/* "$root"/var/tmp/*
+rm -rf -- "$root"/var/cache/{fontconfig,ldconfig,man,swcatalog}/* "$root"/tmp/* "$root"/var/tmp/*
 rm -f -- "$root"/var/cache/debconf/*-old "$root"/var/lib/dpkg/*-old "$root"/etc/{passwd,group,shadow,gshadow,subuid,subgid}-
 rm -f -- "$root/var/lib/systemd/random-seed"
