@@ -17,10 +17,16 @@ The package `nexus-branding` installs these files, see
 ## Changing an image
 
 The SVG files are the sources. Edit them, run `branding/render.sh`, look at the
-result and commit both. The script needs `rsvg-convert` from `librsvg2-bin`,
-which the development container does not have. Another version of it can write
+result and commit both. The script needs `rsvg-convert` from `librsvg2-bin`, and
+`python3-numpy` and `python3-pil`, which the development container does not all
+have. Another version of them can write
 different bytes for the same picture, so the PNG files are committed instead of
 being made by the package build.
+
+`ribbons.py` draws the wallpapers and the boot background. Their SVG files hold
+colours and curves only, so another program shows them as flat shapes. The
+script uses the formulas of `desktop/nexus-ui/shaders/wallpaper.frag` and dithers
+the result, so that dark gradients show no bands.
 
 ## GRUB theme
 
@@ -44,4 +50,3 @@ table. Do not add Ubuntu, Canonical or KDE trademarks.
 
 - The name and logo have had no trademark search.
 - The wallpaper is one 3840x2160 picture. Plasma scales and crops it.
-- Dark colour gradients show faint bands, because PNG has 256 steps per colour.

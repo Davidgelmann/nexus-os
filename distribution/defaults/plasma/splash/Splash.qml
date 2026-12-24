@@ -8,7 +8,24 @@ Rectangle {
     // Set by ksplashqml, from 1 to 6 as parts of the session start.
     property int stage
 
-    color: "#0f1416"
+    color: "#0a1019"
+
+    // The wallpaper of the login screen and the dark desktop.
+    Image {
+        anchors.fill: parent
+        asynchronous: true
+        fillMode: Image.PreserveAspectCrop
+        opacity: status === Image.Ready ? 1 : 0
+        source: "file:///usr/share/wallpapers/Nexus/contents/images_dark/3840x2160.png"
+        sourceSize.width: root.width
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 420
+                easing.type: Easing.OutCubic
+            }
+        }
+    }
 
     Image {
         id: logo
@@ -27,7 +44,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: logo.bottom
         anchors.topMargin: 40
-        color: "#2c383d"
+        color: "#2ee6fffb"
         height: 4
         radius: 2
         width: 240
@@ -40,7 +57,7 @@ Rectangle {
 
             Behavior on width {
                 NumberAnimation {
-                    duration: 200
+                    duration: 420
                     easing.type: Easing.OutCubic
                 }
             }

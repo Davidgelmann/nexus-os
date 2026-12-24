@@ -5,7 +5,7 @@
 title-text: ""
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
-desktop-color: "#0f1416"
+desktop-color: "#0a1019"
 terminal-font: "Inter Regular 18"
 terminal-left: "10%"
 terminal-top: "10%"

@@ -1,5 +1,6 @@
 # NEXUS Dark colour scheme. Copyright 2026 NEXUS OS contributors. Licence: GPL-3.0-or-later
-# Values from desktop/nexus-ui/DarkPalette.qml. Negative, neutral, positive and visited
+# Values from desktop/nexus-ui/DarkPalette.qml: windows are wallpaperBase, panes are
+# glassTint over it. Negative, neutral, positive and visited
 # have no role there yet and are chosen here.
 [ColorEffects:Disabled]
 ChangeSelectionColor=
@@ -25,7 +26,7 @@ IntensityEffect=0
 
 [Colors:Button]
 BackgroundAlternate=23,58,56
-BackgroundNormal=24,32,35
+BackgroundNormal=20,29,39
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -38,8 +39,8 @@ ForegroundPositive=122,208,143
 ForegroundVisited=185,167,232
 
 [Colors:Complementary]
-BackgroundAlternate=24,32,35
-BackgroundNormal=15,20,22
+BackgroundAlternate=20,29,39
+BackgroundNormal=10,16,25
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -52,8 +53,8 @@ ForegroundPositive=122,208,143
 ForegroundVisited=185,167,232
 
 [Colors:Header]
-BackgroundAlternate=15,20,22
-BackgroundNormal=24,32,35
+BackgroundAlternate=10,16,25
+BackgroundNormal=20,29,39
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -66,8 +67,8 @@ ForegroundPositive=122,208,143
 ForegroundVisited=185,167,232
 
 [Colors:Header][Inactive]
-BackgroundAlternate=24,32,35
-BackgroundNormal=15,20,22
+BackgroundAlternate=20,29,39
+BackgroundNormal=10,16,25
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -80,7 +81,7 @@ ForegroundPositive=122,208,143
 ForegroundVisited=185,167,232
 
 [Colors:Selection]
-BackgroundAlternate=23,58,56
+BackgroundAlternate=110,217,207
 BackgroundNormal=86,207,196
 DecorationFocus=6,32,30
 DecorationHover=6,32,30
@@ -94,8 +95,8 @@ ForegroundPositive=6,32,30
 ForegroundVisited=6,32,30
 
 [Colors:Tooltip]
-BackgroundAlternate=15,20,22
-BackgroundNormal=24,32,35
+BackgroundAlternate=10,16,25
+BackgroundNormal=20,29,39
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -108,8 +109,8 @@ ForegroundPositive=122,208,143
 ForegroundVisited=185,167,232
 
 [Colors:View]
-BackgroundAlternate=24,32,35
-BackgroundNormal=15,20,22
+BackgroundAlternate=20,29,39
+BackgroundNormal=10,16,25
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -122,8 +123,8 @@ ForegroundPositive=122,208,143
 ForegroundVisited=185,167,232
 
 [Colors:Window]
-BackgroundAlternate=24,32,35
-BackgroundNormal=15,20,22
+BackgroundAlternate=20,29,39
+BackgroundNormal=10,16,25
 DecorationFocus=86,207,196
 DecorationHover=86,207,196
 ForegroundActive=86,207,196
@@ -144,9 +145,9 @@ shadeSortColumn=true
 contrast=4
 
 [WM]
-activeBackground=24,32,35
+activeBackground=20,29,39
 activeBlend=237,242,243
 activeForeground=237,242,243
-inactiveBackground=15,20,22
+inactiveBackground=10,16,25
 inactiveBlend=165,179,185
 inactiveForeground=165,179,185

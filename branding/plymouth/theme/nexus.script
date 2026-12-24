@@ -4,15 +4,25 @@
 # Shows the mark, the wordmark and a progress bar. While a passphrase is asked
 # for, an entry field takes the place of the bar.
 
-# Colours from docs/DESIGN_SYSTEM.md, dark mode: background and textSecondary.
-Window.SetBackgroundTopColor(0.059, 0.078, 0.086);
-Window.SetBackgroundBottomColor(0.059, 0.078, 0.086);
+# Colours from docs/DESIGN_SYSTEM.md, dark mode: wallpaperBase and textSecondary.
+Window.SetBackgroundTopColor(0.039, 0.063, 0.098);
+Window.SetBackgroundBottomColor(0.039, 0.063, 0.098);
 text.red = 0.647;
 text.green = 0.702;
 text.blue = 0.725;
 
 centre_x = Window.GetX() + Window.GetWidth() / 2;
 centre_y = Window.GetY() + Window.GetHeight() / 2;
+
+# The picture of the boot menu, enlarged until it covers the screen.
+background.image = Image("background.png");
+background.scale = Math.Max(Window.GetWidth() / background.image.GetWidth(),
+                            Window.GetHeight() / background.image.GetHeight());
+background.image = background.image.Scale(background.image.GetWidth() * background.scale,
+                                          background.image.GetHeight() * background.scale);
+background.sprite = Sprite(background.image);
+background.sprite.SetPosition(centre_x - background.image.GetWidth() / 2,
+                              centre_y - background.image.GetHeight() / 2, 0);
 
 # place(image, y, z): a sprite centred at y pixels from the middle.
 fun place(image, y, z) {

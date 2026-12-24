@@ -8,8 +8,8 @@
 #   --dry-run   print the commands without running them
 #   -h, --help  show this help
 #
-# Needs rsvg-convert from librsvg2-bin, which the development container does not
-# have. Exit codes: 0 success, 1 failed, 2 usage, 3 missing command.
+# Needs rsvg-convert from librsvg2-bin, and python3 with python3-numpy and
+# python3-pil. The development container does not have them all. Exit codes: 0 success, 1 failed, 2 usage, 3 missing command.
 set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../tools/lib/common.sh"
@@ -21,18 +21,22 @@ while [[ $# -gt 0 ]]; do
     *) die "$EXIT_USAGE" "Unknown option: $1" ;;
     esac
 done
-[[ "$DRY_RUN" == 1 ]] || require_commands rsvg-convert
+[[ "$DRY_RUN" == 1 ]] || require_commands rsvg-convert python3
 cd -- "$REPO_ROOT/branding"
 
 # render SOURCE TARGET WIDTH: the height follows from the source.
 render() { run rsvg-convert --width "$3" --keep-aspect-ratio --output "$2" "$1"; }
 
-render wallpapers/nexus-dark.svg wallpapers/nexus-dark.png 3840
-render wallpapers/nexus-light.svg wallpapers/nexus-light.png 3840
-render wallpapers/nexus-dark.svg wallpapers/screenshot.png 500
-render wallpapers/nexus-dark.svg wallpapers/preview-dark.png 600
-render wallpapers/nexus-light.svg wallpapers/preview-light.png 600
+# ribbons SOURCE TARGET WIDTH: the same for pictures with soft, dithered light.
+ribbons() { run python3 ribbons.py "$1" "$2" "$3"; }
 
+ribbons wallpapers/nexus-dark.svg wallpapers/nexus-dark.png 3840
+ribbons wallpapers/nexus-light.svg wallpapers/nexus-light.png 3840
+ribbons wallpapers/nexus-dark.svg wallpapers/screenshot.png 500
+ribbons wallpapers/nexus-dark.svg wallpapers/preview-dark.png 600
+ribbons wallpapers/nexus-light.svg wallpapers/preview-light.png 600
+
+ribbons grub/background.svg plymouth/theme/background.png 1920
 render logos/nexus-mark.svg plymouth/theme/logo.png 160
 render logos/nexus-wordmark-dark.svg plymouth/theme/wordmark.png 200
 render plymouth/track.svg plymouth/theme/track.png 240
@@ -40,7 +44,7 @@ render plymouth/bar.svg plymouth/theme/bar.png 240
 render plymouth/entry.svg plymouth/theme/entry.png 360
 render plymouth/bullet.svg plymouth/theme/bullet.png 10
 
-render grub/background.svg grub/theme/background.png 1920
+ribbons grub/background.svg grub/theme/background.png 1920
 render logos/nexus-wordmark-dark.svg grub/theme/logo.png 320
 
 # GRUB builds the box of an entry from four corners, four edges and a centre.
