@@ -20,4 +20,5 @@ zbus.workspace = true
 
 [dev-dependencies]
 nexus-core = { workspace = true, features = ["testing"] }
-tempfile.workspace = true
+serde = "1"
+tokio = { workspace = true, features = ["test-util"] }
