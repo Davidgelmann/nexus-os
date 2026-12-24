@@ -79,7 +79,7 @@ The ISO is a hybrid with four ways to start:
 | BIOS | El Torito, `eltorito.img` | GRUB in the first sector |
 | UEFI | El Torito, points to the EFI partition | EFI partition in the GPT |
 
-The boot test covers the CD column only.
+The boot test covers both columns.
 
 ## Live session
 
@@ -89,6 +89,10 @@ and a check of the medium. With UEFI it also opens the firmware settings.
 - `casper` creates the user `nexus` with an empty password and `sudo` without a
   password, names the computer `nexus-live` and logs in to Plasma on Wayland.
 - `casper-bottom/70nexus_live` turns off the automatic screen lock.
+- `uuid=` in the boot menu names the medium, so `casper` never starts the system of
+  another live medium in the same computer.
+- Linux swap partitions of the computer stay unused. An empty `13swap` script
+  replaces the one from `casper`.
 - Changes are kept in memory and lost at shutdown. `nopersistent` stops
   `casper` from creating a partition on a USB stick.
 - `fsck.mode=skip` leaves out the check of the whole medium at each start. The
@@ -99,8 +103,6 @@ and a check of the medium. With UEFI it also opens the firmware settings.
 
 - There is no installer. The image runs only as a live system.
 - There is no initramfs in the root filesystem. An installer has to create one.
-- `casper` starts using Linux swap partitions that it finds on `sd`, `hd` and
-  `vd` disks of the computer.
 - With Secure Boot, GRUB refuses the theme's fonts and uses its built-in one.
 - `includes/` still has two files that installed systems would need too, the
   APT sources and the netplan file. They belong in a package before Phase 5.

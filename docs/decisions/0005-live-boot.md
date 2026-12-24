@@ -60,19 +60,27 @@ works with `dracut`. Package facts below come from the archive snapshot
 - With Secure Boot, GRUB accepts no modules or fonts from the medium. The boot
   menu works with what is built into Ubuntu's GRUB and shows its built-in font.
 - The boot menu, initramfs and squashfs file are not signed.
-- `casper` turns on Linux swap partitions that it finds on `sd`, `hd` and `vd`
-  disks. The live session is therefore not free of writes to such disks.
+- `casper` would turn on Linux swap partitions of the computer. An empty script of
+  the same name in the image prevents that, so trying NEXUS OS writes to no disk.
+- `casper` would accept any live medium that it finds first. The boot menu passes a
+  UUID that is made from the squashfs file and stored on the medium.
+- `nexus-shell` is compiled with the Qt of the development container, which
+  comes from the current archive, not the snapshot. The image build stops with
+  an unmet dependency when the two drift apart. Then move the snapshot forward.
 - People cannot try NEXUS OS without building it until the question of
   redistribution is answered.
 
 ## Verification
 
-- BIOS boot, `tests/iso/boot-image.sh --firmware bios`: TODO-LEAD
-- UEFI boot, `tests/iso/boot-image.sh --firmware uefi`: TODO-LEAD
-- Secure Boot, the same with `--secure-boot`: TODO-LEAD
+`tests/iso/boot-image.sh` passed on 24 December 2026 with KVM on a GitHub runner,
+about 70 seconds each ([CI run](https://github.com/Davidgelmann/nexus-os/actions/runs/51516744873)):
+
+- as a CD with BIOS and with UEFI
+- as a USB stick with BIOS, and with UEFI and Secure Boot enforced
+
 - Two identical builds, `tests/iso/reproducible-image.sh`: TODO-LEAD
 
-Starting from a USB stick and on real hardware has not been tested.
+Real hardware has not been tested.
 
 ## Sources
 

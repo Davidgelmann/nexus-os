@@ -26,12 +26,12 @@ it in a virtual machine.
 
 ## Rules for testing
 
-- Use a virtual machine. Starting from a USB stick and running on real hardware
-  have not been tested.
+- Use a virtual machine. Only virtual machines have been tested, no real
+  hardware.
 - The image has tools that can change disks, and the live user has full rights.
   Back up everything before you boot a development image on real hardware.
-- `casper`, which starts the live session, also turns on Linux swap partitions
-  that it finds on some disks, and may write to them.
+- The live session leaves the computer's disks alone. Ubuntu's own live images
+  start using Linux swap partitions, and NEXUS OS turns that off.
 - Compare the image with the `.sha256` file from its build before you use a copy:
   `sha256sum -c --ignore-missing nexus-os-0.1.0-dev-amd64.sha256`.
 

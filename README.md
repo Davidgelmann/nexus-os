@@ -13,7 +13,10 @@ in progress. The repository contains:
 - scripts to check, build and test the project
 
 The desktop in the image is Plasma. The NEXUS panel, dock and launcher come in
-Phase 3. Boot test results: TODO-LEAD. See the [roadmap](docs/ROADMAP.md).
+Phase 3. The image has passed its boot test in virtual
+machines with BIOS, UEFI and Secure Boot, but has not run on real hardware. See the [roadmap](docs/ROADMAP.md).
+
+![The live desktop in a virtual machine](docs/images/live-desktop.png)
 
 ![The prototype in dark mode](docs/images/prototype-dark.png)
 

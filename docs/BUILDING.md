@@ -103,7 +103,9 @@ get one, and it must not be passed on. See
   space.
 - **`--minimal`** leaves out the desktop. It is quicker when you work on the boot
   process.
-- **Size and build time:** TODO-LEAD.
+- **Size and build time:** the image is about 2.1 GB. A build took 7 minutes on a
+  machine with 4 cores and a filled cache, and 12 minutes on a GitHub runner
+  without one.
 
 All stages and options are in [iso/README.md](../iso/README.md).
 

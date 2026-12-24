@@ -45,7 +45,8 @@ but no way out.
 | `--iso FILE` | Image to boot, opened read-only. Required |
 | `--firmware bios` or `uefi` | SeaBIOS or OVMF. Required |
 | `--secure-boot` | With `uefi`: enforces Secure Boot with Microsoft's keys |
-| `--output DIR` | Results, default `build/boot-test/FIRMWARE`. A run with `--secure-boot` replaces the `uefi` results unless this is set |
+| `--usb` | Attaches the image as a USB stick instead of a CD |
+| `--output DIR` | Results, default `build/boot-test/FIRMWARE`, with `-secure-boot` and `-usb` added when used |
 | `--timeout SECONDS` | Limit for the whole test, default 900 with KVM and 5400 without |
 | `--dry-run` | Prints the QEMU command |
 
@@ -62,8 +63,10 @@ but no way out.
 
 **Checks.** The right firmware and, if asked for, Secure Boot. systemd finished
 starting without a failed unit. An active Wayland session. `kwin_wayland` and
-`plasmashell` run and never restarted. The final screen is neither blank nor a
-text console. Other facts, such as missing sound or kernel errors, are listed as
+`plasmashell` run and never restarted, Plasma has a panel, no user unit failed and
+nothing crashed. The system calls itself NEXUS OS. The final screen is neither
+blank nor a text console. Without KVM, a failed user unit is only a finding,
+because Plasma's time limits are too short for an emulated CPU. Other facts, such as missing sound or kernel errors, are listed as
 findings and do not fail the test.
 
 **Evidence.** The image contains no test code, and its boot entry is not
@@ -101,9 +104,8 @@ and `reproducible-image.sh` needs about 25 GiB of disk space.
   `GlassScene`.
 - The reproducibility tests run both builds on one computer with the same
   container image. They cannot find every difference between two computers.
-- The boot test attaches the image as a CD. Nothing tests starting from a USB
-  stick, the other boot menu entries or real hardware.
-- CI does not run the boot test with `--secure-boot`.
+- Nothing tests the other boot menu entries or real hardware.
+- CI does not run `reproducible-image.sh`, which takes two full builds.
 - The boot test's virtual machine has no 3D acceleration. Mesa draws the desktop
   on the processor.
 - Without KVM, QEMU emulates a CPU without AVX, because emulated AVX makes

@@ -28,8 +28,8 @@ Written:
 
 Exit criteria:
 
-- [ ] The image boots with BIOS to a Plasma Wayland desktop
-- [ ] The image boots with UEFI to a Plasma Wayland desktop
+- [x] The image boots with BIOS to a Plasma Wayland desktop
+- [x] The image boots with UEFI to a Plasma Wayland desktop
 - [ ] Two builds of the image are identical
 
 **Exit:** `tests/iso/boot-image.sh` passes with both kinds of firmware, and
