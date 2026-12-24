@@ -18,7 +18,7 @@ set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
-readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts build qml-lint cpp-lint wayland glass rust-format rust-lint rust-tests)
+readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts installer build qml-lint cpp-lint wayland glass rust-format rust-lint rust-tests)
 
 selected=()
 skipped=()
@@ -90,6 +90,11 @@ check_desktop-entry() {
 }
 
 check_scripts() { need bats && bats tests/unit/tools; }
+check_installer() {
+    need python3 cryptsetup dpkg-deb
+    python3 -B -m unittest discover -s tests/unit/installer
+    installer/build-package.sh --output build/packages
+}
 check_build() { tools/build-desktop.sh; }
 
 # An existing build may be older than the sources, so this always runs.

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install NEXUS OS
+Name[de]=NEXUS OS installieren
+Comment=Install NEXUS OS on this computer
+Comment[de]=NEXUS OS auf diesem Computer installieren
+Exec=/usr/bin/nexus-installer
+Icon=nexus-installer
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.calamares.calamares
+Categories=System;
+Keywords=installer;setup;calamares;

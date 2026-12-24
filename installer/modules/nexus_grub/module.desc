@@ -1,0 +1,7 @@
+# Runs after grubcfg and before bootloader, see installer/calamares/settings.conf.
+---
+type: "job"
+name: "nexus_grub"
+interface: "python"
+script: "main.py"
+noconfig: true

@@ -1,0 +1,3 @@
+# Calamares looks for modules only in this folder. NEXUS OS is built for amd64,
+# and the modules themselves are Python.
+nexus-installer: triplet-dir-and-architecture-mismatch *

@@ -1,0 +1,34 @@
+# Test system: live session and installation source in one, like the NEXUS image.
+# linux-image-virtual avoids linux-firmware, which a virtual machine never needs.
+btrfs-progs
+ca-certificates
+calamares
+casper
+console-setup
+cryptsetup-initramfs
+dbus-user-session
+dosfstools
+e2fsprogs
+efibootmgr
+fonts-inter
+grub-efi-amd64-signed
+grub-pc
+initramfs-tools
+keyutils
+kmod
+linux-image-virtual
+locales
+mokutil
+ntfs-3g
+polkitd
+qml6-module-qtquick
+qml6-module-qtquick-layouts
+qml6-module-qtquick-window
+qt6-svg-plugins
+shim-signed
+squashfs-tools
+systemd-resolved
+systemd-sysv
+udev
+xfsprogs
+xkb-data

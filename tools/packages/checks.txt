@@ -2,8 +2,11 @@
 bats
 clang-format
 clang-tidy
+cryptsetup-bin
 dbus-daemon
 desktop-file-utils
 kwin-wayland
+python3-jsonschema
+python3-yaml
 shellcheck
 shfmt
