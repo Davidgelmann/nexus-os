@@ -17,7 +17,7 @@ QString dateText(const QDateTime &time)
     return time.isValid() ? QLocale().toString(time.toLocalTime(), QLocale::ShortFormat) : QString();
 }
 
-template<typename T>
+template <typename T>
 int compare(const T &left, const T &right)
 {
     return left < right ? -1 : right < left ? 1 : 0;
@@ -223,10 +223,10 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> FolderModel::roleNames() const
 {
-    return {{NameRole, "name"},         {UrlRole, "url"},           {IconRole, "iconName"},
-            {TypeRole, "typeText"},     {SizeRole, "sizeText"},     {ModifiedRole, "modifiedText"},
-            {FolderRole, "folder"},     {LinkRole, "link"},         {HiddenRole, "hiddenFile"},
-            {PictureRole, "picture"},   {VersionRole, "version"},   {SelectedRole, "selected"},
+    return {{NameRole, "name"},       {UrlRole, "url"},         {IconRole, "iconName"},
+            {TypeRole, "typeText"},   {SizeRole, "sizeText"},   {ModifiedRole, "modifiedText"},
+            {FolderRole, "folder"},   {LinkRole, "link"},       {HiddenRole, "hiddenFile"},
+            {PictureRole, "picture"}, {VersionRole, "version"}, {SelectedRole, "selected"},
             {CutRole, "cut"}};
 }
 

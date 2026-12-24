@@ -194,7 +194,7 @@ private Q_SLOTS:
         }
         line += "\x1b[0m\n";
         constexpr int Megabytes = 10;
-        while (file.size() < Megabytes * 1000000) {
+        while (file.size() < qint64{Megabytes} * 1000000) {
             file.write(line.repeated(1000));
         }
         file.flush();

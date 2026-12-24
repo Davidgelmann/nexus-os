@@ -39,8 +39,8 @@ struct Entry {
 
     [[nodiscard]] const Offer *offer(QAnyStringView source) const
     {
-        const auto found =
-            std::find_if(offers.cbegin(), offers.cend(), [source](const Offer &offer) { return offer.source == source; });
+        const auto found = std::find_if(offers.cbegin(), offers.cend(),
+                                        [source](const Offer &offer) { return offer.source == source; });
         return found == offers.cend() ? nullptr : &*found;
     }
 };

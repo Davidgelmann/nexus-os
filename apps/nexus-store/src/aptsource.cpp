@@ -289,8 +289,7 @@ void AptSource::start(int job, const Operation &operation)
 {
     m_jobs.insert(job, {});
     const Offer *offer = operation.entry.offer(UbuntuSourceId);
-    const bool needsPackage =
-        operation.kind == Operation::Kind::Install || operation.kind == Operation::Kind::Remove;
+    const bool needsPackage = operation.kind == Operation::Kind::Install || operation.kind == Operation::Kind::Remove;
     if (operation.kind == Operation::Kind::AddFlathub || (needsPackage && offer == nullptr)) {
         finish(job, {.error = Outcome::Error::NotFound, .details = {}, .packages = {}});
         return;
@@ -328,8 +327,8 @@ void AptSource::install(int job, const Entry &entry)
             return;
         }
         // A conflict can make apt remove something to install something else.
-        Transaction *simulation = Daemon::installPackage(id, Transaction::TransactionFlagSimulate |
-                                                                 Transaction::TransactionFlagOnlyTrusted);
+        Transaction *simulation =
+            Daemon::installPackage(id, Transaction::TransactionFlagSimulate | Transaction::TransactionFlagOnlyTrusted);
         run(simulation, job, [this, job, id](const Report &report) {
             QStringList removed;
             for (const Package &other : report.packages) {
@@ -354,29 +353,28 @@ void AptSource::remove(int job, const Operation &operation)
 {
     // Checked again here, because other software may have changed since the
     // person agreed, and because this is the place that removes.
-    simulateRemoval(operation.entry.offer(UbuntuSourceId)->handle, job,
-                    [this, job, confirmed = operation.confirmed](const QString &id, const RemovalPlan &plan) {
-                        QStringList unexpected;
-                        for (const QString &package : plan.packages) {
-                            if (!confirmed.contains(package)) {
-                                unexpected.append(package);
-                            }
-                        }
-                        if (plan.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
-                            finish(job, plan.outcome);
-                        } else if (!plan.essential.isEmpty()) {
-                            finish(job,
-                                   {.error = Outcome::Error::Essential, .details = {}, .packages = plan.essential});
-                        } else if (!unexpected.isEmpty()) {
-                            finish(job, {.error = Outcome::Error::WouldRemove, .details = {}, .packages = unexpected});
-                        } else {
-                            m_jobs[job].showProgress = true;
-                            // PackageKit refuses if there are others after all.
-                            run(Daemon::removePackage(id, !plan.packages.isEmpty(), false,
-                                                      Transaction::TransactionFlagOnlyTrusted),
-                                job, [this, job](const Report &removed) { finish(job, removed.outcome); });
-                        }
-                    });
+    simulateRemoval(
+        operation.entry.offer(UbuntuSourceId)->handle, job,
+        [this, job, confirmed = operation.confirmed](const QString &id, const RemovalPlan &plan) {
+            QStringList unexpected;
+            for (const QString &package : plan.packages) {
+                if (!confirmed.contains(package)) {
+                    unexpected.append(package);
+                }
+            }
+            if (plan.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
+                finish(job, plan.outcome);
+            } else if (!plan.essential.isEmpty()) {
+                finish(job, {.error = Outcome::Error::Essential, .details = {}, .packages = plan.essential});
+            } else if (!unexpected.isEmpty()) {
+                finish(job, {.error = Outcome::Error::WouldRemove, .details = {}, .packages = unexpected});
+            } else {
+                m_jobs[job].showProgress = true;
+                // PackageKit refuses if there are others after all.
+                run(Daemon::removePackage(id, !plan.packages.isEmpty(), false, Transaction::TransactionFlagOnlyTrusted),
+                    job, [this, job](const Report &removed) { finish(job, removed.outcome); });
+            }
+        });
 }
 
 void AptSource::cancel(int job)

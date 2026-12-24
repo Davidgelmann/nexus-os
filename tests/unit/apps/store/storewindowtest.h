@@ -1,7 +1,7 @@
 #pragma once
 
-#include "aptsource.h"
 #include "apptest.h"
+#include "aptsource.h"
 #include "fixtures.h"
 #include "launchrequest.h"
 #include "mockflatpak.h"
@@ -60,7 +60,7 @@ private:
 };
 
 inline QVariantMap known(const QString &id, const QString &name, const QString &summary, const QString &icon,
-                  const QString &version)
+                         const QString &version)
 {
     return {{u"id"_s, id},
             {u"ref"_s, "app/"_L1 + id + "/x86_64/stable"_L1},
@@ -152,8 +152,7 @@ protected:
             withCatalogue ? fixtures::catalogueFolder(m_home.path(), true) : m_home.path() + "/catalogue"_L1;
         Store::setPartsFactory([folder] {
             Store::Parts parts;
-            parts.catalogue =
-                std::make_unique<Catalogue>(Catalogue::Options{.directory = folder, .flatpak = false});
+            parts.catalogue = std::make_unique<Catalogue>(Catalogue::Options{.directory = folder, .flatpak = false});
             parts.sources.push_back(std::make_unique<FlatpakSource>());
             parts.sources.push_back(std::make_unique<AptSource>());
             return parts;

@@ -240,7 +240,7 @@ bool ApplicationDetails::installed() const
 QString ApplicationDetails::desktopId() const
 {
     // Flatpak names the file after its ID. Ubuntu's can have any name.
-    const QString own = m_key + ".desktop"_L1;
+    QString own = m_key + ".desktop"_L1;
     if (m_source == FlatpakSourceId || m_entry.desktopIds.isEmpty() || m_entry.desktopIds.contains(own)) {
         return own;
     }

@@ -4,10 +4,13 @@
 #include "iconprovider.h"
 
 #include <QDir>
+#include <QFile>
+#include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -32,6 +35,13 @@ public:
             qputenv(QByteArray("XDG_") + name + "_HOME", path.toUtf8());
         }
         nexus::ensureIconTheme();
+        // Pictures must not depend on the moment.
+        QGuiApplication::styleHints()->setCursorFlashTime(0);
+        // KDE only knows applications that are in a menu.
+        QFile menu(m_dir.filePath(QStringLiteral("config/menus/applications.menu")));
+        if (QDir().mkpath(m_dir.filePath(QStringLiteral("config/menus"))) && menu.open(QIODevice::WriteOnly)) {
+            menu.write("<Menu><Name>Applications</Name><DefaultAppDirs/><Include><All/></Include></Menu>");
+        }
     }
     [[nodiscard]] QString path() const { return m_dir.path(); }
 

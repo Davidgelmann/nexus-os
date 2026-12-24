@@ -46,7 +46,10 @@ private Q_SLOTS:
         m_daemon.start(program, {u"--keep-environment"_s});
         QVERIFY(m_daemon.waitForStarted());
         const auto running = [] {
-            return QDBusConnection::systemBus().interface()->isServiceRegistered(u"org.freedesktop.PackageKit"_s).value();
+            return QDBusConnection::systemBus()
+                .interface()
+                ->isServiceRegistered(u"org.freedesktop.PackageKit"_s)
+                .value();
         };
         QTRY_VERIFY_WITH_TIMEOUT(running(), patience);
         m_source = std::make_unique<AptSource>();

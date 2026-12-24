@@ -47,8 +47,7 @@ private Q_SLOTS:
             u"<p>First <em>part</em>\n  of it.</p><ul><li>One</li><li>Two</li></ul><ol><li>A</li><li>B</li></ol>"_s);
         QStringList lines;
         for (const QVariant &block : blocks) {
-            lines.append(block.toMap().value(u"kind"_s).toString() + u'|' +
-                         block.toMap().value(u"text"_s).toString());
+            lines.append(block.toMap().value(u"kind"_s).toString() + u'|' + block.toMap().value(u"text"_s).toString());
         }
         QCOMPARE(lines, QStringList({u"paragraph|First part of it."_s, u"bullet|One"_s, u"bullet|Two"_s, u"1.|A"_s,
                                      u"2.|B"_s}));
@@ -73,13 +72,30 @@ private Q_SLOTS:
     void protectsTheSystem_data()
     {
         QTest::addColumn<bool>("essential");
-        for (const char *name : {"nexus-shell", "nexus-store", "plasma-desktop", "plasma-workspace", "kwin-wayland",
-                                 "systemd", "systemd-sysv", "libc6", "linux-image-generic", "sddm", "libkf6kiocore6",
-                                 "libqt6core6t64", "apt", "dbus", "packagekit", "bash", "tar", "zlib1g", "libkf6i18n6", "kwin-common:amd64"}) {
+        for (const char *name : {"nexus-shell",
+                                 "nexus-store",
+                                 "plasma-desktop",
+                                 "plasma-workspace",
+                                 "kwin-wayland",
+                                 "systemd",
+                                 "systemd-sysv",
+                                 "libc6",
+                                 "linux-image-generic",
+                                 "sddm",
+                                 "libkf6kiocore6",
+                                 "libqt6core6t64",
+                                 "apt",
+                                 "dbus",
+                                 "packagekit",
+                                 "bash",
+                                 "tar",
+                                 "zlib1g",
+                                 "libkf6i18n6",
+                                 "kwin-common:amd64"}) {
             QTest::newRow(name) << true;
         }
-        for (const char *name : {"kate", "kdenlive", "plasma-discover", "nexuiz", "aptitude", "libkate1", "flatpak-builder",
-                                 "kwave", "gimp", "tartube", "dash-to-dock", "libreoffice-writer"}) {
+        for (const char *name : {"kate", "kdenlive", "plasma-discover", "nexuiz", "aptitude", "libkate1",
+                                 "flatpak-builder", "kwave", "gimp", "tartube", "dash-to-dock", "libreoffice-writer"}) {
             QTest::newRow(name) << false;
         }
     }
@@ -101,8 +117,8 @@ private Q_SLOTS:
             describe({.error = Outcome::Error::NotAuthorized, .details = u"polkit"_s, .packages = {}}, operation);
         QVERIFY(text.startsWith("Kate could not be installed."_L1));
         QVERIFY(!text.contains("polkit"_L1));
-        const QString packages = describe(
-            {.error = Outcome::Error::WouldRemove, .details = {}, .packages = {u"a"_s, u"b"_s}}, operation);
+        const QString packages =
+            describe({.error = Outcome::Error::WouldRemove, .details = {}, .packages = {u"a"_s, u"b"_s}}, operation);
         QVERIFY(packages.contains("a, b"_L1));
     }
 };

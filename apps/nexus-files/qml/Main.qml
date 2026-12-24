@@ -338,8 +338,7 @@ AppWindow {
                 shortcut: "Ctrl+V",
                 enabled: clipboard.hasFiles
             },
-            selectAll
-        ];
+            selectAll];
         if (fileOperations.undoText.length > 0)
             entries.push({
                 id: "undo",
@@ -409,7 +408,8 @@ AppWindow {
             },
             {
                 separator: true
-            }, ...sorting,
+            },
+            ...sorting,
             {
                 id: "descending",
                 label: qsTr("Reverse order"),

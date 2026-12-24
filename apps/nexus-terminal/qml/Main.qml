@@ -223,7 +223,7 @@ AppWindow {
             Layout.fillWidth: true
             tabs: tabs
             currentIndex: root.currentTab
-            pageOf: id => root.pages[id] ?? null
+            pages: root.pages
             onActivated: index => root.selectTab(index)
             onCloseRequested: index => root.requestClose(index)
             onNewRequested: root.openTabHere()

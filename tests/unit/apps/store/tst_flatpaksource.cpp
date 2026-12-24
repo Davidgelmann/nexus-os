@@ -237,9 +237,8 @@ private:
 
     static QVariantMap details()
     {
-        return {{u"id"_s, u"org.kde.kate"_s},
-                {u"remote"_s, u"flathub"_s},
-                {u"ref"_s, u"app/org.kde.kate/x86_64/stable"_s}};
+        return {
+            {u"id"_s, u"org.kde.kate"_s}, {u"remote"_s, u"flathub"_s}, {u"ref"_s, u"app/org.kde.kate/x86_64/stable"_s}};
     }
 
     void answer(const QVariant &result) { m_source->reply(m_calls.last().number, result, {}, {}); }

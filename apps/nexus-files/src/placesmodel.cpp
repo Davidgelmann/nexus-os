@@ -60,8 +60,7 @@ PlacesModel::PlacesModel(QObject *parent)
     addFolder(QStandardPaths::MusicLocation, tr("Music"), u"folder-music-symbolic"_s);
     addFolder(QStandardPaths::PicturesLocation, tr("Pictures"), u"folder-pictures-symbolic"_s);
     addFolder(QStandardPaths::MoviesLocation, tr("Videos"), u"folder-videos-symbolic"_s);
-    m_places.push_back(
-        {.name = tr("Trash"), .symbol = u"user-trash-symbolic"_s, .url = QUrl(u"trash:/"_s), .udi = {}});
+    m_places.push_back({.name = tr("Trash"), .symbol = u"user-trash-symbolic"_s, .url = QUrl(u"trash:/"_s), .udi = {}});
 
     const QList<Solid::Device> devices = Solid::Device::listFromType(Solid::DeviceInterface::StorageAccess);
     for (const Solid::Device &device : devices) {
@@ -84,15 +83,14 @@ void PlacesModel::addFolder(int location, const QString &name, const QString &sy
 
 bool PlacesModel::isUserMount(const QString &path)
 {
-    static const QStringList system{u"/boot"_s, u"/efi"_s,  u"/usr"_s, u"/var"_s, u"/etc"_s, u"/snap"_s,
+    static const QStringList system{u"/boot"_s, u"/efi"_s, u"/usr"_s, u"/var"_s, u"/etc"_s,  u"/snap"_s,
                                     u"/proc"_s, u"/sys"_s, u"/dev"_s, u"/tmp"_s, u"/cdrom"_s};
     const QString clean = QDir::cleanPath(path);
     if (clean == "/"_L1 || clean == "/home"_L1) {
         return false;
     }
-    return std::none_of(system.cbegin(), system.cend(), [&clean](const QString &folder) {
-        return clean == folder || clean.startsWith(folder + u'/');
-    });
+    return std::none_of(system.cbegin(), system.cend(),
+                        [&clean](const QString &folder) { return clean == folder || clean.startsWith(folder + u'/'); });
 }
 
 void PlacesModel::addDrive(const QString &udi)
@@ -185,8 +183,12 @@ QVariant PlacesModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> PlacesModel::roleNames() const
 {
-    return {{NameRole, "name"},       {SymbolRole, "symbol"}, {UrlRole, "url"},
-            {DriveRole, "drive"},     {MountedRole, "mounted"}, {BusyRole, "busy"},
+    return {{NameRole, "name"},
+            {SymbolRole, "symbol"},
+            {UrlRole, "url"},
+            {DriveRole, "drive"},
+            {MountedRole, "mounted"},
+            {BusyRole, "busy"},
             {FirstDriveRole, "firstDrive"}};
 }
 

@@ -18,7 +18,8 @@ class FileOperations : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QList<FileTask *> tasks READ tasks NOTIFY tasksChanged)
+    /// FileTask objects, oldest first.
+    Q_PROPERTY(QObjectList tasks READ taskObjects NOTIFY tasksChanged)
     /// The oldest open question, or an empty map: conflict, folder, text,
     /// sourceDetails, targetDetails, canReplace, canKeepBoth, canSkip,
     /// canRetry and canApplyToAll.
@@ -30,6 +31,7 @@ public:
     using QObject::QObject;
 
     [[nodiscard]] QList<FileTask *> tasks() const { return m_tasks; }
+    [[nodiscard]] QObjectList taskObjects() const { return {m_tasks.cbegin(), m_tasks.cend()}; }
     [[nodiscard]] QVariantMap question() const;
     [[nodiscard]] QString undoText() const;
 

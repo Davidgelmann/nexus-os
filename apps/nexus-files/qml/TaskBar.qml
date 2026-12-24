@@ -11,7 +11,8 @@ Item {
     required property FileOperations operations
 
     implicitHeight: column.implicitHeight > 0 ? column.implicitHeight + 2 * Theme.spaceSm : 0
-    visible: implicitHeight > 0
+    // Not from the height: rows of a hidden bar have none.
+    visible: operations.tasks.some(task => (task as FileTask)?.showing)
 
     GlassSurface {
         anchors.fill: parent
@@ -78,7 +79,8 @@ Item {
                         Layout.fillWidth: true
                         accessibleName: title.text
                         to: 100
-                        indeterminate: (row.modelData?.percent ?? -1) < 0
+                        // Nothing moves while the task waits for an answer.
+                        indeterminate: (row.modelData?.percent ?? -1) < 0 && root.operations.question.text === undefined
                         value: Math.max(0, row.modelData?.percent ?? 0)
                     }
                 }

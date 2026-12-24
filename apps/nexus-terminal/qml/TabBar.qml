@@ -11,7 +11,8 @@ GlassSurface {
 
     required property var tabs
     required property int currentIndex
-    required property var pageOf
+    // Finds the TerminalPage of a tab.
+    required property var pages
 
     readonly property int tabCount: repeater.count
     readonly property int minimumTabWidth: 112
@@ -96,7 +97,7 @@ GlassSurface {
                     required property int index
                     required property int tabId
                     readonly property bool current: index === root.currentIndex
-                    readonly property TerminalPage page: root.pageOf(tabId)
+                    readonly property TerminalPage page: root.pages[tabId] ?? null
 
                     objectName: "tab" + index
                     width: root.tabWidth

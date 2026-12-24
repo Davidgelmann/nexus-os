@@ -54,10 +54,10 @@ QList<QUrl> targets(const std::vector<std::pair<QUrl, QUrl>> &items)
 QVariantMap FileOperations::question() const
 {
     const FileTask *task = askingTask();
-    if (task == nullptr) {
+    if (task == nullptr || !task->question().has_value()) {
         return {};
     }
-    const JobQuestion &question = *task->question();
+    const JobQuestion question = task->question().value();
     return {{u"conflict"_s, question.kind != JobQuestion::Kind::Error},
             {u"folder"_s, question.kind == JobQuestion::Kind::FolderConflict},
             {u"text"_s, question.text},
@@ -187,7 +187,8 @@ void FileOperations::transfer(const QList<QUrl> &urls, const QUrl &folder, bool 
     }
 
     const int count = static_cast<int>(moving ? elsewhere.size() : sources.size());
-    FileTask *task = addTask(moving ? tr("Moving %1").arg(filenames::itemsText(count)) : tr("Copying %1").arg(filenames::itemsText(count)));
+    FileTask *task = addTask(moving ? tr("Moving %1").arg(filenames::itemsText(count))
+                                    : tr("Copying %1").arg(filenames::itemsText(count)));
     if (!elsewhere.isEmpty()) {
         task->addStep([task, elsewhere, target, moving] {
             KIO::CopyJob *job = moving ? KIO::move(elsewhere, target, KIO::HideProgressInfo)
@@ -326,8 +327,8 @@ QString FileOperations::problemWithName(const QUrl &folder, const QString &name,
 void FileOperations::createFolder(const QUrl &parent, const QString &name)
 {
     const QUrl folder = filenames::cleaned(parent);
-    const QString problem = folder.isLocalFile() ? problemWithName(folder, name, {})
-                                                 : tr("Folders cannot be created here.");
+    const QString problem =
+        folder.isLocalFile() ? problemWithName(folder, name, {}) : tr("Folders cannot be created here.");
     if (!problem.isEmpty()) {
         Q_EMIT failed(problem);
         return;

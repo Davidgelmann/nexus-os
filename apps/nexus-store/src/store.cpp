@@ -199,11 +199,10 @@ void Store::rebuild()
     m_installedModel->setKeys(sortedByName(installedEntries));
 
     const auto shown = std::min(recentCount, releases.size());
-    std::partial_sort(releases.begin(), releases.begin() + shown, releases.end(),
-                      [](const Entry *left, const Entry *right) {
-                          return left->released != right->released ? left->released > right->released
-                                                                   : left->key < right->key;
-                      });
+    std::partial_sort(
+        releases.begin(), releases.begin() + shown, releases.end(), [](const Entry *left, const Entry *right) {
+            return left->released != right->released ? left->released > right->released : left->key < right->key;
+        });
     QStringList recentKeys;
     for (const Entry *entry : releases.first(shown)) {
         recentKeys.append(entry->key);

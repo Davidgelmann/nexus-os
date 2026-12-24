@@ -237,7 +237,7 @@ private Q_SLOTS:
         Screen screen(5, 60);
         screen.show(text.toUtf8());
         const auto link = terminal::linkAt(screen, {0, column});
-        QCOMPARE(link ? link->url.toString() : QString(), url);
+        QCOMPARE(link ? link.value_or(terminal::Link{}).url.toString() : QString(), url);
     }
 
     void wrappedLink()
@@ -246,8 +246,8 @@ private Q_SLOTS:
         screen.show("https://example.org/a/long/path next");
         const auto link = terminal::linkAt(screen, {1, 3});
         QVERIFY(link.has_value());
-        QCOMPARE(link->url.toString(), "https://example.org/a/long/path");
-        QCOMPARE(link->range, (Range{{0, 0}, {1, 11}}));
+        QCOMPARE(link.value_or(terminal::Link{}).url.toString(), "https://example.org/a/long/path");
+        QCOMPARE(link.value_or(terminal::Link{}).range, (Range{{0, 0}, {1, 11}}));
     }
 
     void find()
@@ -259,13 +259,13 @@ private Q_SLOTS:
         const Position end{screen.endLine(), 0};
         auto match = terminal::findNext(screen, u"error"_s, end, true);
         QVERIFY(match.has_value());
-        QCOMPARE(match->start, (Position{25, 10}));
-        match = terminal::findNext(screen, u"error"_s, match->start, true);
-        QCOMPARE(match->start, (Position{25, 3}));
-        match = terminal::findNext(screen, u"error"_s, match->start, true);
-        QCOMPARE(match->start, (Position{15, 10}));
-        match = terminal::findNext(screen, u"error"_s, match->end, false);
-        QCOMPARE(match->start, (Position{25, 3}));
+        QCOMPARE(match.value_or(Range{}).start, (Position{25, 10}));
+        match = terminal::findNext(screen, u"error"_s, match.value_or(Range{}).start, true);
+        QCOMPARE(match.value_or(Range{}).start, (Position{25, 3}));
+        match = terminal::findNext(screen, u"error"_s, match.value_or(Range{}).start, true);
+        QCOMPARE(match.value_or(Range{}).start, (Position{15, 10}));
+        match = terminal::findNext(screen, u"error"_s, match.value_or(Range{}).end, false);
+        QCOMPARE(match.value_or(Range{}).start, (Position{25, 3}));
         QVERIFY(!terminal::findNext(screen, u"nothing"_s, end, true));
         QCOMPARE(terminal::findAll(screen, u"ERROR"_s, 0, 29).size(), 6U);
     }
@@ -400,7 +400,7 @@ private Q_SLOTS:
         elapsed.start();
         const auto link = terminal::linkAt(screen, {0, 3});
         QVERIFY(link.has_value());
-        QCOMPARE(link->url.toString(), "http://a/");
+        QCOMPARE(link.value_or(terminal::Link{}).url.toString(), "http://a/");
         QVERIFY(!terminal::findNext(screen, u"nothing"_s, {0, 0}, false));
         QVERIFY2(elapsed.elapsed() < 2000, qPrintable(QString::number(elapsed.elapsed())));
     }
@@ -503,35 +503,20 @@ private Q_SLOTS:
     void garbage()
     {
         QRandomGenerator random(1);
-        const QByteArrayList pieces{"\x1b[",
-                                    "\x1b]",
-                                    "\x1bP",
-                                    "\x1b[?1049h",
-                                    "\x1b[?1049l",
-                                    "\x1b[2J",
-                                    "\r\n",
-                                    "\x07",
-                                    "\x1b[99999",
-                                    ";",
-                                    "H",
-                                    "L",
-                                    "M",
-                                    "S",
-                                    "T",
-                                    "@",
-                                    "P",
-                                    "m",
-                                    "r",
-                                    "\xe6\x97\xa5",
-                                    "e\xcc\x81",
-                                    "\xf0\x9f\x99\x82",
-                                    "\x1b#3",
-                                    "\x1b[3J",
-                                    "\x1b"
-                                    "c",
-                                    "text text ",
-                                    "\x1b[?7l",
-                                    "\x1b[?69h",
+        const QByteArrayList pieces{"\x1b[",       "\x1b]",
+                                    "\x1bP",       "\x1b[?1049h",
+                                    "\x1b[?1049l", "\x1b[2J",
+                                    "\r\n",        "\x07",
+                                    "\x1b[99999",  ";",
+                                    "H",           "L",
+                                    "M",           "S",
+                                    "T",           "@",
+                                    "P",           "m",
+                                    "r",           "\xe6\x97\xa5",
+                                    "e\xcc\x81",   "\xf0\x9f\x99\x82",
+                                    "\x1b#3",      "\x1b[3J",
+                                    "\x1b\x63",    "text text ",
+                                    "\x1b[?7l",    "\x1b[?69h",
                                     "\t"};
         for (int run = 0; run < 20; ++run) {
             Screen screen(24, 80);

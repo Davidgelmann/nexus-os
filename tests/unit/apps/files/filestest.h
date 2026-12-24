@@ -1,7 +1,7 @@
 #pragma once
 
-#include "fileoperations.h"
 #include "filenames.h"
+#include "fileoperations.h"
 
 #include <QDir>
 #include <QFile>
@@ -21,8 +21,8 @@ class PrivateBus
 public:
     PrivateBus()
     {
-        m_daemon.start(QStringLiteral("dbus-daemon"), {QStringLiteral("--session"), QStringLiteral("--print-address"),
-                                                       QStringLiteral("--nofork")});
+        m_daemon.start(QStringLiteral("dbus-daemon"),
+                       {QStringLiteral("--session"), QStringLiteral("--print-address"), QStringLiteral("--nofork")});
         if (m_daemon.waitForReadyRead(5000)) {
             qputenv("DBUS_SESSION_BUS_ADDRESS", m_daemon.readLine().trimmed());
             m_running = true;

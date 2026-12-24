@@ -17,6 +17,8 @@ FocusScope {
     // The mouse does not need the focus frame.
     property bool keyboardUsed: false
     property string typed
+    // A folder that is being read appears at once.
+    readonly property bool moving: !folder.loading && !Theme.reducedMotion
 
     signal activated(int row)
     signal command(string id)
@@ -282,9 +284,9 @@ FocusScope {
             // The mouse draws the selection frame instead of dragging the view.
             acceptedButtons: Qt.NoButton
             clip: true
-            add: root.folder.loading ? null : appear
-            remove: root.folder.loading ? null : vanish
-            displaced: root.folder.loading ? null : makeRoom
+            add: appear
+            remove: vanish
+            displaced: makeRoom
 
             T.ScrollBar.vertical: NexusScrollBar {
                 parent: gridView.parent
@@ -383,9 +385,9 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
             acceptedButtons: Qt.NoButton
             clip: true
-            add: root.folder.loading ? null : appear
-            remove: root.folder.loading ? null : vanish
-            displaced: root.folder.loading ? null : makeRoom
+            add: appear
+            remove: vanish
+            displaced: makeRoom
 
             T.ScrollBar.vertical: NexusScrollBar {
                 parent: listView.parent
@@ -436,8 +438,13 @@ FocusScope {
             folder.select(row);
     }
 
+    // The transitions are switched off and not taken away or given no duration.
+    // Qt would then never finish them and leave a file on the screen that is
+    // gone.
     Transition {
         id: appear
+
+        enabled: root.moving
 
         ParallelAnimation {
             NumberAnimation {
@@ -461,6 +468,8 @@ FocusScope {
     Transition {
         id: vanish
 
+        enabled: root.moving
+
         ParallelAnimation {
             NumberAnimation {
                 property: "opacity"
@@ -478,6 +487,8 @@ FocusScope {
 
     Transition {
         id: makeRoom
+
+        enabled: root.moving
 
         ParallelAnimation {
             NumberAnimation {

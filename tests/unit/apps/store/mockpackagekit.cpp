@@ -60,7 +60,8 @@ bool MockTransaction::isSafe(qulonglong flags) const
 QString MockTransaction::idOf(const QString &name) const
 {
     const auto package = m_state->packages.value(name);
-    return name + u';' + package.version + ";amd64;"_L1 + (package.installed ? "manual:ubuntu-resolute-main"_L1 : "ubuntu-resolute-universe"_L1);
+    return name + u';' + package.version + ";amd64;"_L1 +
+           (package.installed ? "manual:ubuntu-resolute-main"_L1 : "ubuntu-resolute-universe"_L1);
 }
 
 void MockTransaction::finish(uint exit)
@@ -110,8 +111,9 @@ void MockTransaction::GetDetails(const QStringList &ids)
 {
     const QMutexLocker lock(m_mutex);
     for (const QString &id : ids) {
-        Q_EMIT Details({{u"package-id"_s, id}, {u"size"_s, 3 * m_state->packages.value(nameOf(id)).size},
-                         {u"download-size"_s, m_state->packages.value(nameOf(id)).size}});
+        Q_EMIT Details({{u"package-id"_s, id},
+                        {u"size"_s, 3 * m_state->packages.value(nameOf(id)).size},
+                        {u"download-size"_s, m_state->packages.value(nameOf(id)).size}});
     }
     finish();
 }

@@ -28,7 +28,7 @@ bool isProgram(const QString &path)
 
 QString userShell()
 {
-    const QString chosen = qEnvironmentVariable("SHELL");
+    QString chosen = qEnvironmentVariable("SHELL");
     if (isProgram(chosen)) {
         return chosen;
     }

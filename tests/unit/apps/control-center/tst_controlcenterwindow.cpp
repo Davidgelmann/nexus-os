@@ -281,7 +281,6 @@ private Q_SLOTS:
         m_window->show();
         QTRY_VERIFY(m_monitor->isActive());
     }
-
 };
 
 QTEST_MAIN(TestControlCenterWindow)

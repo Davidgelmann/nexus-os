@@ -79,8 +79,7 @@ QVariant ApplicationModel::data(const QModelIndex &index, int role) const
     case FractionRole:
         return job != nullptr ? job->fraction : -1;
     case ReleasedRole:
-        return entry->released.isValid() ? QLocale().toString(entry->released.date(), QLocale::ShortFormat)
-                                         : QString();
+        return entry->released.isValid() ? QLocale().toString(entry->released.date(), QLocale::ShortFormat) : QString();
     default:
         return {};
     }
@@ -88,7 +87,7 @@ QVariant ApplicationModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> ApplicationModel::roleNames() const
 {
-    return {{KeyRole, "key"},         {NameRole, "name"},           {SummaryRole, "summary"},
-            {IconRole, "iconName"},   {SourcesRole, "sources"},     {InstalledRole, "installed"},
-            {BusyRole, "busy"},       {FractionRole, "fraction"},   {ReleasedRole, "released"}};
+    return {{KeyRole, "key"},       {NameRole, "name"},         {SummaryRole, "summary"},
+            {IconRole, "iconName"}, {SourcesRole, "sources"},   {InstalledRole, "installed"},
+            {BusyRole, "busy"},     {FractionRole, "fraction"}, {ReleasedRole, "released"}};
 }

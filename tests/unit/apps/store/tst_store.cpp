@@ -33,8 +33,8 @@ private Q_SLOTS:
     {
         m_folder = std::make_unique<QTemporaryDir>();
         Store::Parts parts;
-        parts.catalogue = std::make_unique<Catalogue>(Catalogue::Options{
-            .directory = fixtures::catalogueFolder(m_folder->path(), true), .flatpak = false});
+        parts.catalogue = std::make_unique<Catalogue>(
+            Catalogue::Options{.directory = fixtures::catalogueFolder(m_folder->path(), true), .flatpak = false});
         auto flatpak = std::make_unique<FakeSource>(FlatpakSourceId, SourceBackend::Ready);
         auto ubuntu = std::make_unique<FakeSource>(UbuntuSourceId, SourceBackend::Ready);
         m_flatpak = flatpak.get();

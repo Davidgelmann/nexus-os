@@ -34,9 +34,9 @@ private Q_SLOTS:
     {
         const QUrl item = url(u"/some/item"_s);
         QCOMPARE(filenames::itemsToChange({item, item}), QList<QUrl>{item});
-        for (const QUrl &bad : {QUrl(u"file:///"_s), QUrl(u"file:////"_s), QUrl(u"file:///."_s), QUrl(u"file:///a/.."_s),
-                                QUrl(u"trash:/"_s), QUrl(u"https://example.org/x"_s), QUrl(u"file://server/x"_s),
-                                QUrl(u"relative"_s), QUrl()}) {
+        for (const QUrl &bad : {QUrl(u"file:///"_s), QUrl(u"file:////"_s), QUrl(u"file:///."_s),
+                                QUrl(u"file:///a/.."_s), QUrl(u"trash:/"_s), QUrl(u"https://example.org/x"_s),
+                                QUrl(u"file://server/x"_s), QUrl(u"relative"_s), QUrl()}) {
             QVERIFY2(filenames::itemsToChange({item, bad}).isEmpty(), qPrintable(bad.toString()));
         }
     }

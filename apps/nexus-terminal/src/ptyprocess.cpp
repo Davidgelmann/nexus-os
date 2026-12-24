@@ -39,7 +39,7 @@ constexpr std::size_t ReadSize = 512;
 // but something it left behind keeps the terminal open.
 constexpr std::chrono::milliseconds LastOutputWait{200};
 // Input that a program does not read is dropped above this size.
-constexpr qsizetype MaximumPending = 64 * 1024 * 1024;
+constexpr qsizetype MaximumPending = qsizetype{64} * 1024 * 1024;
 
 QString systemMessage(int error)
 {

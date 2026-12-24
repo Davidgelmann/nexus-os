@@ -85,12 +85,13 @@ void Thumbnailer::startNext()
         const QStringList plugins = KIO::PreviewJob::defaultPlugins();
         auto *job = new KIO::PreviewJob(KFileItemList{item}, QSize(Size, Size), &plugins);
         ++m_running;
-        connect(job, &KIO::PreviewJob::generated, this, [this, request](const KFileItem & /*item*/, const QImage &image) {
-            const QImage thumbnail = finish(image);
-            m_cache.insert(cacheKey(request.url, request.version), new QImage(thumbnail),
-                           std::max(1, static_cast<int>(thumbnail.sizeInBytes() / 1024)));
-            Q_EMIT ready(request.url, request.version, thumbnail);
-        });
+        connect(job, &KIO::PreviewJob::generated, this,
+                [this, request](const KFileItem & /*item*/, const QImage &image) {
+                    const QImage thumbnail = finish(image);
+                    m_cache.insert(cacheKey(request.url, request.version), new QImage(thumbnail),
+                                   std::max(1, static_cast<int>(thumbnail.sizeInBytes() / 1024)));
+                    Q_EMIT ready(request.url, request.version, thumbnail);
+                });
         connect(job, &KIO::PreviewJob::failed, this,
                 [request] { qCDebug(lcThumbnailer) << "No thumbnail for" << request.url; });
         connect(job, &KJob::result, this, [this] {

@@ -58,7 +58,7 @@ void paintBlockElement(QPainter &painter, const QRectF &cell, char32_t character
         for (int part = 0; part < 4; ++part) {
             if ((parts & (1 << part)) != 0) {
                 const qreal left = (part % 2) * 0.5;
-                const qreal top = (part / 2) * 0.5;
+                const qreal top = part >= 2 ? 0.5 : 0.0;
                 fill(left, top, left + 0.5, top + 0.5);
             }
         }

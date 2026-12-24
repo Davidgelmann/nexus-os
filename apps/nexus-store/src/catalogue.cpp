@@ -182,7 +182,7 @@ CatalogueData readEntries(const AppStream::Pool &pool)
 QString httpsAddress(const QUrl &url)
 {
     return url.isValid() && url.scheme() == "https"_L1 && !url.host().isEmpty() ? url.toString(QUrl::FullyEncoded)
-                                                                                 : QString();
+                                                                                : QString();
 }
 
 QVariantList screenshotsOf(const AppStream::Component &component)
@@ -216,8 +216,9 @@ QVariantList screenshotsOf(const AppStream::Component &component)
         fillGap(thumbnail, picture);
         fillGap(picture, thumbnail);
         if (!picture.isEmpty()) {
-            list.append(QVariantMap{
-                {u"thumbnail"_s, thumbnail}, {u"picture"_s, picture}, {u"caption"_s, screenshot.caption().simplified()}});
+            list.append(QVariantMap{{u"thumbnail"_s, thumbnail},
+                                    {u"picture"_s, picture},
+                                    {u"caption"_s, screenshot.caption().simplified()}});
         }
     }
     return list;

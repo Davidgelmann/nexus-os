@@ -48,7 +48,7 @@ QList<QUrl> FileClipboard::readData(const QMimeData *data, bool &cut)
     if (data == nullptr) {
         return {};
     }
-    const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(data);
+    QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(data);
     // Web addresses are copied as links too. They are not files to paste.
     if (urls.isEmpty() || !std::all_of(urls.cbegin(), urls.cend(), filenames::isSupported)) {
         return {};

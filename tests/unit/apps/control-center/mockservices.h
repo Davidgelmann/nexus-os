@@ -97,8 +97,7 @@ public Q_SLOTS:
         } else {
             Q_EMIT JobProgress(QStringLiteral("other"), 0.9, QStringLiteral("Not ours"));
             QMetaObject::invokeMethod(
-                this,
-                [this] { Q_EMIT JobProgress(job, 0.4, QStringLiteral("Downloading packages")); },
+                this, [this] { Q_EMIT JobProgress(job, 0.4, QStringLiteral("Downloading packages")); },
                 Qt::QueuedConnection);
         }
         return job;

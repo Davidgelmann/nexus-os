@@ -150,9 +150,10 @@ void FileProperties::updateSize(bool complete)
     } else {
         // Folders have a size of their own, which would look odd without files.
         const auto files = static_cast<int>(m_job->totalFiles());
-        m_sizeText = files == 0   ? tr("No files")
-                     : files == 1 ? tr("%1 in 1 file").arg(filenames::sizeText(m_job->totalSize()))
-                                  : tr("%1 in %2 files").arg(filenames::sizeText(m_job->totalSize()), QLocale().toString(files));
+        m_sizeText = files == 0 ? tr("No files")
+                     : files == 1
+                         ? tr("%1 in 1 file").arg(filenames::sizeText(m_job->totalSize()))
+                         : tr("%1 in %2 files").arg(filenames::sizeText(m_job->totalSize()), QLocale().toString(files));
     }
     Q_EMIT sizeChanged();
 }

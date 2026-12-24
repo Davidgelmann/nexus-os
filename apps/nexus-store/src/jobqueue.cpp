@@ -44,7 +44,8 @@ void JobQueue::addSource(SourceBackend *source)
 
 qsizetype JobQueue::rowOf(int job) const
 {
-    const auto found = std::find_if(m_jobs.cbegin(), m_jobs.cend(), [job](const Job &other) { return other.id == job; });
+    const auto found =
+        std::find_if(m_jobs.cbegin(), m_jobs.cend(), [job](const Job &other) { return other.id == job; });
     return found == m_jobs.cend() ? -1 : found - m_jobs.cbegin();
 }
 
@@ -232,7 +233,6 @@ QVariant JobQueue::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> JobQueue::roleNames() const
 {
-    return {{JobRole, "job"},           {TitleRole, "title"}, {IconRole, "iconName"},
-            {StateRole, "jobState"},    {FractionRole, "fraction"}, {StageRole, "stage"},
-            {CancellableRole, "cancellable"}, {ErrorRole, "error"}};
+    return {{JobRole, "job"},           {TitleRole, "title"}, {IconRole, "iconName"},           {StateRole, "jobState"},
+            {FractionRole, "fraction"}, {StageRole, "stage"}, {CancellableRole, "cancellable"}, {ErrorRole, "error"}};
 }

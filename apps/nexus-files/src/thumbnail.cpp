@@ -14,8 +14,7 @@ Thumbnail::Thumbnail(QQuickItem *parent)
     setFlag(ItemHasContents);
     m_delay.setSingleShot(true);
     m_delay.setInterval(std::chrono::milliseconds(60));
-    connect(&m_delay, &QTimer::timeout, this,
-            [this] { Thumbnailer::instance().request(m_source, m_version, this); });
+    connect(&m_delay, &QTimer::timeout, this, [this] { Thumbnailer::instance().request(m_source, m_version, this); });
     connect(&Thumbnailer::instance(), &Thumbnailer::ready, this,
             [this](const QUrl &url, const QString &version, const QImage &image) {
                 if (url == m_source && version == m_version) {
