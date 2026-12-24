@@ -1,0 +1,13 @@
+# Tools for the installer tests: QEMU, UEFI firmware and image assembly.
+# run.sh builds it with the repository root as context.
+FROM ubuntu:26.04
+COPY tools/packages/vm.txt /tmp/vm.txt
+RUN set -eu; \
+    apt-get update; \
+    sed -e 's/#.*//' -e '/^[[:space:]]*$/d' /tmp/vm.txt \
+        | DEBIAN_FRONTEND=noninteractive xargs apt-get install -y --no-install-recommends \
+            ca-certificates dosfstools e2fsprogs gdisk grub-common grub-efi-amd64-bin \
+            imagemagick mmdebstrap mtools python3 squashfs-tools ubuntu-keyring xorriso; \
+    rm -rf /var/lib/apt/lists/* /tmp/vm.txt
+ENV LANG=C.UTF-8
+WORKDIR /workspace

@@ -61,7 +61,8 @@ does not.
 | NEXUS user services | User | System services over D-Bus |
 | NEXUS system helpers | Root or a dedicated user, started on demand | Checked by polkit for each action |
 
-No graphical program runs as root.
+No graphical program runs as root. The installer is the one exception: Calamares
+runs as root as a whole, only in the live session.
 
 The user services are one program, `nexus-services`, which D-Bus starts on first
 use. It asks NetworkManager, BlueZ, UPower, logind, PackageKit, Flatpak and the

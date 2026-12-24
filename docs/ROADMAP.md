@@ -45,7 +45,13 @@ login screen of the image.
 
 ## Phase 5: Installer
 
-- Calamares with NEXUS branding, partitioning and encryption options
+- [x] Calamares with NEXUS branding, partitioning and encryption options
+- [x] Compatibility with Ubuntu 26.04 checked, see
+  [decision 0004](decisions/0004-installer.md)
+- [x] Erase-disk install starts, UEFI and BIOS
+- [x] Dual-boot install beside Linux starts both systems. Windows is untested
+- [x] Encrypted install starts
+- [ ] The same tests pass with the NEXUS live image instead of the test image
 
 **Exit:** erase-disk, dual-boot and encrypted installs work in virtual
 machines and boot afterwards. Physical tests start only after that.
