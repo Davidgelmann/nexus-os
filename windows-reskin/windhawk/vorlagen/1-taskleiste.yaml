@@ -1,0 +1,48 @@
+theme: DockLike
+styleConstants:
+  - DockTopGap=1
+  - DockBottomGap=3
+  - DockBackground=<WindhawkBlur BlurAmount="24" TintColor="%GLASS%" FallbackColor="%SOLID%"/>
+  - NexusRim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="%RIM_LIGHT%"/><GradientStop Offset="1" Color="%RIM_SOFT%"/></LinearGradientBrush>
+controlStyles:
+  - target: Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid
+    styles:
+      - CornerRadius=16
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+  - target: StackPanel#SystemTrayFrameGrid, Grid#SystemTrayFrameGrid
+    styles:
+      - CornerRadius=16
+  - target: Grid#IconPanel@RunningIndicatorStates > Rectangle#RunningIndicator, Taskbar.TaskListLabeledButtonPanel@RunningIndicatorStates > Rectangle#RunningIndicator
+    styles:
+      - Fill=%MUTED%
+      - Fill@ActiveRunningIndicator=%ACCENT%
+      - Width=5
+      - Width@ActiveRunningIndicator=16
+      - Height=4
+      - RadiusX=2
+      - RadiusY=2
+  - target: Taskbar.ExperienceToggleButton#LaunchListButton[AutomationProperties.AutomationId=StartButton] > Taskbar.TaskListButtonPanel > Grid > Border#BackgroundElement, Taskbar.ExperienceToggleButton#LaunchListButton[AutomationProperties.AutomationId=StartButton] > Taskbar.TaskListButtonPanel > Border#BackgroundElement
+    styles:
+      - Background:=<ImageBrush Stretch="Uniform" ImageSource="%NEXUS%\assets\start\nexus-start.png" />
+  - target: Taskbar.ExperienceToggleButton#LaunchListButton[AutomationProperties.AutomationId=StartButton] > Taskbar.TaskListButtonPanel > Grid > Microsoft.UI.Xaml.Controls.AnimatedVisualPlayer#Icon, Taskbar.ExperienceToggleButton#LaunchListButton[AutomationProperties.AutomationId=StartButton] > Taskbar.TaskListButtonPanel > Microsoft.UI.Xaml.Controls.AnimatedVisualPlayer#Icon
+    styles:
+      - Visibility=Collapsed
+  - target: MenuFlyoutPresenter > Border
+    styles:
+      - Background:=$DockBackground
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+      - CornerRadius=10
+  - target: Border#OverflowFlyoutBackgroundBorder
+    styles:
+      - Background:=$DockBackground
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+      - CornerRadius=16
+  - target: Grid#ConfirmatorMainGrid
+    styles:
+      - Background:=$DockBackground
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+      - CornerRadius=16

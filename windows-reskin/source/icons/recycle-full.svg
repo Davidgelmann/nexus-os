@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#222c30"/><stop offset="1" stop-color="#0f1416"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56cfc4"/><stop offset="1" stop-color="#2a9b93"/></linearGradient>
+<linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b6e69"/><stop offset="1" stop-color="#0c454e"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6fffb" stop-opacity="0.9"/><stop offset="1" stop-color="#e6fffb" stop-opacity="0.1"/></linearGradient>
+</defs><g fill="url(#glass)" stroke="#0b6e69" stroke-width="6"><rect x="68" y="22" width="62" height="80" rx="10" transform="rotate(-12 99 62)"/>
+<rect x="124" y="16" width="62" height="86" rx="10" transform="rotate(10 155 59)"/></g><path d="M56 84h144l-13 132a24 24 0 0 1-24 22H93a24 24 0 0 1-24-22z" fill="url(#tile)" stroke="#73848b" stroke-width="8"/>
+<path d="M104 124l5 76M152 124l-5 76" stroke="#a5b3b9" stroke-width="14" stroke-linecap="round"/><rect x="34" y="70" width="188" height="28" rx="14" fill="#edf2f3" stroke="#73848b" stroke-width="6"/></svg>

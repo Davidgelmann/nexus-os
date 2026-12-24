@@ -1,0 +1,28 @@
+styleConstants:
+  - NexusGlass=<WindhawkBlur BlurAmount="24" TintColor="%GLASS%" FallbackColor="%SOLID%"/>
+  - NexusRim=<LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="%RIM_LIGHT%"/><GradientStop Offset="1" Color="%RIM_SOFT%"/></LinearGradientBrush>
+controlStyles:
+  - target: Grid#NotificationCenterGrid, Grid#CalendarCenterGrid, Grid#ControlCenterRegion, Grid#MediaTransportControlsRegion
+    styles:
+      - Background:=$NexusGlass
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+      - CornerRadius=16
+  - target: Border#ToastBackgroundBorder, Border#ToastBackgroundBorder2, Border#JumpListRestyledAcrylic
+    styles:
+      - Background:=$NexusGlass
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+      - CornerRadius=16
+  - target: ScrollViewer#CalendarControlScrollViewer, Border#CalendarHeaderMinimizedOverlay, ActionCenter.FocusSessionControl#FocusSessionControl > Grid#FocusGrid, Grid#MediaTransportControlsRoot, ContentPresenter#PageContent, ContentPresenter#PageContent > Grid > Border, ScrollViewer#ListContent, ActionCenter.FlexibleToastView#FlexibleNormalToastView, Grid#L1Grid > Border
+    styles:
+      - Background=Transparent
+  - target: ActionCenter.FlexibleItemView
+    styles:
+      - CornerRadius=16
+  - target: MenuFlyoutPresenter > Border
+    styles:
+      - Background:=$NexusGlass
+      - BorderBrush:=$NexusRim
+      - BorderThickness=1
+      - CornerRadius=10
