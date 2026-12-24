@@ -17,9 +17,11 @@ public:
     /// Address of a web search. The text is the only thing sent.
     Q_INVOKABLE [[nodiscard]] static QUrl webSearchUrl(const QString &text);
 
-    Q_INVOKABLE [[nodiscard]] bool hasSystemSettings() const;
-    /// Opens the system settings, at one page if `module` is not empty.
-    Q_INVOKABLE void openSystemSettings(const QString &module = {});
+    /// The NEXUS settings, otherwise those of Plasma, or empty if neither is
+    /// installed.
+    Q_INVOKABLE [[nodiscard]] QString settingsApp() const;
+    /// Opens one page of Plasma's system settings.
+    Q_INVOKABLE void openSystemSettings(const QString &module);
     Q_INVOKABLE void copyText(const QString &text);
 
 Q_SIGNALS:

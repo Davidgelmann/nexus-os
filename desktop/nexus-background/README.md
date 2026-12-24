@@ -28,8 +28,8 @@ keys, Return and Escape work in it.
 ## Dependencies
 
 `Nexus.ShellKit`, Qt D-Bus and KService. The file dialog needs a portal, for
-example `xdg-desktop-portal-kde`. The settings entries appear only when the
-`systemsettings` modules are installed.
+example `xdg-desktop-portal-kde`. The settings entries open the
+NEXUS settings, or Plasma's if those are not installed.
 
 ## Build and test
 

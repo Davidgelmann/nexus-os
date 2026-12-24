@@ -5,3 +5,16 @@ Comment=Change how this computer looks and works
 Exec=nexus-settings
 Icon=preferences-system
 Categories=Qt;Settings;
+Actions=display;network;sound;
+
+[Desktop Action display]
+Name=Display
+Exec=nexus-settings --page display
+
+[Desktop Action network]
+Name=Network
+Exec=nexus-settings --page network
+
+[Desktop Action sound]
+Name=Sound
+Exec=nexus-settings --page sound

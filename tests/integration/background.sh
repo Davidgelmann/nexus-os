@@ -82,8 +82,30 @@ key Down
 sleep 0.3
 picture menu-keyboard
 key Return
-wait_for 10 test -e "$XDG_RUNTIME_DIR/display-started" || fail "the display settings did not start"
+settings_window() { windows | grep '|[^|]*nexus-\?settings|' -i; }
+wait_for 20 settings_window || fail "the NEXUS settings did not open"
+settings_pid="$(pgrep -f 'nexus-settings --page display')" || fail "the settings are not at the display page"
+[[ ! -e "$XDG_RUNTIME_DIR/display-started" ]] || fail "Plasma's display settings started too"
 wait_for 5 is_closed || fail "the menu stayed open"
+sleep 1
+picture settings
+kill "$settings_pid"
+
+# Without the NEXUS settings, the menu offers Plasma's.
+rm "${XDG_DATA_DIRS%%:*}/applications/io.github.davidgelmann.NexusSettings.desktop"
+stop_components
+component_pids=()
+sleep 0.5
+start background
+component background Show menu
+wait_for 5 is_open || fail "no menu after a restart"
+sleep 0.5
+picture menu-plasma
+key Down
+key Down
+key Return
+wait_for 10 test -e "$XDG_RUNTIME_DIR/display-started" || fail "Plasma's display settings did not start"
+wait_for 5 is_closed || fail "the menu stayed open after Plasma's settings"
 
 # A picture replaces the wallpaper and fills the screen.
 convert -size 3000x3000 xc:'#336699' "$HOME/my picture #1.png"

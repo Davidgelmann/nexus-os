@@ -28,15 +28,23 @@ OverlayWindow {
             hidden: ShellSettings.backgroundPicture.toString() === "",
             action: () => ShellSettings.backgroundPicture = ""
         },
-        root.settingsEntry(qsTr("Display settings"), ["kcm_kscreen"]), root.settingsEntry(qsTr("Desktop settings"), ["kcm_landingpage", "systemsettings"])].filter(entry => !entry.hidden)
+        root.settingsEntry(qsTr("Display settings"), "display", ["kcm_kscreen"]), root.settingsEntry(qsTr("Settings"), "", ["kcm_landingpage", "systemsettings"])].filter(entry => !entry.hidden)
 
-    function settingsEntry(text: string, applications: list<string>): var {
-        const application = ApplicationLookup.firstInstalled(applications);
+    // Opens the NEXUS settings, at `page` if that is not empty. Without them,
+    // the first of `alternatives` that is installed.
+    function settingsEntry(text: string, page: string, alternatives: list<string>): var {
+        const nexusSettings = "io.github.davidgelmann.NexusSettings";
+        const application = ApplicationLookup.firstInstalled([nexusSettings, ...alternatives]);
         return {
             text: text,
             hidden: application === "",
             group: "settings",
-            action: () => AppLauncher.launch(application)
+            action: () => {
+                if (application === nexusSettings && page !== "")
+                    AppLauncher.launchAction(application, page);
+                else
+                    AppLauncher.launch(application);
+            }
         };
     }
 
