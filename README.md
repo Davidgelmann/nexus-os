@@ -1,16 +1,19 @@
 # NEXUS OS
 
 NEXUS OS is a Linux distribution in early development. It is based on Ubuntu
-26.04 LTS and will use KDE Plasma, KWin and Wayland. The goal is a complete
+26.04 LTS and uses KDE Plasma, KWin and Wayland. The goal is a complete
 desktop operating system with its own interface, installer and image.
 
-**There is nothing to install yet.** Phase 1, the foundation, contains:
+**There is nothing to install or download yet.** Phase 2, the bootable image, is
+in progress. The repository contains:
 
+- a build for a live ISO with Plasma, NEXUS branding and defaults, and no installer
+- a test that boots the ISO in a virtual machine with BIOS and UEFI
 - a Qt 6/QML design module and a desktop prototype that runs in a window
 - scripts to check, build and test the project
-- a build for an Ubuntu base root filesystem, which cannot boot yet
 
-A bootable image is the goal of Phase 2. See the [roadmap](docs/ROADMAP.md).
+The desktop in the image is Plasma. The NEXUS panel, dock and launcher come in
+Phase 3. Boot test results: TODO-LEAD. See the [roadmap](docs/ROADMAP.md).
 
 ![The prototype in dark mode](docs/images/prototype-dark.png)
 
@@ -25,9 +28,9 @@ tools/container.sh tools/validate-build.sh
 ```
 
 This builds an Ubuntu 26.04 development container, compiles the prototype and
-runs the checks. The root filesystem has a separate test, described in
-[tests/README.md](tests/README.md). To see the prototype itself, follow
-[docs/BUILDING.md](docs/BUILDING.md).
+runs the checks. To build the ISO and start it in a virtual machine, or to see
+the prototype, follow [docs/BUILDING.md](docs/BUILDING.md). The ISO has separate
+tests, described in [tests/README.md](tests/README.md).
 
 ## Documentation
 
@@ -35,8 +38,8 @@ runs the checks. The root filesystem has a separate test, described in
 | --- | --- |
 | [Architecture](docs/ARCHITECTURE.md) | Layers, processes and trust boundaries |
 | [Roadmap](docs/ROADMAP.md) | Eight phases with exit criteria |
-| [Building](docs/BUILDING.md) | Setup, scripts and troubleshooting |
-| [Installation](docs/INSTALLATION.md) | Current status and the rules for testing |
+| [Building](docs/BUILDING.md) | Setup, the ISO, virtual machines and troubleshooting |
+| [Installation](docs/INSTALLATION.md) | The live session and the rules for testing |
 | [Design system](docs/DESIGN_SYSTEM.md) | Colours, type, spacing and controls |
 | [Decisions](docs/decisions) | Why the main technologies were chosen |
 | [Contributing](CONTRIBUTING.md) | Workflow and code rules |

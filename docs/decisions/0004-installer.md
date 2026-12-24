@@ -37,7 +37,8 @@ Canonical's image layout and is harder to rebrand.
 ## Before accepting
 
 - [ ] Installs from a NEXUS live image in a virtual machine, UEFI and BIOS
-- [ ] Encrypted install works with `dracut`
+- [ ] Encrypted install works with `initramfs-tools`, which the live image uses
+  instead of `dracut`, see [0005](0005-live-boot.md)
 - [ ] Dual-boot keeps the other system bootable
 - [ ] Secure Boot works after installation
 

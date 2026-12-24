@@ -5,11 +5,21 @@
 1. Create a branch from `main`: `feature/...`, `fix/...` or `docs/...`.
 2. Make focused commits. Start the subject with a verb: "Add dock autohide".
 3. Run `tools/container.sh tools/validate-build.sh`. Every line must say PASS.
-   If you changed `iso/`, also run
-   `tools/container.sh --iso tests/iso/reproducible-rootfs.sh`.
+   If you changed `iso/` or `distribution/`, also run these, the last one with
+   `bios` and with `uefi`:
+
+   ```sh
+   tools/container.sh --iso tests/iso/reproducible-rootfs.sh
+   tools/container.sh --iso tests/iso/reproducible-image.sh
+   tests/iso/boot-image.sh --iso FILE --firmware bios
+   ```
+
 4. Open a pull request. CI must pass before it merges.
 
 `main` stays buildable. Do not commit to it directly.
+
+Do not upload an image anywhere, also not as a CI artifact or a release. See
+[decision 0005](docs/decisions/0005-live-boot.md).
 
 ## Code rules
 

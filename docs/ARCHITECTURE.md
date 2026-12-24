@@ -11,7 +11,7 @@ milestone gives a working system.
 ```
  NEXUS applications        apps/           Qt 6/QML          Phase 4
  NEXUS shell               desktop/        Qt 6/QML          prototype now
- KDE Plasma, KWin          Ubuntu packages Wayland session   Phase 2
+ KDE Plasma, KWin          Ubuntu packages Wayland session   in the live image
  NEXUS services            system/         Rust, D-Bus       Phase 3 onwards
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
  Ubuntu 26.04 LTS          APT, Linux 7.0, Mesa              pinned snapshot
@@ -34,6 +34,25 @@ Read from the Ubuntu archive on 23 December 2026:
 | Mesa | 26.2.4 |
 | Flatpak | 1.16.6 |
 | Calamares | 3.3.14 |
+| `casper` | 26.04.2 |
+| `shim` | 15.8 |
+| GRUB | 2.14 |
+
+## Live image
+
+```
+ Firmware, BIOS or UEFI
+   GRUB                     UEFI: started by shim, both signed and unmodified
+     Kernel and initramfs   casper finds the medium and mounts the squashfs file,
+                            with a writable layer in memory
+       systemd, SDDM        logs in the live user nexus
+         KWin and Plasma    Wayland session with the NEXUS defaults
+```
+
+NEXUS parts enter the image as four Debian packages, so that installed systems
+can get later changes through APT. [distribution/README.md](../distribution/README.md)
+describes them, [iso/README.md](../iso/README.md) the image, and
+[decision 0005](decisions/0005-live-boot.md) the choices behind it.
 
 ## Replacing Plasma step by step
 
@@ -50,7 +69,8 @@ systemd user units will restart them.
 
 ## Processes and rights
 
-This is the target. The prototype runs as the user and uses no D-Bus service.
+This is the target. The live image has KWin and Plasma as the user, and no NEXUS
+service yet. The prototype runs as the user and uses no D-Bus service.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |
@@ -65,7 +85,9 @@ No graphical program runs as root.
 
 - `Nexus.UI`, the shared QML design module
 - `nexus-shell`, a prototype window that uses it
-- the `rootfs` build stage
+- the NEXUS packages for branding, desktop defaults and the prototype
+- a live ISO with Plasma, without an installer
+- a test that boots the ISO in QEMU with BIOS and UEFI
 - the development container, scripts, checks, tests and CI
 
 Everything else in this document is a plan.
@@ -83,7 +105,8 @@ Plasma settings stay in step, most likely through KConfig.
   such as Kubuntu get three. See [decision 0001](decisions/0001-ubuntu-base.md).
 - **Ubuntu trademarks and binaries.** Canonical's policy asks modified
   versions to replace the trademarks and recompile the source. This needs an
-  answer before any public image. See
-  [decision 0001](decisions/0001-ubuntu-base.md).
+  answer before any public image. Until then CI does not upload the images that
+  it builds. See [decision 0001](decisions/0001-ubuntu-base.md).
 - **Secure Boot.** Ubuntu's signed boot loader and kernel can be used
-  unmodified. A NEXUS kernel or boot loader would need its own signing.
+  unmodified, and the live image does. A NEXUS kernel or boot loader would need
+  its own signing. The boot menu, initramfs and root filesystem are not signed.

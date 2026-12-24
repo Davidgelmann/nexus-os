@@ -1,6 +1,6 @@
 # 0003: Image builds with mmdebstrap and archive snapshots
 
-- **Status:** accepted for the root filesystem, planned for the image
+- **Status:** accepted. [0005](0005-live-boot.md) adds the details of the live image
 - **Date:** 23 December 2026
 
 ## Context

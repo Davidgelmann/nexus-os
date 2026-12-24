@@ -123,5 +123,8 @@ keys in `NavigationBar`, `SegmentedControl` and `NexusPage` are NEXUS code.
 
 ## Not decided yet
 
-Logo, icon set, wallpaper choices, window decorations, high contrast mode, and
-text scaling.
+Icon set, window decorations, high contrast mode, and text scaling.
+
+The logo and one wallpaper, in a dark and a light version, exist in
+[`branding/`](../branding/README.md). Both are first versions: the name and logo
+have had no trademark search, and a choice of wallpapers is open.

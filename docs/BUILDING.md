@@ -8,7 +8,8 @@ Either of these:
   Docker, and clone into the Linux file system, not `/mnt/c`.
 - **Ubuntu 26.04 on x86_64**, for a native build.
 
-Allow about 4 GB of disk space for the container and builds.
+Allow about 4 GB of disk space for the container and the desktop code. The
+bootable image needs 16 GiB more, see [below](#the-bootable-image).
 
 ## In the container
 
@@ -16,6 +17,7 @@ Allow about 4 GB of disk space for the container and builds.
 tools/container.sh tools/validate-build.sh   # every check
 tools/container.sh tools/build-desktop.sh    # build and unit tests only
 tools/build-iso.sh                           # base root filesystem
+tools/build-iso.sh --stage image             # bootable live ISO
 ```
 
 The first run builds the container image and downloads about 550 MB. The image
@@ -48,8 +50,11 @@ has not been tested.
 | `tools/build-desktop.sh` | Configures, builds and tests the desktop code |
 | `tools/build-iso.sh` | Runs `iso/build.sh` in the container |
 | `tools/validate-build.sh` | Runs all checks, or one with `--only NAME` |
+| `distribution/build-packages.sh` | Builds the NEXUS packages. `tools/build-iso.sh` does this itself |
+| `tests/iso/boot-image.sh` | Boots an image in QEMU and checks the desktop |
 
-All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
+All of them have `--help`. All but `validate-build.sh` have `--dry-run`;
+`tools/build-iso.sh` passes both to `iso/build.sh`.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -59,7 +64,8 @@ All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
 | 3 | A command or package is missing |
 | 4 | Unsupported operating system or CPU |
 | 5 | Not enough disk space |
-| 6 | Planned for a later phase |
+| 6 | Planned for a later phase. No script uses it at the moment |
+| 7, 8 | Boot test only: no report from the guest, QEMU failed |
 
 ## Checks
 
@@ -77,11 +83,87 @@ All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
 
 Logs are in `build/validation`.
 
+## The bootable image
+
+```sh
+tools/build-iso.sh --stage image --cache iso/output/cache
+```
+
+This writes `iso/output/nexus-os-0.1.0-dev-amd64.iso`, its package list and its
+checksums. There is no image to download: building it yourself is the only way to
+get one, and it must not be passed on. See
+[decision 0005](decisions/0005-live-boot.md).
+
+- **Disk space:** the script requires 16 GiB free for the output, and 16 GiB for
+  temporary files. In the container, temporary files are in the storage of
+  Docker or Podman. If both are on one disk, the same 16 GiB count for both.
+- **`--cache DIR`** keeps the downloaded packages for the next build. `DIR` must
+  be inside the repository. APT compares only the size of a file that it finds
+  there, so nobody else may be able to write to it. Delete the folder to free the
+  space.
+- **`--minimal`** leaves out the desktop. It is quicker when you work on the boot
+  process.
+- **Size and build time:** TODO-LEAD.
+
+All stages and options are in [iso/README.md](../iso/README.md).
+
 ## Boot tests
 
-Phase 2 images will be tested in QEMU. That needs `/dev/kvm` to be practical.
-Without it, QEMU emulates the CPU and is many times slower. A Linux host with
-KVM or a Windows PC with WSL 2 and nested virtualization is suitable.
+The test runs on the host, not in the container, and needs the packages in
+`tools/packages/vm.txt`:
+
+```sh
+tools/dev-setup.sh --profile vm --install     # Ubuntu 26.04 only
+iso=iso/output/nexus-os-0.1.0-dev-amd64.iso
+tests/iso/boot-image.sh --iso "$iso" --firmware bios
+tests/iso/boot-image.sh --iso "$iso" --firmware uefi
+```
+
+Look at `summary.txt` and `desktop.png` in `build/boot-test/bios` and
+`build/boot-test/uefi`. [tests/README.md](../tests/README.md#boot-test) explains
+the options, checks and exit codes.
+
+The test uses KVM if `/dev/kvm` is usable, and says which one it chose. Without
+KVM, QEMU emulates the CPU, is many times slower and gets a limit of 90 minutes
+instead of 15. A Linux host with KVM is suitable. A Windows PC with WSL 2 and
+nested virtualization should be, but this has not been tested.
+
+## Trying the image on Windows
+
+**Nobody has tested these steps yet.** Build the image in WSL 2, then copy it to
+a Windows folder:
+
+```sh
+cp iso/output/nexus-os-0.1.0-dev-amd64.iso /mnt/c/Users/YOUR_NAME/Downloads/
+```
+
+The live session needs no virtual disk. Give the virtual machine at least 4 GB of
+memory. Everything you change is lost when it stops.
+
+**VirtualBox**
+
+1. Create a virtual machine with the ISO image, type Linux, Ubuntu (64-bit).
+2. Turn off the unattended installation. The image has no installer.
+3. Choose 4096 MB of memory or more, 2 processors or more, and no hard disk.
+4. For UEFI, turn on EFI in the system settings. Leave it off for BIOS.
+5. In the display settings, choose the VMSVGA controller and 128 MB of video
+   memory.
+6. Start it. If the screen stays black, restart and choose
+   "Try NEXUS OS (safe graphics)".
+
+The image has no VirtualBox guest tools, so there is no shared clipboard.
+
+**QEMU for Windows**, in PowerShell from the folder with the image, using BIOS:
+
+```powershell
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" -machine q35 -accel whpx -m 4096 -smp 4 `
+  -device virtio-vga -device qemu-xhci -device usb-tablet `
+  -cdrom nexus-os-0.1.0-dev-amd64.iso
+```
+
+`-accel whpx` needs the Windows feature "Windows Hypervisor Platform". Without
+that option QEMU emulates the CPU and is very slow. Add `-cpu Nehalem` in that
+case, for the reason given in [tests/README.md](../tests/README.md#known-limitations).
 
 ## Troubleshooting
 
@@ -94,5 +176,9 @@ KVM or a Windows PC with WSL 2 and nested virtualization is suitable.
 - **Proxy or private certificate authority:** pass engine options through
   `NEXUS_CONTAINER_ARGS` and `NEXUS_CONTAINER_RUN_ARGS`. See
   `tools/container.sh --help`.
+- **`Not enough disk space` in the image build:** the message names the folder.
+  For `/tmp`, free space in the storage of Docker or Podman.
+- **The boot test ends with exit code 7:** look at the last picture in
+  `screens/`, then at `serial.log`. On a slow computer, raise `--timeout`.
 - **`\r: command not found`:** the files have Windows line endings. Clone again
   inside WSL. `.gitattributes` keeps new clones correct.

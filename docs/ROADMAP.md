@@ -3,7 +3,7 @@
 A phase is finished when every exit criterion has been shown to work. Phases
 are not skipped.
 
-## Phase 1: Foundation (current)
+## Phase 1: Foundation (finished)
 
 - [x] Ubuntu release chosen and documented
 - [x] Repository, documentation and decisions
@@ -16,15 +16,24 @@ are not skipped.
 **Exit:** all checks pass locally and in CI, and the prototype shows its first
 frame under KWin.
 
-## Phase 2: Bootable image
+## Phase 2: Bootable image (current)
 
-- Kernel, `casper` live support and boot loader for UEFI and BIOS
-- Plasma Wayland session with NEXUS defaults, wallpaper and boot theme
-- NEXUS packages for branding and settings, own `os-release`
-- `iso/build.sh --stage image`
+Written:
 
-**Exit:** the image boots in QEMU with UEFI and BIOS to a Plasma Wayland
-desktop, an automated test confirms it, and two builds are identical.
+- [x] NEXUS packages for branding and settings, own `os-release`
+- [x] Logo, wallpaper, boot menu, boot splash and login themes
+- [x] `iso/build.sh --stage image`: kernel, `casper`, boot loaders for UEFI and
+  BIOS, Plasma
+- [x] Automated boot test in QEMU, also in CI
+
+Exit criteria:
+
+- [ ] The image boots with BIOS to a Plasma Wayland desktop
+- [ ] The image boots with UEFI to a Plasma Wayland desktop
+- [ ] Two builds of the image are identical
+
+**Exit:** `tests/iso/boot-image.sh` passes with both kinds of firmware, and
+`tests/iso/reproducible-image.sh` passes. Results: TODO-LEAD.
 
 ## Phase 3: NEXUS desktop
 
