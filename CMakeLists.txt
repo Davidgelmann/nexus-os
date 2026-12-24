@@ -20,7 +20,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(GNUInstallDirs)
 include(CTest)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core DBus Gui Qml Quick ShaderTools)
 # KDE's modules supply the "KF6" package name used below.
 find_package(ECM 6.22 REQUIRED NO_MODULE)
 list(APPEND CMAKE_MODULE_PATH "${ECM_MODULE_PATH}")

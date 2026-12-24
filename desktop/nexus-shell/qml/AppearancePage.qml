@@ -50,5 +50,13 @@ NexusPage {
             checked: AppearanceSettings.reducedMotion
             onToggled: AppearanceSettings.reducedMotion = checked
         }
+
+        NexusSwitch {
+            objectName: "reducedTransparency"
+            Layout.fillWidth: true
+            text: qsTr("Reduce transparency")
+            checked: AppearanceSettings.reducedTransparency
+            onToggled: AppearanceSettings.reducedTransparency = checked
+        }
     }
 }

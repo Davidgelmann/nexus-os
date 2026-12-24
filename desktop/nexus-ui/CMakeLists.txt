@@ -9,15 +9,39 @@ qt_add_qml_module(nexus-ui
     QML_FILES
         Theme.qml
         ThemePalette.qml
+        LiquidSpan.qml
+        SelectionPill.qml
         LightPalette.qml
         DarkPalette.qml
         FocusRing.qml
+        GlassScene.qml
+        GlassSurface.qml
         NexusCard.qml
         NexusLabel.qml
         NexusPage.qml
+        NexusPageStack.qml
         NexusSwitch.qml
+        NexusWallpaper.qml
         NavigationItem.qml
         NavigationBar.qml
         SegmentedControl.qml
 )
 target_link_libraries(nexus-ui PRIVATE Qt6::Quick)
+
+# Compiled at build time, so programs need no shader compiler at run time.
+qt_add_shaders(nexus-ui nexus-ui-shaders
+    BATCHABLE
+    PREFIX "/qt/qml/Nexus/UI"
+    FILES
+        shaders/blur.frag
+        shaders/glass.frag
+        shaders/glass.vert
+        shaders/wallpaper.frag
+)
+# The same glass for windows whose backdrop only the compositor can see.
+qt_add_shaders(nexus-ui nexus-ui-shaders-plain
+    PREFIX "/qt/qml/Nexus/UI"
+    DEFINES WITHOUT_BACKDROP
+    FILES shaders/glass.frag
+    OUTPUTS shaders/glass-plain.frag.qsb
+)

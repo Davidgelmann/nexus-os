@@ -26,11 +26,14 @@ NexusPage {
 
     ColumnLayout {
         Layout.fillWidth: true
+        Layout.topMargin: root.contentMargin
+        Layout.bottomMargin: root.contentMargin
         spacing: Theme.spaceXs
 
         NexusLabel {
             Layout.fillWidth: true
             role: NexusLabel.Role.Display
+            font.pixelSize: root.width < 500 ? Theme.fontDisplay : 1.75 * Theme.fontDisplay
             text: root.now.toLocaleTimeString(Qt.locale(), root.timeFormat)
         }
 

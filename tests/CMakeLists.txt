@@ -16,6 +16,7 @@ function(nexus_add_component_test name component)
     nexus_link_qml_plugins(${name} nexus-${component}-moduleplugin nexus-shellkitplugin nexus-uiplugin)
 endfunction()
 
+add_subdirectory(integration)
 add_subdirectory(unit/desktop)
 add_subdirectory(unit/qml)
 add_subdirectory(unit/shellkit)

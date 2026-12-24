@@ -1,12 +1,13 @@
 import QtQuick
 import QtQuick.Templates as T
 
+// Entry of a NavigationBar, which draws the marker behind the current one.
 T.AbstractButton {
     id: root
 
     property bool current: false
 
-    implicitWidth: label.implicitWidth + 2 * Theme.spaceMd
+    implicitWidth: Math.ceil(metrics.advanceWidth) + 2 * Theme.spaceMd
     implicitHeight: Theme.controlHeight
     focusPolicy: Qt.StrongFocus
     font.family: Theme.fontFamily
@@ -21,9 +22,29 @@ T.AbstractButton {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
+    scale: root.pressed && !Theme.reducedMotion ? 0.97 : 1
+
+    Behavior on scale {
+        NumberAnimation {
+            duration: Theme.durationNormal
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeSpring
+        }
+    }
+
+    // Selected text is heavier. Reserving that width keeps the layout still.
+    TextMetrics {
+        id: metrics
+
+        font.family: root.font.family
+        font.pixelSize: root.font.pixelSize
+        font.weight: Font.DemiBold
+        text: root.text
+    }
+
     background: Rectangle {
         radius: Theme.radiusMd
-        color: root.current ? Theme.colors.accentSubtle : root.hovered ? Theme.colors.surfaceHover : "transparent"
+        color: Qt.alpha(Theme.colors.surfaceHover, root.hovered && !root.current ? 0.7 : 0)
 
         Behavior on color {
             ColorAnimation {
@@ -37,8 +58,6 @@ T.AbstractButton {
     }
 
     contentItem: Text {
-        id: label
-
         leftPadding: Theme.spaceMd
         rightPadding: Theme.spaceMd
         text: root.text
@@ -47,5 +66,11 @@ T.AbstractButton {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         textFormat: Text.PlainText
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.durationNormal
+            }
+        }
     }
 }

@@ -29,17 +29,51 @@ T.Switch {
         border.width: root.checked ? 0 : 1
         border.color: Theme.colors.controlBorder
 
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.durationNormal
+            }
+        }
+
+        // The knob grows towards the other side while it is pressed.
         Rectangle {
-            x: root.checked ? parent.width - width - 4 : 4
-            y: 4
-            width: 16
+            id: knob
+
+            readonly property int inset: 4
+            readonly property bool pressed: root.pressed
+
+            function settle(animated: bool): void {
+                const length = height + (pressed && !Theme.reducedMotion ? 5 : 0);
+                const near = root.checked ? parent.width - inset - length : inset;
+                span.moveTo(near, near + length, animated);
+            }
+
+            objectName: "knob"
+            x: span.near
+            y: inset
+            width: span.far - span.near
             height: 16
-            radius: 8
+            radius: height / 2
             color: root.checked ? Theme.colors.onAccent : Theme.colors.textSecondary
 
-            Behavior on x {
-                NumberAnimation {
-                    duration: Theme.durationFast
+            onPressedChanged: settle(true)
+            Component.onCompleted: settle(false)
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.durationNormal
+                }
+            }
+
+            LiquidSpan {
+                id: span
+            }
+
+            Connections {
+                target: root
+
+                function onCheckedChanged(): void {
+                    knob.settle(true);
                 }
             }
         }
