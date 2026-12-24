@@ -93,7 +93,7 @@ done
 # Not for plasma-workspace.target: this starts it without the units of the login
 # before it, and then even Plasma's own units wait for each other. The journal
 # shows below whether the real start has such a problem.
-as_user systemd-analyze --user verify nexus-shell.target "${units[@]}" plasma-plasmashell.service \
+as_user systemd-analyze --user verify nexus-shell.target nexus-session-recover.service "${units[@]}" plasma-plasmashell.service \
     >"$output/verify.log" 2>&1 || fail "systemd-analyze verify: $(<"$output/verify.log")"
 ! grep -i nexus "$output/verify.log" || fail "systemd-analyze reports a problem in a NEXUS unit"
 step "systemd accepts the units"
@@ -174,10 +174,27 @@ shortcuts_after="$(sed -n '/^\[plasmashell\]/,/^$/p' "$user_home/.config/kglobal
     fail "Plasma's shortcuts changed: $(diff <(echo "$shortcuts_before") <(echo "$shortcuts_after"))"
 step "logging out gives colours and shortcuts back to Plasma"
 
+# As after a power cut: nothing of NEXUS had time to give the settings back.
+login nexus-session
+wait_for 30 is_active nexus-session-state.service || fail "nexus-session-state does not run in the second session"
+state="$user_home/.local/state/nexus-os"
+[[ -e "$state/session-active" ]] || fail "the running session is not marked"
+cp -a -- "$state" "$output/state"
+cp -a -- "$user_home/.config/kdeglobals" "$user_home/.config/kglobalshortcutsrc" "$output/"
+logout
+rm -rf -- "$state"
+cp -a -- "$output/state" "$state"
+cp -a -- "$output/kdeglobals" "$output/kglobalshortcutsrc" "$user_home/.config/"
+rm -rf -- "$output/state"
+
 # As after a crash of the login: the old session name is still in systemd.
 as_user systemctl --user set-environment XDG_SESSION_DESKTOP=NEXUS
 login startplasma-wayland
 check_plasma
+[[ ! -e "$state/session-active" ]] || fail "the Plasma session did not finish what NEXUS left"
+has_scheme "${scheme_before:-BreezeLight}" || fail "a crash of NEXUS leaves the colours $(color_scheme)"
+grep -q 'activate application launcher=Meta' "$user_home/.config/kglobalshortcutsrc" ||
+    fail "a crash of NEXUS leaves plasmashell without the Meta key"
 sleep 3
 picture plasma-after
 logout

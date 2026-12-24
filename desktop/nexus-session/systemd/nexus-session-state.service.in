@@ -9,7 +9,9 @@ Before=plasma-kwin_wayland.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync --enter
+# "-" because systemd skips ExecStop when ExecStart failed. What did change
+# must still be given back.
+ExecStart=-@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync --enter
 # Gives colours and shortcuts back to the normal Plasma session.
 ExecStop=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync --leave
 TimeoutSec=15s
