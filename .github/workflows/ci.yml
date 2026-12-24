@@ -31,6 +31,7 @@ jobs:
           name: validation
           path: |
             build/dev/screenshots
+            build/session
             build/validation
           retention-days: 14
 

@@ -31,6 +31,10 @@ desktop, an automated test confirms it, and two builds are identical.
 - Panel, dock, launcher and notifications on layer-shell
 - Session management, themes and shared settings
 
+All of these are built and tested in a nested KWin session without a GPU. Still
+open: a test with a screen reader, blur on real graphics, and a login from the
+login screen of the image.
+
 **Exit:** daily tasks work without `plasmashell`, with keyboard and screen reader.
 
 ## Phase 4: Applications

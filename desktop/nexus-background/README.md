@@ -13,7 +13,7 @@ icons.
 | `qml/Main.qml` | One window for each screen, and one menu for all of them |
 | `qml/BackgroundWindow.qml` | Window on the background layer. It never takes the keyboard |
 | `qml/DesktopPicture.qml` | Loads the picture at screen size, fades between pictures, falls back to the wallpaper |
-| `qml/Wallpaper.qml` | The NEXUS wallpaper. Replace the gradient here |
+| `qml/Wallpaper.qml` | The NEXUS wallpaper from `Nexus.UI` |
 | `qml/DesktopMenu.qml`, `qml/MenuEntry.qml` | The menu |
 | `src/picturechooser.*` | File dialog through the XDG desktop portal |
 | `src/applicationlookup.*` | Finds the settings modules that are installed |

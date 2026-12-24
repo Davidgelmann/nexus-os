@@ -10,7 +10,7 @@ milestone gives a working system.
 
 ```
  NEXUS applications        apps/           Qt 6/QML          Phase 4
- NEXUS shell               desktop/        Qt 6/QML          prototype now
+ NEXUS shell               desktop/        Qt 6/QML          working
  KDE Plasma, KWin          Ubuntu packages Wayland session   Phase 2
  NEXUS services            system/         Rust, D-Bus       Phase 3 onwards
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
@@ -46,11 +46,12 @@ Read from the Ubuntu archive on 23 December 2026:
    their function, including accessibility.
 
 Separate processes mean that a crash in the dock does not take down the panel.
-systemd user units will restart them.
+systemd user units restart them. See
+[decision 0005](decisions/0005-shell-components.md).
 
 ## Processes and rights
 
-This is the target. The prototype runs as the user and uses no D-Bus service.
+The shell runs as the user. The NEXUS services are not merged yet.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |
@@ -64,7 +65,9 @@ No graphical program runs as root.
 ## What exists now
 
 - `Nexus.UI`, the shared QML design module
-- `nexus-shell`, a prototype window that uses it
+- the panel, dock, launcher, notifications and background, which share
+  `Nexus.ShellKit`, and a login session that runs them in place of `plasmashell`
+- `nexus-shell`, a window that shows the design module
 - the `rootfs` build stage
 - the development container, scripts, checks, tests and CI
 
@@ -72,9 +75,10 @@ Everything else in this document is a plan.
 
 ## Settings
 
-NEXUS settings use the XDG folders. The prototype stores two values in
-`~/.config/nexus-os/nexus-shell.conf`. Phase 3 has to decide how NEXUS and
-Plasma settings stay in step, most likely through KConfig.
+NEXUS settings are two files in `~/.config/nexus-os`. `nexus-shell.conf` holds
+the appearance and `desktop.conf` holds the dock, background and notifications.
+Every component watches both, so a change shows everywhere at once. Plasma
+applications get the colour mode through a NEXUS colour scheme.
 
 ## Open risks
 
