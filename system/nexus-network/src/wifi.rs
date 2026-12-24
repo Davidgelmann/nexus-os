@@ -58,6 +58,53 @@ impl Security {
         }
     }
 
+    /// Whether a saved profile with this security can use an access point with
+    /// these flags. NetworkManager has the same rules in
+    /// `nm_setting_wireless_ap_security_compatible`.
+    pub fn accepts(self, flags: u32, wpa: u32, rsn: u32) -> bool {
+        let offered = wpa | rsn;
+        let only_privacy = offered == 0 && flags & PRIVACY != 0;
+        match self {
+            Self::None => {
+                (offered == 0 && !only_privacy) || wpa == OWE_TRANSITION || rsn == OWE_TRANSITION
+            }
+            Self::Wep => only_privacy,
+            Self::Wpa => offered & PSK != 0,
+            Self::Wpa3 => offered & SAE != 0,
+            Self::Owe => offered & (OWE | OWE_TRANSITION) != 0,
+            // Dynamic WEP has only the privacy bit.
+            Self::Enterprise => offered & (EAP | EAP_SUITE_B_192) != 0 || only_privacy,
+        }
+    }
+
+    /// How well a network with this security protects its users. A saved
+    /// profile never moves to a lower one.
+    pub fn protection(self) -> u8 {
+        match self {
+            Self::None => 0,
+            // Encrypted, but anyone can offer a network with the same name.
+            Self::Owe => 1,
+            Self::Wep => 2,
+            Self::Wpa => 3,
+            Self::Wpa3 => 4,
+            Self::Enterprise => 5,
+        }
+    }
+
+    /// Which one of several networks with the same name to show and join: the
+    /// best protected one that a password can join. Enterprise cannot be set
+    /// up, but it still goes before an open network that only looks like it.
+    pub fn preference(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::Owe => 1,
+            Self::Enterprise => 2,
+            Self::Wep => 3,
+            Self::Wpa => 4,
+            Self::Wpa3 => 5,
+        }
+    }
+
     /// Reads the security of a saved profile.
     pub fn from_settings(settings: &Settings) -> Self {
         let Some(section) = settings.get(SECURITY_SECTION) else {
@@ -226,6 +273,32 @@ mod tests {
         for ((flags, wpa, rsn), name) in cases {
             let security = Security::from_flags(flags, wpa, rsn);
             assert_eq!(security.name(), name, "{flags:#x} {wpa:#x} {rsn:#x}");
+        }
+    }
+
+    #[test]
+    fn profiles_accept_only_their_own_security() {
+        let radios = [
+            (0, 0, 0),
+            (1, 0, 0),
+            (1, 0, CCMP | PSK),
+            (1, 0, CCMP | PSK | SAE),
+            (1, 0, CCMP | SAE),
+            (1, 0, CCMP | EAP),
+            (1, 0, CCMP | OWE),
+            (0, 0, OWE_TRANSITION),
+        ];
+        for (security, expected) in [
+            (Security::None, [1, 0, 0, 0, 0, 0, 0, 1]),
+            (Security::Wep, [0, 1, 0, 0, 0, 0, 0, 0]),
+            (Security::Wpa, [0, 0, 1, 1, 0, 0, 0, 0]),
+            (Security::Wpa3, [0, 0, 0, 1, 1, 0, 0, 0]),
+            (Security::Enterprise, [0, 1, 0, 0, 0, 1, 0, 0]),
+            (Security::Owe, [0, 0, 0, 0, 0, 0, 1, 1]),
+        ] {
+            let accepted =
+                radios.map(|(flags, wpa, rsn)| u8::from(security.accepts(flags, wpa, rsn)));
+            assert_eq!(accepted, expected, "{security:?}");
         }
     }
 

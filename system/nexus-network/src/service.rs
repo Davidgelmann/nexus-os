@@ -6,11 +6,12 @@ use std::time::Duration;
 
 use nexus_core::dict::value;
 use nexus_core::{Context, Dict, Error, Result, bus};
-use tokio::sync::watch;
+use tokio::sync::{self, watch};
+use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, ObjectPath, Variant, interface};
 
-use crate::activation::Activation;
+use crate::activation::{Activation, add_and_connect};
 use crate::model::{ACTIVATED, Model, Snapshot, WifiTarget, object_paths};
 use crate::nm::{self, Settings};
 use crate::watcher::Watcher;
@@ -52,6 +53,32 @@ impl Shared {
         // A timeout only means that the clients hear about it later.
         let _ = tokio::time::timeout(limit, snapshot.wait_for(check)).await;
     }
+
+    /// Waits until clients can read the new value of a switch. zbus sends the
+    /// value to all of them after the setter, so it has to be there by then.
+    async fn settle(&self, reached: impl Fn(&Snapshot) -> bool) -> Result<()> {
+        let mut snapshot = self.snapshot.subscribe();
+        let wait = snapshot.wait_for(|now| !now.available || reached(now));
+        match tokio::time::timeout(SWITCH, wait).await {
+            Ok(Ok(now)) if now.available => Ok(()),
+            Ok(_) => Err(Error::NotAvailable("NetworkManager stopped".into())),
+            Err(_) => Err(Error::Failed(
+                "NetworkManager accepted the change but did not make it in time".into(),
+            )),
+        }
+    }
+
+    /// Asks NetworkManager for a switch. The copy can be a moment behind.
+    async fn switch(&self, name: &str) -> Result<bool> {
+        let value = async {
+            nm::properties(&self.system, nm::MANAGER_PATH)
+                .await?
+                .get(nm::MANAGER, name)
+                .await
+        };
+        bool::try_from(value.await.map_err(nm::error)?)
+            .map_err(|error| Error::Failed(error.to_string()))
+    }
 }
 
 /// Puts the service on the bus and starts watching the system.
@@ -64,6 +91,8 @@ pub async fn start(context: &Context) -> Result<()> {
     let path = format!("{}/Network", bus::ROOT_PATH);
     let network = Network {
         shared: shared.clone(),
+        networking: Turns::default(),
+        wifi: Turns::default(),
     };
     context
         .session
@@ -80,8 +109,43 @@ pub async fn start(context: &Context) -> Result<()> {
     Ok(())
 }
 
+/// Lets the requests for one switch take turns, so that the last one wins.
+#[derive(Default)]
+struct Turns {
+    /// Sender and serial number of the last request that had its turn. The lock
+    /// serves its waiters in order.
+    last: sync::Mutex<Option<(String, u32)>>,
+}
+
+impl Turns {
+    /// Waits for the requests before this one. `None` means that the same
+    /// client has already asked again: zbus runs each call in its own task, so
+    /// two quick ones can get here in the wrong order.
+    async fn wait(
+        &self,
+        header: Option<Header<'_>>,
+    ) -> Option<sync::MutexGuard<'_, Option<(String, u32)>>> {
+        let mut last = self.last.lock().await;
+        if let Some(header) = &header
+            && let Some(sender) = header.sender()
+        {
+            let serial = header.primary().serial_num().get();
+            if let Some((name, newest)) = &*last
+                && name == sender.as_str()
+                && serial < *newest
+            {
+                return None;
+            }
+            *last = Some((sender.to_string(), serial));
+        }
+        Some(last)
+    }
+}
+
 struct Network {
     shared: Arc<Shared>,
+    networking: Turns,
+    wifi: Turns,
 }
 
 // Every method takes `&self`: zbus would otherwise block the properties while
@@ -127,20 +191,26 @@ impl Network {
     }
 
     #[zbus(property)]
-    async fn set_networking_enabled(&self, enabled: bool) -> Result<()> {
+    async fn set_networking_enabled(
+        &self,
+        enabled: bool,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> Result<()> {
+        let Some(_turn) = self.networking.wait(header).await else {
+            return Ok(());
+        };
+        self.shared.read(|_| ())?;
         // NetworkManager answers with an error if nothing would change.
-        if self.shared.read(Model::networking)? != enabled {
+        if self.shared.switch("NetworkingEnabled").await? != enabled {
             self.manager()
                 .await?
                 .enable(enabled)
                 .await
                 .map_err(nm::error)?;
-            // zbus sends the value to all clients next, so it has to be new.
-            self.shared
-                .wait_for(SWITCH, |now| now.networking_enabled == enabled)
-                .await;
         }
-        Ok(())
+        self.shared
+            .settle(|now| now.networking_enabled == enabled)
+            .await
     }
 
     #[zbus(property)]
@@ -154,25 +224,29 @@ impl Network {
     }
 
     #[zbus(property)]
-    async fn set_wifi_enabled(&self, enabled: bool) -> Result<()> {
-        let (now, allowed) = self.shared.read(Model::wifi_switches)?;
+    async fn set_wifi_enabled(
+        &self,
+        enabled: bool,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> Result<()> {
+        let Some(_turn) = self.wifi.wait(header).await else {
+            return Ok(());
+        };
+        let (_, allowed) = self.shared.read(Model::wifi_switches)?;
         if enabled && !allowed {
             return Err(Error::NotAvailable(
                 "Wi-Fi is turned off by a hardware switch".into(),
             ));
         }
-        if now != enabled {
+        if self.shared.switch("WirelessEnabled").await? != enabled {
             nm::properties(&self.shared.system, nm::MANAGER_PATH)
                 .await
                 .map_err(nm::error)?
                 .set(nm::MANAGER, "WirelessEnabled", &Variant::from(enabled))
                 .await
                 .map_err(nm::error)?;
-            self.shared
-                .wait_for(SWITCH, |now| now.wifi_enabled == enabled)
-                .await;
         }
-        Ok(())
+        self.shared.settle(|now| now.wifi_enabled == enabled).await
     }
 
     #[zbus(property)]
@@ -398,20 +472,32 @@ impl Network {
         password: &str,
         hidden: bool,
     ) -> Result<()> {
+        // The network in range is not the one that was saved. Something that
+        // protects less can be a trap. The person can still delete the profile.
+        let changed = match (&target.radio, target.mismatch) {
+            (Some(radio), Some(saved)) if radio.security.protection() < saved.protection() => {
+                return Err(Error::Failed(
+                    "the network in range has weaker security than the saved one, so it may be another network"
+                        .into(),
+                ));
+            }
+            (Some(radio), Some(_)) => {
+                radio.security.check_password(password)?;
+                Some(radio.security)
+            }
+            _ => None,
+        };
         // Without this option, NetworkManager never searches for a network
         // that hides its name.
         let hidden = hidden && target.radio.is_none();
-        if hidden || !password.is_empty() {
+        if hidden || changed.is_some() || !password.is_empty() {
             let profile = self.profile(path).await?;
             let mut settings = profile.get_settings().await.map_err(nm::error)?;
             if hidden {
                 wifi::set_hidden(&mut settings);
             }
-            if !password.is_empty() {
-                let security = target.radio.as_ref().map_or_else(
-                    || Security::from_settings(&settings),
-                    |radio| radio.security,
-                );
+            if changed.is_some() || !password.is_empty() {
+                let security = changed.unwrap_or_else(|| Security::from_settings(&settings));
                 security.check_password(password)?;
                 wifi::set_password(&mut settings, security, password);
             }
@@ -465,30 +551,7 @@ impl Network {
                 "the network {name} is not in range"
             )));
         };
-        let manager = self.manager().await?;
-        let mut activation = Activation::new(&self.shared.system)
-            .await
-            .map_err(nm::error)?;
-        let (saved, active, _) = activation
-            .during(manager.add_and_activate_connection(&profile, &device, &radio, HashMap::new()))
-            .await
-            .map_err(nm::error)?;
-        let result = activation.wait(&active).await;
-        if result.is_err() {
-            // A wrong password must not stay behind.
-            let delete = async {
-                self.profile(&saved)
-                    .await?
-                    .delete()
-                    .await
-                    .map_err(nm::error)
-            };
-            match delete.await {
-                Ok(()) | Err(Error::NotFound(_) | Error::NotAvailable(_)) => {}
-                Err(error) => tracing::warn!(%error, "cannot delete the new profile"),
-            }
-        }
-        result
+        add_and_connect(&self.shared.system, &profile, &device, &radio).await
     }
 }
 

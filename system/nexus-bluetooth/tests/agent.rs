@@ -84,6 +84,8 @@ async fn takes_codes_from_the_person() {
     });
     paired.unwrap();
 
+    bluez.set_device(false, false).await;
+    client.phone_has("paired", false).await;
     bluez.asks(Ask::Pin);
     let (paired, ()) = tokio::join!(client.proxy.pair(PHONE), async {
         client.hears(&["enter-passkey", "ended", "enter-pin"]).await;
@@ -108,6 +110,8 @@ async fn shows_a_code_until_it_is_typed() {
     paired.unwrap();
     client.hears(&["show 000007", "ended"]).await;
 
+    bluez.set_device(false, false).await;
+    client.phone_has("paired", false).await;
     // Giving up while the code is shown stops the pairing.
     let (paired, ()) = tokio::join!(client.proxy.pair(PHONE), async {
         client.hears(&["show 000007", "ended", "show 000007"]).await;
@@ -135,6 +139,83 @@ async fn cancels_a_running_pairing_only() {
     client.phone_has("paired", true).await;
     assert_error(client.proxy.cancel_pairing(PHONE).await, "NotFound");
     client.phone_has("paired", true).await;
+}
+
+#[tokio::test]
+async fn cancel_keeps_the_keys_of_a_new_pairing() {
+    let (_buses, _context, bluez, client) = setup(timing()).await;
+    bluez.state.slow.store(true, Ordering::SeqCst);
+    let (paired, ()) = tokio::join!(client.proxy.pair(PHONE), async {
+        // BlueZ has not replied to Pair yet, but there is nothing to cancel.
+        client.phone_has("paired", true).await;
+        assert_error(client.proxy.cancel_pairing(PHONE).await, "NotFound");
+        bluez.state.services.notify_one();
+    });
+    paired.unwrap();
+    client.phone_has("trusted", true).await;
+    client.phone_has("paired", true).await;
+}
+
+#[tokio::test]
+async fn a_paired_device_only_becomes_trusted() {
+    let (_buses, _context, bluez, client) = setup(timing()).await;
+    bluez.set_device(true, false).await;
+    client.phone_has("paired", true).await;
+    client.proxy.pair(PHONE).await.unwrap();
+    client.phone_has("trusted", true).await;
+    assert_eq!(bluez.state.pairs.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn the_address_can_change_during_a_pairing() {
+    let (_buses, _context, bluez, client) = setup(timing()).await;
+    let real = "11:22:33:44:55:66";
+    bluez.asks(Ask::Confirm(3));
+    // The client checks that the signals have the address that it knows.
+    let (paired, ()) = tokio::join!(client.proxy.pair(PHONE), async {
+        client.hears(&["confirm 000003"]).await;
+        bluez.set_address(real).await;
+        eventually("the new address", async || client.phone().await.is_none()).await;
+        assert_error(client.proxy.pair(real).await, "Busy");
+        client.proxy.answer_pairing(PHONE, true, "").await.unwrap();
+    });
+    paired.unwrap();
+    client.hears(&["confirm 000003", "ended"]).await;
+    let devices = client.proxy.devices().await.unwrap();
+    assert_eq!(devices[0]["address"], nexus_core::dict::value(real));
+    // Both still mean this device.
+    client.proxy.pair(PHONE).await.unwrap();
+    client.proxy.pair(real).await.unwrap();
+    assert_eq!(bluez.state.pairs.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn keeps_trying_until_bluez_works() {
+    let buses = TestBuses::start();
+    let bluez = Bluez::start_broken(&buses).await;
+    bluez.state.refusals.store(7, Ordering::SeqCst);
+    bluez.take_name().await;
+    let (_context, client) = start(&buses, timing()).await;
+    eventually("many failures", async || {
+        bluez.state.broken.load(Ordering::SeqCst) >= 7
+    })
+    .await;
+    assert!(!client.proxy.available().await.unwrap());
+    bluez.repair().await;
+    client.phone_has("paired", false).await;
+    eventually("the agent is registered", async || {
+        bluez.registrations() == 1
+    })
+    .await;
+    assert_eq!(bluez.state.refusals.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_switch_that_does_not_move_is_a_failure() {
+    let (_buses, _context, bluez, client) = setup(timing()).await;
+    bluez.state.stuck.store(true, Ordering::SeqCst);
+    assert_error(client.proxy.set_enabled(false).await, "Failed");
+    assert!(client.proxy.enabled().await.unwrap());
 }
 
 #[tokio::test]
@@ -250,7 +331,17 @@ async fn bluez_restarts_while_a_question_is_open() {
         client
             .hears(&["confirm 000077", "ended", "confirm 000078"])
             .await;
-        client.proxy.answer_pairing(PHONE, true, "").await.unwrap();
+        // A yes right after the old question ended could be meant for that.
+        eventually("the answer counts", async || {
+            match client.proxy.answer_pairing(PHONE, true, "").await {
+                Ok(()) => true,
+                busy => {
+                    assert_error(busy, "Busy");
+                    false
+                }
+            }
+        })
+        .await;
     });
     paired.unwrap();
 }

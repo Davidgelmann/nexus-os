@@ -18,7 +18,7 @@ use zbus::names::OwnedUniqueName;
 use zbus::{ObjectPath, interface};
 
 use crate::Shared;
-use crate::address::Address;
+use crate::address::Peer;
 use crate::bluez;
 use crate::prompts::{Answer, Kind};
 
@@ -69,8 +69,11 @@ impl Agent {
         Ok(header.primary().serial_num().get())
     }
 
-    fn address(device: &ObjectPath<'_>) -> Result<Address> {
-        Address::from_path(device.as_str())
+    fn peer(&self, device: &ObjectPath<'_>) -> Result<Peer> {
+        self.shared
+            .model
+            .borrow()
+            .peer(device.as_str())
             .ok_or_else(|| AgentError::Rejected("this is not a device".into()))
     }
 
@@ -82,11 +85,11 @@ impl Agent {
         code: String,
     ) -> Result<String> {
         let serial = self.check(header)?;
-        let address = Self::address(device)?;
-        match self.shared.prompts.ask(&address, kind, code, serial).await {
+        let peer = self.peer(device)?;
+        match self.shared.prompts.ask(&peer, kind, code, serial).await {
             Answer::Accepted(code) => Ok(code),
             Answer::Refused => {
-                self.shared.pairings.decline(&address);
+                self.shared.pairings.decline(&peer.path);
                 Err(AgentError::Rejected("the person refused".into()))
             }
             Answer::Cancelled => Err(AgentError::Canceled("nobody answered".into())),
@@ -95,11 +98,11 @@ impl Agent {
 
     fn show(&self, header: &Header<'_>, device: &ObjectPath<'_>, code: String) -> Result<()> {
         self.check(header)?;
-        let address = Self::address(device)?;
+        let peer = self.peer(device)?;
         let model = self.shared.model.borrow();
         self.shared
             .prompts
-            .show(&address, code, model.device_at(device.as_str()));
+            .show(&peer, code, model.device_at(device.as_str()));
         Ok(())
     }
 }
@@ -192,10 +195,10 @@ impl Agent {
         #[zbus(header)] header: Header<'_>,
     ) -> Result<()> {
         self.check(&header)?;
-        let address = Self::address(&device)?;
+        let peer = self.peer(&device)?;
         // Devices connect their services right after pairing. While the person
         // pairs this device, the outcome is the answer: it becomes trusted.
-        if let Some(paired) = self.shared.pairings.outcome(&address).await {
+        if let Some(paired) = self.shared.pairings.outcome(&peer.path).await {
             return if paired {
                 Ok(())
             } else {

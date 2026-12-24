@@ -147,7 +147,10 @@ impl Watcher {
     }
 
     fn schedule(&mut self) {
-        self.due.get_or_insert_with(|| Instant::now() + COALESCE);
+        // A pending look can be seconds away, when only strengths were waiting.
+        // This change can be more than a strength, so it must not wait for that.
+        let soon = Instant::now() + COALESCE;
+        self.due = Some(self.due.map_or(soon, |due| due.min(soon)));
     }
 
     fn set_owner(&mut self, owner: Option<String>) {

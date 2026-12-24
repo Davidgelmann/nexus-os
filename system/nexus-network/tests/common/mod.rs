@@ -19,6 +19,7 @@ pub const PASSWORD: &str = "correct horse battery";
 pub const OPEN: u32 = 0;
 pub const WPA2: u32 = 0x188;
 pub const WPA3: u32 = 0x488;
+pub const WPA2_AND_WPA3: u32 = 0x588;
 pub const ENTERPRISE: u32 = 0x288;
 
 pub type Settings = HashMap<String, Dict>;
@@ -185,6 +186,14 @@ impl Setup {
         connections
             .into_iter()
             .find(|connection| text(connection, "uuid") == uuid)
+    }
+
+    /// How often a method of this object was called.
+    pub async fn count(&self, path: &str, method: &str) -> usize {
+        let mock = "org.freedesktop.DBus.Mock";
+        let reply = self.call(path, mock, "GetMethodCalls", &(method,)).await;
+        let calls: Vec<(u64, Vec<OwnedVariant>)> = reply.body().deserialize().unwrap();
+        calls.len()
     }
 
     /// Everything that the mock has saved, passwords included.

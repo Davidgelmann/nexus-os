@@ -16,28 +16,37 @@ use zbus::names::OwnedUniqueName;
 use zbus::{MatchRule, Message, MessageStream, OwnedObjectPath, message};
 
 use crate::Shared;
-use crate::address::Address;
 use crate::model::{Interfaces, Model, Properties};
 use crate::{agent, bluez, discovery};
 
 /// Room for bursts, such as many devices found at once.
 const QUEUE: usize = 256;
-const ATTEMPTS: u32 = 5;
-const RETRY: Duration = Duration::from_secs(1);
+/// The most signals to keep while the list of objects is on its way. With more,
+/// it is asked for again.
+const WAITING: usize = 4096;
+/// BlueZ answers the list of objects at once, unless it hangs.
+const REPLY: Duration = Duration::from_secs(30);
 
-type Snapshot = (OwnedUniqueName, ManagedObjects);
+/// A request for all objects of the running daemon.
+#[derive(Default)]
+struct Loading {
+    id: u64,
+    failures: u32,
+    /// Signals that came before the list.
+    waiting: Vec<Message>,
+}
+
+type Reply = (u64, zbus::Result<ManagedObjects>);
 
 pub struct Watcher {
     shared: Arc<Shared>,
     signals: MessageStream,
     owners: NameOwnerChangedStream,
     owner: Option<OwnedUniqueName>,
-    /// Signals that came before the list of objects. `None` once it is there.
-    waiting: Option<Vec<Message>>,
-    snapshots: (
-        mpsc::UnboundedSender<Snapshot>,
-        mpsc::UnboundedReceiver<Snapshot>,
-    ),
+    /// `None` once the list of objects is there.
+    loading: Option<Loading>,
+    last_request: u64,
+    replies: (mpsc::Sender<Reply>, mpsc::Receiver<Reply>),
 }
 
 impl Watcher {
@@ -63,8 +72,9 @@ impl Watcher {
             signals,
             owners,
             owner: None,
-            waiting: None,
-            snapshots: mpsc::unbounded_channel(),
+            loading: None,
+            last_request: 0,
+            replies: mpsc::channel(1),
         };
         // No owner is normal: BlueZ only runs while there is an adapter.
         let name = bluez::NAME
@@ -88,7 +98,7 @@ impl Watcher {
                         self.receive(message);
                     }
                 }
-                Some((owner, objects)) = self.snapshots.1.recv() => self.load(&owner, objects),
+                Some((id, objects)) = self.replies.1.recv() => self.finish(id, objects),
                 () = self.shared.released.notified() => {
                     if let Some(owner) = self.owner.clone() {
                         tracing::info!("BlueZ released the pairing agent");
@@ -113,17 +123,61 @@ impl Watcher {
         self.shared.model.send_replace(Model::new(owner.clone()));
         self.shared.prompts.end_all();
         tokio::spawn(refresh_discovery(self.shared.clone()));
-        self.waiting = None;
-        if let Some(owner) = owner {
+        self.loading = None;
+        if owner.is_some() {
             tracing::info!("BlueZ is running");
-            self.waiting = Some(Vec::new());
-            tokio::spawn(connect(
-                self.shared.clone(),
-                owner,
-                self.snapshots.0.clone(),
-            ));
+            self.request(0);
         } else {
             tracing::info!("BlueZ is not running");
+        }
+    }
+
+    /// Asks for all objects, after a pause if that failed before. It goes on
+    /// until it works or BlueZ stops.
+    fn request(&mut self, failures: u32) {
+        let Some(owner) = self.owner.clone() else {
+            return;
+        };
+        self.last_request += 1;
+        let id = self.last_request;
+        // Earlier signals are not needed: the next list includes them.
+        self.loading = Some(Loading {
+            id,
+            failures,
+            waiting: Vec::new(),
+        });
+        let (shared, replies) = (self.shared.clone(), self.replies.0.clone());
+        tokio::spawn(async move {
+            if failures > 0 {
+                tokio::time::sleep(shared.timing.backoff(failures)).await;
+            }
+            if !is_owner(&shared, &owner) {
+                return;
+            }
+            let objects = tokio::time::timeout(REPLY, objects(&shared, &owner))
+                .await
+                .unwrap_or_else(|_| Err(zbus::Error::Failure("there is no answer".into())));
+            // The receiver only closes when the service stops.
+            let _ = replies.send((id, objects)).await;
+        });
+    }
+
+    fn finish(&mut self, id: u64, objects: zbus::Result<ManagedObjects>) {
+        let Some(loading) = self.loading.take_if(|loading| loading.id == id) else {
+            return;
+        };
+        match objects {
+            Ok(objects) => {
+                self.load(objects, &loading.waiting);
+                if let Some(owner) = self.owner.clone() {
+                    tokio::spawn(register(self.shared.clone(), owner));
+                }
+            }
+            Err(error) => {
+                let failures = loading.failures.saturating_add(1);
+                tracing::warn!(%error, failures, "cannot read the objects of BlueZ");
+                self.request(failures);
+            }
         }
     }
 
@@ -137,20 +191,21 @@ impl Watcher {
         if !from_bluez {
             return;
         }
-        match &mut self.waiting {
-            Some(waiting) => {
-                if changes_model(&message) {
-                    waiting.push(message);
-                }
-            }
-            None => self.apply(&[message]),
+        let Some(loading) = &mut self.loading else {
+            return self.apply(&[message]);
+        };
+        if !changes_model(&message) {
+            return;
+        }
+        loading.waiting.push(message);
+        if loading.waiting.len() > WAITING {
+            let failures = loading.failures.saturating_add(1);
+            tracing::warn!("BlueZ sends signals but no list of its objects");
+            self.request(failures);
         }
     }
 
-    fn load(&mut self, owner: &OwnedUniqueName, objects: ManagedObjects) {
-        if self.owner.as_ref() != Some(owner) {
-            return;
-        }
+    fn load(&mut self, objects: ManagedObjects, waiting: &[Message]) {
         self.shared.model.send_modify(|model| {
             for (path, interfaces) in objects {
                 let interfaces: Interfaces = interfaces
@@ -160,17 +215,18 @@ impl Watcher {
                 model.add(path.as_str(), &interfaces);
             }
         });
-        let waiting = self.waiting.take().unwrap_or_default();
-        self.apply(&waiting);
+        // The list itself can have a new adapter, without any signal.
+        tokio::spawn(refresh_discovery(self.shared.clone()));
+        self.apply(waiting);
     }
 
     fn apply(&self, messages: &[Message]) {
-        let before = self
-            .shared
-            .model
-            .borrow()
-            .powered_adapter()
-            .map(str::to_owned);
+        // An adapter that went off and on again in one go has another epoch.
+        let adapter = |model: &Model| {
+            let (path, epoch) = model.search_adapter()?;
+            Some((path.to_owned(), epoch, model.powered_adapter().is_some()))
+        };
+        let before = adapter(&self.shared.model.borrow());
         self.shared.model.send_if_modified(|model| {
             messages
                 .iter()
@@ -183,16 +239,12 @@ impl Watcher {
                 })
         });
         let model = self.shared.model.borrow();
-        if model.powered_adapter() != before.as_deref() {
+        if adapter(&model) != before {
             tokio::spawn(refresh_discovery(self.shared.clone()));
         }
         for message in messages {
-            if let Some(path) = device_path(message)
-                && let Some(address) = Address::from_path(&path)
-            {
-                self.shared
-                    .prompts
-                    .observe(&address, model.device_at(&path));
+            if let Some(path) = device_path(message) {
+                self.shared.prompts.observe(&path, model.device_at(&path));
             }
         }
     }
@@ -254,28 +306,8 @@ async fn refresh_discovery(shared: Arc<Shared>) {
     discovery::refresh(&shared).await;
 }
 
-/// Reads all objects of a new daemon and registers the agent.
-async fn connect(
-    shared: Arc<Shared>,
-    owner: OwnedUniqueName,
-    snapshots: mpsc::UnboundedSender<Snapshot>,
-) {
-    for attempt in 1..=ATTEMPTS {
-        match objects(&shared, &owner).await {
-            Ok(objects) => {
-                // The receiver only closes when the service stops.
-                let _ = snapshots.send((owner.clone(), objects));
-                return register(shared, owner).await;
-            }
-            Err(error) => {
-                if shared.model.borrow().owner.as_ref() != Some(&owner) {
-                    return;
-                }
-                tracing::warn!(%error, attempt, "cannot read the objects of BlueZ");
-                tokio::time::sleep(RETRY).await;
-            }
-        }
-    }
+fn is_owner(shared: &Shared, owner: &OwnedUniqueName) -> bool {
+    shared.model.borrow().owner.as_ref() == Some(owner)
 }
 
 async fn objects(shared: &Shared, owner: &OwnedUniqueName) -> zbus::Result<ManagedObjects> {
@@ -287,13 +319,28 @@ async fn objects(shared: &Shared, owner: &OwnedUniqueName) -> zbus::Result<Manag
     Ok(manager.get_managed_objects().await?)
 }
 
+/// Registers the agent. It goes on until that works or BlueZ stops.
 async fn register(shared: Arc<Shared>, owner: OwnedUniqueName) {
-    match agent::register(&shared, &owner).await {
-        Ok(()) => tracing::info!("registered the pairing agent"),
-        // A daemon that is stopping releases its agents first.
-        Err(error) if shared.model.borrow().owner.as_ref() != Some(&owner) => {
-            tracing::debug!(%error, "BlueZ stopped");
+    let mut failures = 0;
+    loop {
+        match agent::register(&shared, &owner).await {
+            Ok(()) => {
+                tracing::info!("registered the pairing agent");
+                return;
+            }
+            // A daemon that is stopping releases its agents first.
+            Err(error) if !is_owner(&shared, &owner) => {
+                tracing::debug!(%error, "BlueZ stopped");
+                return;
+            }
+            Err(error) => {
+                failures += 1;
+                tracing::warn!(%error, failures, "cannot register the pairing agent");
+            }
         }
-        Err(error) => tracing::warn!(%error, "cannot register the pairing agent"),
+        tokio::time::sleep(shared.timing.backoff(failures)).await;
+        if !is_owner(&shared, &owner) {
+            return;
+        }
     }
 }

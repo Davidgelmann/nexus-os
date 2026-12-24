@@ -3,7 +3,8 @@ uses. Unlike the original, it checks passwords and reports failures the way
 NetworkManager does.
 
 Parameters: "Passwords" maps network names to the right password. "Slow" makes
-connections end after the reply of the method, not before it.
+connections end after the reply of the method, not before it. "Stuck" makes the
+switch for all networks accept a change without making it.
 """
 
 import dbus
@@ -16,6 +17,11 @@ ACTIVATING = 1
 ACTIVATED = 2
 DEACTIVATED = 4
 REASON_NO_SECRETS = 7
+# NMSettingsConnectionFlags
+UNSAVED = 1
+VOLATILE = 4
+# NMSettingsUpdate2Flags
+TO_DISK = 1
 
 
 def ssid_of(settings):
@@ -34,7 +40,11 @@ def end_connection(manager, active, device, right):
         base.DEVICE_IFACE, "StateChanged", "uuu", [120, 60, REASON_NO_SECRETS]
     )
     active_object.EmitSignal(base.ACTIVE_CONNECTION_IFACE, "StateChanged", "uu", [DEACTIVATED, 3])
+    connection = active_object.Get(base.ACTIVE_CONNECTION_IFACE, "Connection")
     manager.RemoveActiveConnection(device, active)
+    connection_object = dbusmock.get_object(connection)
+    if connection_object.Get(base.CSETTINGS_IFACE, "Flags") & VOLATILE:
+        connection_object.Delete()
 
 
 def activate(manager, connection, device, access_point):
@@ -60,20 +70,32 @@ def activate(manager, connection, device, access_point):
     return dbus.ObjectPath(active)
 
 
-def add_connection(settings_object, settings):
+def update2(connection, settings, flags):
+    if settings:
+        connection.ConnectionUpdate(connection, settings)
+    if flags & TO_DISK:
+        connection.UpdateProperties(base.CSETTINGS_IFACE, {"Flags": dbus.UInt32(0)})
+
+
+def add_connection(settings_object, settings, flags=0):
     path = settings_object.SettingsAddConnection(settings)
-    dbusmock.get_object(path).AddMethod(
+    connection = dbusmock.get_object(path)
+    connection.update2 = update2
+    connection.AddProperty(base.CSETTINGS_IFACE, "Flags", dbus.UInt32(flags))
+    connection.UpdateProperties(base.CSETTINGS_IFACE, {"Flags": dbus.UInt32(flags)})
+    connection.AddMethod(
         base.CSETTINGS_IFACE,
         "Update2",
         "a{sa{sv}}ua{sv}",
         "a{sv}",
-        "self.ConnectionUpdate(self, args[0]); ret = dbus.Dictionary({}, signature='sv')",
+        "self.update2(self, args[0], args[1]); ret = dbus.Dictionary({}, signature='sv')",
     )
     return dbus.ObjectPath(path)
 
 
-def add_and_activate(manager, settings, device, access_point):
-    connection = add_connection(dbusmock.get_object(base.SETTINGS_OBJ), settings)
+def add_and_activate(manager, settings, device, access_point, options):
+    flags = UNSAVED | VOLATILE if options.get("persist") == "volatile" else 0
+    connection = add_connection(dbusmock.get_object(base.SETTINGS_OBJ), settings, flags)
     active = activate(manager, connection, device, access_point)
     return (connection, active, dbus.Dictionary({}, signature="sv"))
 
@@ -95,10 +117,12 @@ def load(mock, parameters):
                 "AddAndActivateConnection2",
                 "a{sa{sv}}ooa{sv}",
                 "ooa{sv}",
-                "ret = self.add_and_activate(self, *args[:3])",
+                "ret = self.add_and_activate(self, *args)",
             ),
         ],
     )
+    if parameters.get("Stuck", False):
+        manager.AddMethod(base.MANAGER_IFACE, "Enable", "b", "", "")
     settings = dbusmock.get_object(base.SETTINGS_OBJ)
     settings.add_connection = add_connection
     settings.AddMethod(

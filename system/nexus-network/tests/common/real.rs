@@ -84,6 +84,11 @@ impl RealNetworkManager {
         PathBuf::from(format!("/proc/{}/{file}", self.holder.0.id()))
     }
 
+    /// A file as NetworkManager sees it. `path` starts below the root folder.
+    pub fn root(&self, path: &str) -> PathBuf {
+        self.proc("root").join(path)
+    }
+
     /// Stops the test before anything runs if the namespaces are not separate.
     fn check_isolation(&self) {
         for namespace in ["ns/net", "ns/mnt", "ns/uts"] {

@@ -32,6 +32,15 @@ pub struct Timing {
     pub answer: Duration,
     /// The shortest time between two announcements of properties.
     pub pause: Duration,
+    /// The wait after the first failure to reach BlueZ. It doubles each time.
+    pub retry: Duration,
+}
+
+impl Timing {
+    /// The wait after this many failures in a row, at most 64 times `retry`.
+    fn backoff(&self, failures: u32) -> Duration {
+        self.retry * 2u32.pow(failures.saturating_sub(1).min(6))
+    }
 }
 
 impl Default for Timing {
@@ -40,6 +49,7 @@ impl Default for Timing {
             discovery: Duration::from_secs(120),
             answer: Duration::from_secs(55),
             pause: Duration::from_millis(200),
+            retry: Duration::from_secs(1),
         }
     }
 }

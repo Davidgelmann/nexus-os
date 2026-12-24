@@ -60,6 +60,7 @@ pub trait Bluetooth {
 pub fn timing() -> Timing {
     Timing {
         pause: Duration::from_millis(5),
+        retry: Duration::from_millis(1),
         ..Timing::default()
     }
 }
