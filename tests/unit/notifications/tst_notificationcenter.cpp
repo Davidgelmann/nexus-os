@@ -280,8 +280,7 @@ private Q_SLOTS:
 
     void writingAReplyDoesNotRunTheAction()
     {
-        send(u"Chat"_s, u"Anna"_s, Normal, {}, 0, {},
-             {u"default"_s, u"Open"_s, u"inline-reply"_s, u"Reply"_s});
+        send(u"Chat"_s, u"Anna"_s, Normal, {}, 0, {}, {u"default"_s, u"Open"_s, u"inline-reply"_s, u"Reply"_s});
         QQmlEngine engine;
         QQmlComponent component(&engine, u"Nexus.Notifications"_s, u"HistoryWindow"_s);
         const std::unique_ptr<QObject> object(component.create());

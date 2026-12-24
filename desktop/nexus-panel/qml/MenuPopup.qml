@@ -104,6 +104,10 @@ PanelPopup {
     onOpening: {
         path = [];
         focused = null;
+        // Entries stay between two openings. The one that was used last must
+        // not have the keyboard when the menu opens again.
+        for (let i = 0; i < repeater.count; ++i)
+            repeater.itemAt(i).focus = false;
     }
     // The entries of the changed menu exist after this handler returns.
     onCurrentChanged: Qt.callLater(root.restoreFocus)

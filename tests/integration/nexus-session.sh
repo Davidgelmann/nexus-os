@@ -74,9 +74,12 @@ login() {
     login_pid=$!
     wait_for 60 is_active plasma-workspace.target || fail "$1 did not start the session"
 }
+# is-active also says no while a unit is still stopping.
+has_ended() { [[ "$(property "$1" ActiveState)" == @(inactive|failed) ]]; }
 logout() {
     as_user systemctl --user stop graphical-session.target plasma-kwin_wayland.service
     wait_for 40 is_inactive plasma-workspace.target || fail "the session did not stop"
+    wait_for 20 has_ended nexus-session-state.service || fail "nexus-session-state did not finish"
     wait "$login_pid" || true
 }
 

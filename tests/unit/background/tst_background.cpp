@@ -149,8 +149,8 @@ private:
     bool shows(const QColor &color)
     {
         const QColor seen = pixel();
-        return qAbs(seen.red() - color.red()) <= 2 && qAbs(seen.green() - color.green()) <= 2
-            && qAbs(seen.blue() - color.blue()) <= 2;
+        return qAbs(seen.red() - color.red()) <= 2 && qAbs(seen.green() - color.green()) <= 2 &&
+               qAbs(seen.blue() - color.blue()) <= 2;
     }
 
     [[nodiscard]] QColor pixel() const
