@@ -54,7 +54,13 @@ machines and boot afterwards. Physical tests start only after that.
 
 ## Phase 6: System integration
 
-- Drivers, network, audio, Bluetooth, power, updates, Flatpak, recovery
+- [x] Services for drivers, network, audio, Bluetooth, power, updates, Flatpak
+      and recovery, tested with real daemons or mock objects
+- [x] Debian packages, tested in a container
+- [x] A broken update is undone from the boot menu in a virtual machine
+- [x] [Hardware test list](HARDWARE_TESTS.md) written
+- [ ] The services are part of an image
+- [ ] The hardware test list was worked through on a real computer
 
 **Exit:** a failed update can be undone, and a hardware test list exists.
 

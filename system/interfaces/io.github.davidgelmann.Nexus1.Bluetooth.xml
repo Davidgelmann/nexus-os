@@ -1,0 +1,50 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Adapters, pairing and devices through BlueZ. -->
+<node>
+  <interface name="io.github.davidgelmann.Nexus1.Bluetooth">
+    <!-- A Bluetooth adapter exists. -->
+    <property name="Available" type="b" access="read"/>
+    <property name="Enabled" type="b" access="readwrite"/>
+    <property name="Discoverable" type="b" access="readwrite"/>
+    <property name="Discovering" type="b" access="read"/>
+    <!-- address s, name s, icon s, paired b, trusted b, connected b, battery i (-1: unknown), rssi n (0: unknown). -->
+    <property name="Devices" type="aa{sv}" access="read"/>
+    <!-- Stops by itself when the caller leaves the bus or after two minutes. -->
+    <method name="StartDiscovery"/>
+    <method name="StopDiscovery"/>
+    <!-- Returns when pairing ends. Trusts the device on success. -->
+    <method name="Pair">
+      <arg name="address" type="s" direction="in"/>
+    </method>
+    <method name="CancelPairing">
+      <arg name="address" type="s" direction="in"/>
+    </method>
+    <method name="Connect">
+      <arg name="address" type="s" direction="in"/>
+    </method>
+    <method name="Disconnect">
+      <arg name="address" type="s" direction="in"/>
+    </method>
+    <!-- Forgets the device. -->
+    <method name="Remove">
+      <arg name="address" type="s" direction="in"/>
+    </method>
+    <!-- Answers PairingRequested. code is only used for enter-pin and enter-passkey. -->
+    <method name="AnswerPairing">
+      <arg name="address" type="s" direction="in"/>
+      <arg name="accept" type="b" direction="in"/>
+      <arg name="code" type="s" direction="in"/>
+    </method>
+    <!-- kind: confirm (compare code), show (type code on the device), enter-pin, enter-passkey or authorize. -->
+    <signal name="PairingRequested">
+      <arg name="address" type="s"/>
+      <arg name="kind" type="s"/>
+      <arg name="code" type="s"/>
+    </signal>
+    <!-- Close any open pairing prompt. -->
+    <signal name="PairingEnded">
+      <arg name="address" type="s"/>
+    </signal>
+  </interface>
+</node>

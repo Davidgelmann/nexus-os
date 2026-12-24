@@ -22,8 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Run all checks in the development container
-        run: tools/container.sh tools/validate-build.sh
+      - name: Run all checks except the Rust ones in the development container
+        run: tools/container.sh tools/validate-build.sh --skip rust-format --skip rust-lint --skip rust-tests
       - name: Keep page pictures and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -32,6 +32,24 @@ jobs:
           path: |
             build/dev/screenshots
             build/validation
+          retention-days: 14
+
+  services:
+    name: System services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the Rust checks in the development container
+        run: tools/container.sh tools/validate-build.sh --only rust-format --only rust-lint --only rust-tests
+      - name: Keep logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validation-services
+          path: build/validation
           retention-days: 14
 
   rootfs:

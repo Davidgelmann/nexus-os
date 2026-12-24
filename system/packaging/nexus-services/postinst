@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    # Sessions that are open learn about the new unit. A running service is not
+    # restarted: it may be showing the update that installs this package. The new
+    # version runs from the next login.
+    deb-systemd-invoke --user daemon-reload >/dev/null || true
+fi

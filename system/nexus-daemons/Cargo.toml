@@ -1,0 +1,33 @@
+[package]
+name = "nexus-daemons"
+description = "The programs that run the NEXUS services"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "nexus-services"
+path = "src/bin/nexus-services.rs"
+
+[dependencies]
+nexus-audio = { path = "../nexus-audio" }
+nexus-bluetooth = { path = "../nexus-bluetooth" }
+nexus-core.workspace = true
+nexus-flatpak = { path = "../nexus-flatpak" }
+nexus-hardware = { path = "../nexus-hardware" }
+nexus-network = { path = "../nexus-network" }
+nexus-power = { path = "../nexus-power" }
+nexus-update = { path = "../nexus-update" }
+tokio.workspace = true
+tracing.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+nexus-core = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
