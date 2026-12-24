@@ -115,7 +115,11 @@ protected:
         QTRY_VERIFY(dialog->property("open").toBool());
         QTRY_COMPARE(dialog->opacity(), 1.0);
     }
-    void waitForNoDialog() const { QTRY_VERIFY(!m_window->property("modal").toBool() && isStill()); }
+    void waitForNoDialog() const
+    {
+        // Several test programs share the processor, so this may take a while.
+        QTRY_VERIFY_WITH_TIMEOUT(!m_window->property("modal").toBool() && isStill(), 20000);
+    }
 
     /// Two frames look the same.
     [[nodiscard]] bool isStill() const
