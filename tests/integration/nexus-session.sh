@@ -86,6 +86,8 @@ logout() {
 export NO_AT_BRIDGE=1
 Xvfb "$X_DISPLAY" -screen 0 1280x800x24 -nolisten tcp >"$output/xvfb.log" 2>&1 &
 x_pid=$!
+# Otherwise logind stops the user's systemd when no login is open for a moment.
+loginctl enable-linger "$USER_NAME"
 systemctl start "user@$user_id"
 wait_for 20 test -S "/run/user/$user_id/bus"
 
