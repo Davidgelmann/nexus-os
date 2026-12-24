@@ -1,28 +1,66 @@
+pragma ComponentBehavior: Bound
+
+import QtQml
 import QtQuick
-import org.kde.layershell as LayerShell
-import Nexus.UI
 import Nexus.ShellKit
 
-Window {
+QtObject {
     id: root
 
     readonly property ThemeSync themeSync: ThemeSync {}
+    readonly property PanelPopups popups: PanelPopups {}
 
-    width: 600
-    height: 48
-    visible: true
-    color: "transparent"
+    readonly property Instantiator panels: Instantiator {
+        model: Application.screens
 
-    LayerShell.Window.scope: "nexus-panel"
-    LayerShell.Window.anchors: LayerShell.Window.AnchorTop
-    LayerShell.Window.exclusionZone: height
+        PanelWindow {
+            required property var modelData
 
-    ShellSurface {
-        anchors.fill: parent
+            screen: modelData
+            // Qt moves a window back to the screen that its position is on.
+            x: modelData.virtualX
+            y: modelData.virtualY
+            popups: root.popups
+        }
+    }
 
-        NexusLabel {
-            anchors.centerIn: parent
-            text: "Panel"
+    // For other components and for tests.
+    readonly property Binding status: Binding {
+        target: ComponentService
+        property: "status"
+        value: ({
+                "activeWindow": ActiveWindow.name,
+                "currentDesktop": VirtualDesktops.current,
+                "trayItems": TrayModel.count,
+                "popup": root.popups.openName
+            })
+    }
+
+    // The panel never has the keyboard, so these keys and the D-Bus views are
+    // the way to its popups without a mouse.
+    readonly property GlobalShortcut settingsShortcut: GlobalShortcut {
+        name: "nexus-quick-settings"
+        description: qsTr("Open quick settings")
+        keys: "Meta+A"
+        onTriggered: root.popups.toggleView("quick-settings")
+    }
+    readonly property GlobalShortcut calendarShortcut: GlobalShortcut {
+        name: "nexus-calendar"
+        description: qsTr("Open the calendar")
+        keys: "Meta+C"
+        onTriggered: root.popups.toggleView("calendar")
+    }
+    readonly property Connections requests: Connections {
+        target: ComponentService
+
+        function onToggleRequested(view: string): void {
+            root.popups.toggleView(view);
+        }
+        function onShowRequested(view: string): void {
+            root.popups.showView(view);
+        }
+        function onHideRequested(): void {
+            root.popups.closeAll();
         }
     }
 }
