@@ -211,6 +211,87 @@ impl Snapshot {
     }
 }
 
+/// The folder of another system-wide installation that has the application.
+/// Administrators can define more of them in `/etc/flatpak/installations.d`.
+/// Fails if one cannot be read.
+///
+/// `system_installations` of libflatpak is no help: it reads the configuration
+/// once per process, and it leaves out what it cannot open.
+pub fn other_system_installation_with(location: &Location, id: &str) -> Result<Option<PathBuf>> {
+    let none = gio::Cancellable::NONE;
+    let own = real_path(&location.path());
+    let mut installations = vec![("default".to_owned(), Location::System.path())];
+    for (name, path) in configured_installations()? {
+        // It may be on a disk that is not mounted now. Only the default one is
+        // known to be missing until its first use.
+        if !path.is_dir() {
+            return Err(unreadable(&name, "its folder is missing"));
+        }
+        installations.push((name, path));
+    }
+    for (name, path) in installations {
+        if real_path(&path) == own || !path.try_exists()? {
+            continue;
+        }
+        let applications = Installation::for_path(&gio::File::for_path(&path), false, none)
+            .and_then(|installation| installation.list_installed_refs_by_kind(RefKind::App, none))
+            .map_err(|error| unreadable(&name, &crate::error::message(&error)))?;
+        if applications
+            .iter()
+            .any(|application| application.name().as_deref() == Some(id))
+        {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+fn unreadable(name: &str, reason: &str) -> Error {
+    Error::Failed(format!(
+        "the Flatpak installation {name} may still use the data: {reason}"
+    ))
+}
+
+fn real_path(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_owned())
+}
+
+/// The names and folders of the installations in the configuration.
+fn configured_installations() -> Result<Vec<(String, PathBuf)>> {
+    // libflatpak uses the same variable.
+    let folder = std::env::var_os("FLATPAK_CONFIG_DIR")
+        .map_or_else(|| PathBuf::from("/etc/flatpak"), PathBuf::from)
+        .join("installations.d");
+    let entries = match std::fs::read_dir(&folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(unreadable("configuration", &error.to_string())),
+    };
+    let mut installations = Vec::new();
+    for entry in entries {
+        let path = entry?.path();
+        if path.extension().is_none_or(|kind| kind != "conf") {
+            continue;
+        }
+        let file = glib::KeyFile::new();
+        file.load_from_file(&path, glib::KeyFileFlags::NONE)
+            .map_err(|error| unreadable("configuration", error.message()))?;
+        for group in file.groups().iter() {
+            let Some(name) = group
+                .strip_prefix("Installation \"")
+                .and_then(|name| name.strip_suffix('"'))
+            else {
+                continue;
+            };
+            let path = file
+                .string(group, "Path")
+                .map_err(|error| unreadable(name, error.message()))?;
+            installations.push((name.to_owned(), PathBuf::from(path.as_str())));
+        }
+    }
+    Ok(installations)
+}
+
 /// The largest icon that the application exports, as a path.
 fn exported_icon(installation: &Path, id: &str) -> String {
     let theme = installation.join("exports/share/icons/hicolor");

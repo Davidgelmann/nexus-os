@@ -18,7 +18,11 @@ use crate::snapshot::{Id, check_description};
 pub struct Recovery {
     engine: Engine,
     connection: Connection,
+    /// Never held during disk work, so that properties can always be read.
     state: Arc<Mutex<State>>,
+    /// Held from the reading of the state until it is stored, so that an old one
+    /// never replaces a new one.
+    refreshing: Arc<Mutex<()>>,
 }
 
 impl Recovery {
@@ -28,6 +32,7 @@ impl Recovery {
             engine,
             connection: connection.clone(),
             state: Arc::default(),
+            refreshing: Arc::default(),
         };
         let state = recovery.blocking(|engine| Ok(engine.refresh())).await?;
         if !state.unsupported.is_empty() {
@@ -44,10 +49,10 @@ impl Recovery {
 
     /// Reads the state again and announces what changed.
     pub async fn refresh(&self) -> Result<()> {
-        let mut state = self.state.lock().await;
+        let refreshing = self.refreshing.lock().await;
         let new = self.blocking(|engine| Ok(engine.refresh())).await?;
-        let old = std::mem::replace(&mut *state, new.clone());
-        drop(state);
+        let old = std::mem::replace(&mut *self.state.lock().await, new.clone());
+        drop(refreshing);
 
         let emitter = SignalEmitter::new(&self.connection, RECOVERY_PATH)?;
         if old.unsupported.is_empty() != new.unsupported.is_empty() {
@@ -61,6 +66,9 @@ impl Recovery {
         }
         if old.pending != new.pending {
             self.pending_restore_changed(&emitter).await?;
+        }
+        if old.booted != new.booted {
+            self.booted_snapshot_changed(&emitter).await?;
         }
         Ok(())
     }
@@ -136,6 +144,15 @@ impl Recovery {
         let state = self.state.lock().await;
         state
             .pending
+            .as_ref()
+            .map_or_else(String::new, Id::to_string)
+    }
+
+    #[zbus(property)]
+    async fn booted_snapshot(&self) -> String {
+        let state = self.state.lock().await;
+        state
+            .booted
             .as_ref()
             .map_or_else(String::new, Id::to_string)
     }

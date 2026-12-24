@@ -35,8 +35,12 @@ The contract is in `system/interfaces`.
   returned.
 - Sign-ins that a remote asks for are refused with `NotAuthorized`.
 - `Uninstall` with `deleteData` fails with `Busy` before it removes anything if
-  the application runs, or if another branch or the person's own installation
-  still uses the data.
+  the application runs, or if another branch, the person's own installation or
+  another system-wide one (`/etc/flatpak/installations.d`) still uses the data.
+  It fails with `Failed`, also before the removal, if one of those installations
+  cannot be read or if a link is in the path of the data.
+- Cancelling an uninstallation before the stage `deleting data` keeps the data,
+  even if the application is already gone.
 
 The binding `libflatpak` 0.7 has some traps, which the code explains: the flag
 `TransactionErrorDetails::FATAL` means "not fatal", an empty list of subpaths

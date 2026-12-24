@@ -17,24 +17,34 @@ use crate::refs;
 /// Each folder is opened relative to the one before and never through a symbolic
 /// link, so replacing a folder meanwhile cannot send the removal elsewhere.
 pub fn remove(home: &Path, id: &str) -> Result<()> {
+    let Some(app) = find(home, id)? else {
+        return Ok(());
+    };
+    // Links inside are removed, not followed.
+    std::fs::remove_dir_all(child(&app, id))
+        .map_err(|error| Error::Failed(format!("cannot remove the data of {id}: {error}")))
+}
+
+/// Fails if [`remove`] would refuse the folder, for example because of a link.
+pub fn check(home: &Path, id: &str) -> Result<()> {
+    find(home, id).map(drop)
+}
+
+/// The folder that holds the data folder, or `None` without data.
+fn find(home: &Path, id: &str) -> Result<Option<File>> {
     refs::check_id(id)?;
     if !home.is_absolute() {
         return Err(Error::Failed("the home folder is unknown".into()));
     }
     let home = open_folder(home, false)?;
     let Some(var) = open_child(&home, ".var")? else {
-        return Ok(());
+        return Ok(None);
     };
     let Some(app) = open_child(&var, "app")? else {
-        return Ok(());
+        return Ok(None);
     };
     // Opening it checks that it is a real folder.
-    if open_child(&app, id)?.is_none() {
-        return Ok(());
-    }
-    // Links inside are removed, not followed.
-    std::fs::remove_dir_all(child(&app, id))
-        .map_err(|error| Error::Failed(format!("cannot remove the data of {id}: {error}")))
+    Ok(open_child(&app, id)?.map(|_| app))
 }
 
 fn child(folder: &File, name: impl AsRef<OsStr>) -> PathBuf {
@@ -160,6 +170,7 @@ mod tests {
             let path = home.path(link);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             symlink(home.path("target"), &path).unwrap();
+            assert!(check(home.0.path(), ID).is_err(), "{link}");
             assert!(remove(home.0.path(), ID).is_err(), "{link}");
             assert!(home.path("target/app/org.example.App/file").exists());
             assert!(home.path("target/org.example.App/file").exists());

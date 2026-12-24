@@ -10,6 +10,8 @@
     <property name="Snapshots" type="aa{sv}" access="read"/>
     <!-- Snapshot that the next restart uses, or empty. -->
     <property name="PendingRestore" type="s" access="read"/>
+    <!-- The snapshot that this computer was started from in the boot menu, or empty. -->
+    <property name="BootedSnapshot" type="s" access="read"/>
     <method name="CreateSnapshot">
       <arg name="description" type="s" direction="in"/>
       <arg name="id" type="s" direction="out"/>

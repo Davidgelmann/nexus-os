@@ -25,6 +25,17 @@ snapshot() {
         sed 's/},{"created"/\n&/g; s/},{"/\n&/g' | grep -F "\"$1\"" | grep -oE '[0-9]{8}-[0-9]{6}(-[0-9]+)?' | head -n 1
 }
 expect() { [[ "$2" == "$3" ]] || fail "$1: expected '$3', found '$2'"; }
+# The service hears of the hook's snapshot a moment later.
+expect_updates() {
+    local try
+    for ((try = 0; try < 60; try++)); do
+        if [[ "$(updates)" == "$2" ]]; then
+            return
+        fi
+        sleep 1
+    done
+    fail "$1: expected $2, found $(updates)"
+}
 next() {
     echo "$1" >/home/stage
     sync
@@ -50,11 +61,21 @@ case "$stage" in
     fi
     say "refused for nobody: $(</tmp/out)"
     systemd-analyze security --no-pager nexus-recovery.service | tail -n 1
+    # The snapshot contains only an unusable place of this subvolume.
+    btrfs subvolume create /var/lib/nested
+    chown nobody:daemon /var/lib/nested
+    chmod 750 /var/lib/nested
+    # APT holds its lock while it runs this, after the hook of the service.
+    cat >/etc/apt/apt.conf.d/90-test <<END
+DPkg::Pre-Invoke { "busctl --timeout=120 call $bus $path $bus CreateSnapshot s x >/home/during-apt 2>&1 || true"; };
+END
     start="$(date +%s%N)"
     apt-get install -y /home/bad-update.deb
+    rm /etc/apt/apt.conf.d/90-test
     say "the update took $((($(date +%s%N) - start) / 1000000)) ms"
-    expect "update snapshots" "$(updates)" 1
+    expect_updates "update snapshots" 1
     expect version "$(</etc/nexus-version)" bad
+    grep -q "packages are being changed" /home/during-apt || fail "a snapshot was possible while APT works: $(</home/during-apt)"
     ! findmnt /run/nexus-recovery/top || fail "the top level is visible"
     next 2
     restart
@@ -69,6 +90,7 @@ menu)
     expect Supported "$(property Supported)" 'b true'
     id="$(grep -o 'nexus.snapshot=[^ ]*' /proc/cmdline)"
     id="${id#*=}"
+    expect BootedSnapshot "$(property BootedSnapshot)" "s \"$id\""
     say "failed units: $(systemctl --failed --plain --no-legend --no-pager | tr '\n' ';')"
     next 3
     call RestoreSnapshot s "$id"
@@ -81,6 +103,9 @@ menu)
     [[ ! -e /etc/only-in-memory ]] || fail "a change in the started snapshot stayed"
     expect "root folder" "$(findmnt -no FSROOT /)" /@
     expect PendingRestore "$(property PendingRestore)" 's ""'
+    expect BootedSnapshot "$(property BootedSnapshot)" 's ""'
+    expect "folder in place of a subvolume" "$(stat -c '%U:%G %a' /var/lib/nested)" 'nobody:daemon 750'
+    runuser -u nobody -- touch /var/lib/nested/file
     replaced="$(snapshot before-restore)"
     [[ -n "$replaced" ]] || fail "the replaced system was not kept: $(property Snapshots)"
 
@@ -101,17 +126,26 @@ menu)
     ;;
 4)
     expect version "$version" good
-    expect "update snapshots" "$(updates)" 1
+    expect_updates "update snapshots" 1
     apt-get install -y /home/good-update.deb
-    expect "update snapshots after APT" "$(updates)" 2
+    expect_updates "update snapshots after APT" 2
     pkgcli --no-color --yes remove nexus-good-update
     if dpkg-query --status nexus-good-update >/dev/null 2>&1; then
         fail "PackageKit did not remove the package"
     fi
-    expect "update snapshots after PackageKit" "$(updates)" 3
+    expect_updates "update snapshots after PackageKit" 3
     start="$(date +%s%N)"
     /usr/libexec/nexus-recovery/apt-hook
     say "the hook alone took $((($(date +%s%N) - start) / 1000000)) ms"
+    expect_updates "update snapshots after the hook" 4
+    # Both remove snapshots inside the sandbox of the units.
+    echo KeepUpdateSnapshots=2 >>/etc/nexus/recovery.conf
+    /usr/libexec/nexus-recovery/apt-hook
+    expect_updates "update snapshots after the limit" 2
+    id="$(snapshot update)"
+    call DeleteSnapshot s "$id"
+    expect_updates "update snapshots after deleting" 1
+    ! property Snapshots | grep -q "$id" || fail "the deleted snapshot is still there"
     id="$(call CreateSnapshot s manual | cut -d '"' -f 2)"
     echo changed >/etc/nexus-version
     call RestoreSnapshot s "$id"

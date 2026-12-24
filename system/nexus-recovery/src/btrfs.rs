@@ -71,6 +71,11 @@ pub fn delete(path: &Path) -> Result<()> {
     .map(drop)
 }
 
+/// Waits until the space of deleted subvolumes is free.
+pub fn wait_for_space(path: &Path) -> Result<()> {
+    run(["subvolume".as_ref(), "sync".as_ref(), path.as_ref()]).map(drop)
+}
+
 pub fn set_read_only(path: &Path, read_only: bool) -> Result<()> {
     run([
         "property".as_ref(),

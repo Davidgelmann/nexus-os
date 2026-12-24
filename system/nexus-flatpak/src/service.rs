@@ -1,5 +1,6 @@
 //! The D-Bus object, its state and its jobs.
 
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -41,7 +42,8 @@ struct Service {
     jobs: Jobs,
     /// Held by the job that runs.
     turn: Arc<Semaphore>,
-    /// Held while the state is read, so that an old one never replaces a new one.
+    /// Held from the reading of the state until it is stored, and for each other
+    /// change of `updates`, so that an old state never replaces a new one.
     reload: tokio::sync::Mutex<()>,
 }
 
@@ -166,18 +168,13 @@ impl Service {
             }
         };
         // Somebody else may have installed or removed something meanwhile.
-        let mut updates = lock(&self.updates).clone();
-        updates.retain(|update| {
-            snapshot
-                .installed(&update.reference)
-                .is_some_and(|installed| installed.commit != update.commit)
+        let updates_changed = self.edit_updates(|updates| {
+            updates.retain(|update| {
+                snapshot
+                    .installed(&update.reference)
+                    .is_some_and(|installed| installed.commit != update.commit)
+            });
         });
-        let updates_changed = {
-            let mut current = lock(&self.updates);
-            let changed = *current != updates;
-            *current = updates;
-            changed
-        };
         let old = std::mem::replace(&mut *lock(&self.snapshot), snapshot.clone());
 
         let emitter = interface.signal_emitter();
@@ -201,14 +198,23 @@ impl Service {
         }
     }
 
-    async fn set_updates(&self, updates: Vec<UpdateInfo>, interface: &Interface) {
-        let changed = {
-            let mut current = lock(&self.updates);
-            let changed = *current != updates;
-            *current = updates;
-            changed
-        };
-        if changed {
+    /// Says whether `edit` made a difference. The caller holds `reload`.
+    fn edit_updates(&self, edit: impl FnOnce(&mut Vec<UpdateInfo>)) -> bool {
+        let mut updates = lock(&self.updates);
+        let old = updates.clone();
+        edit(&mut updates);
+        *updates != old
+    }
+
+    async fn change_updates(
+        &self,
+        interface: &Interface,
+        edit: impl FnOnce(&mut Vec<UpdateInfo>) + Send,
+    ) {
+        // Without this, a reload that began earlier would judge the new list by
+        // an old state of the installation.
+        let _guard = self.reload.lock().await;
+        if self.edit_updates(edit) {
             let object = interface.get().await;
             if let Err(error) = object.updates_changed(interface.signal_emitter()).await {
                 tracing::warn!(%error, "cannot announce a change");
@@ -295,17 +301,19 @@ impl Service {
         let (outcome, result) = done.unwrap_or_else(|error| (Outcome::Nothing, Err(error)));
         match outcome {
             Outcome::Nothing => {}
-            Outcome::Updates(updates) => self.set_updates(updates, interface).await,
+            Outcome::Updates(found) => {
+                self.change_updates(interface, |updates| *updates = found)
+                    .await;
+            }
             Outcome::Updated(change) => {
-                let mut updates = lock(&self.updates).clone();
-                match &change {
+                self.change_updates(interface, |updates| match &change {
                     Change::Update { references } => {
                         updates.retain(|update| !references.contains(&update.reference));
                     }
                     Change::UpdateAll => updates.clear(),
                     Change::Install { .. } | Change::Uninstall { .. } => {}
-                }
-                self.set_updates(updates, interface).await;
+                })
+                .await;
             }
         }
         // A client that hears of the end then finds the new state.
@@ -575,44 +583,61 @@ fn uninstall(task: &Task<'_>, reference: &str, id: &str, delete_data: bool) -> R
         // Checked before anything is removed, and only now, because the job may
         // have waited for its turn.
         check_data_is_unused(task.options, reference, id)?;
+        user_data::check(&task.options.home, id)?;
     }
     let change = Change::Uninstall {
         reference: reference.to_owned(),
     };
     apply(task, &change)?;
     if delete_data {
-        (task.report)(1.0, "deleting data");
-        user_data::remove(&task.options.home, id).map_err(|error| {
-            Error::Failed(format!(
-                "{id} is removed, but its data is not: {}",
-                error.message()
-            ))
-        })?;
+        remove_data(task.cancellable, task.report, &task.options.home, id)?;
     }
     Ok(())
 }
 
-/// All branches of an application and the person's own installation use the same
-/// data.
+/// The second half of an uninstallation. Somebody who cancelled during the first
+/// half still keeps the data.
+fn remove_data(
+    cancellable: &gio::Cancellable,
+    report: &Report,
+    home: &Path,
+    id: &str,
+) -> Result<()> {
+    if cancellable.is_cancelled() {
+        return Err(Error::Cancelled(format!(
+            "{id} is removed, but its data is kept"
+        )));
+    }
+    report(1.0, "deleting data");
+    user_data::remove(home, id).map_err(|error| {
+        Error::Failed(format!(
+            "{id} is removed, but its data is not: {}",
+            error.message()
+        ))
+    })
+}
+
+/// All branches of an application, in all installations, use the same data.
 fn check_data_is_unused(options: &Options, reference: &str, id: &str) -> Result<()> {
     if installation::is_running(id) {
         return Err(Error::Busy(format!("{id} is running")));
     }
+    let used = |by: &str| Err(Error::Busy(format!("{by} still uses the data of {id}")));
     let snapshot = Snapshot::read(&options.location)?;
     let other = snapshot
         .installed
         .iter()
-        .find(|other| other.is_app && other.id == id && other.reference != reference)
-        .map(|other| other.reference.clone());
+        .find(|other| other.is_app && other.id == id && other.reference != reference);
+    if let Some(other) = other {
+        return used(&other.reference);
+    }
     let personal = options.personal_installation.join("app").join(id);
-    let other = other.or_else(|| {
-        personal
-            .exists()
-            .then(|| format!("the copy in {}", personal.display()))
-    });
-    match other {
+    if personal.try_exists()? {
+        return used(&format!("the copy in {}", personal.display()));
+    }
+    match installation::other_system_installation_with(&options.location, id)? {
+        Some(path) => used(&format!("the copy in {}", path.display())),
         None => Ok(()),
-        Some(other) => Err(Error::Busy(format!("{other} still uses the data of {id}"))),
     }
 }
 
@@ -711,4 +736,26 @@ fn own_component(options: &Options, installed: &InstalledInfo) -> Component {
         }
     }
     component
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cancellation_keeps_the_data() {
+        let home = tempfile::tempdir().unwrap();
+        let data = home.path().join(".var/app/org.example.App");
+        std::fs::create_dir_all(&data).unwrap();
+        let report: Report = Rc::new(|_, _| {});
+        let remove = |cancellable: &gio::Cancellable| {
+            remove_data(cancellable, &report, home.path(), "org.example.App")
+        };
+        let cancelled = gio::Cancellable::new();
+        cancelled.cancel();
+        assert!(matches!(remove(&cancelled), Err(Error::Cancelled(_))));
+        assert!(data.exists());
+        remove(&gio::Cancellable::new()).unwrap();
+        assert!(!data.exists());
+    }
 }

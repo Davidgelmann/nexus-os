@@ -351,8 +351,77 @@ fn keeps_data_that_is_still_used() {
                 .path("home/elsewhere/app/org.test.Hello/file")
                 .exists()
         );
-        assert_eq!(client.installed().await, [world.runtime_ref()]);
+        // Known before anything is removed.
+        assert_eq!(client.installed().await.len(), 2);
     });
+}
+
+#[test]
+fn keeps_data_that_another_system_installation_uses() {
+    isolated(
+        "keeps_data_that_another_system_installation_uses",
+        async |world| {
+            world.standard();
+            let client = world.start().await;
+            let flatpak = &client.flatpak;
+            let hello = world.app_ref(HELLO);
+            client.succeeds(flatpak.install("test", &hello).await).await;
+            let data = "home/.var/app/org.test.Hello/file";
+            world.write(data, "mine");
+
+            let configure = |folder: &str| {
+                world.write(
+                    "config/installations.d/extra.conf",
+                    &format!(
+                        "[Installation \"extra\"]\nPath={}\n",
+                        world.path(folder).display()
+                    ),
+                );
+            };
+            // It may be on a disk that is not there now.
+            configure("missing");
+            let finished = client
+                .fails(flatpak.uninstall(&hello, true).await, "Failed")
+                .await;
+            assert!(finished.message.contains("extra"), "{finished:?}");
+            // This one cannot be opened, which libflatpak hides.
+            world.write("broken/repo", "not a folder");
+            configure("broken");
+            let finished = client
+                .fails(flatpak.uninstall(&hello, true).await, "Failed")
+                .await;
+            assert!(finished.message.contains("extra"), "{finished:?}");
+
+            let extra = |arguments: &[&str]| {
+                let output = world
+                    .command("flatpak")
+                    .env("FLATPAK_USER_DIR", world.path("extra"))
+                    .arg("--user")
+                    .args(arguments)
+                    .output()
+                    .unwrap();
+                assert!(output.status.success(), "{output:?}");
+            };
+            extra(&[
+                "remote-add",
+                "--no-gpg-verify",
+                "test",
+                &world.address("repo"),
+            ]);
+            extra(&["install", "-y", "test", HELLO]);
+            configure("extra");
+            let finished = client
+                .fails(flatpak.uninstall(&hello, true).await, "Busy")
+                .await;
+            assert!(finished.message.contains("extra"), "{finished:?}");
+            assert!(world.path(data).exists());
+            assert_eq!(client.installed().await.len(), 2);
+
+            extra(&["uninstall", "-y", HELLO]);
+            client.succeeds(flatpak.uninstall(&hello, true).await).await;
+            assert!(!world.path(data).exists());
+        },
+    );
 }
 
 const LOCK: &str = "
@@ -439,7 +508,11 @@ fn recovers_when_the_installation_does() {
         fs::remove_dir_all(world.path("installation")).unwrap();
         world.standard();
         client.is_available(true).await;
-        assert_eq!(client.remotes().await, ["test"]);
+        // The installation exists for a moment without the remote.
+        eventually("the remote is there", async || {
+            client.remotes().await == ["test"]
+        })
+        .await;
     });
 }
 
