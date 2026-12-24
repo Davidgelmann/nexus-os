@@ -92,7 +92,8 @@ and a check of the medium. With UEFI it also opens the firmware settings.
   password, names the computer `nexus-live` and logs in on Wayland.
 - `casper-bottom/70nexus_live` turns off the automatic screen lock and picks the
   NEXUS session for the login. Plasma can still be chosen on the login screen.
-- "Install NEXUS OS" in the launcher starts the installer.
+- "Install NEXUS OS" is the first application in the dock of the live session.
+- Automatic updates are off, because they would only fill the memory.
 - `uuid=` in the boot menu names the medium, so `casper` never starts the system of
   another live medium in the same computer.
 - Linux swap partitions of the computer stay unused. An empty `13swap` script

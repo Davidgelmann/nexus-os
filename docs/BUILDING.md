@@ -60,9 +60,9 @@ Wi-Fi, automatic security updates and `dracut` or `initramfs-tools`. `nexus-reco
 the installer's chroot it does not, because the boot loader is set up later.
 
 Automatic security updates are Ubuntu's default as soon as `unattended-upgrades`
-is installed. They depend on the name of the system: an image whose `os-release`
-has another `ID` or code name also needs `Unattended-Upgrade::Allowed-Origins`
-with `Ubuntu:resolute-security`. Otherwise no update matches, without any error.
+is installed. They depend on the name of the system, so `nexus-desktop-defaults`
+adds Ubuntu's name to the allowed origins. Without that no update would match,
+and there would be no error.
 
 This installs, uses and removes both packages in a throw-away container. Run it
 on the host, not in the development container:
@@ -127,7 +127,8 @@ count as passed.
 ## The bootable image
 
 ```sh
-tools/build-iso.sh --stage image --cache iso/output/cache
+tools/container.sh --iso installer/calamares-package/build.sh --output iso/output/calamares
+tools/build-iso.sh --stage image --cache iso/output/cache --extra iso/output/calamares
 ```
 
 This writes `iso/output/nexus-os-0.1.0-dev-amd64.iso`, its package list and its
@@ -186,7 +187,7 @@ memory. Everything you change is lost when it stops.
 **VirtualBox**
 
 1. Create a virtual machine with the ISO image, type Linux, Ubuntu (64-bit).
-2. Turn off the unattended installation. The image has no installer.
+2. Turn off the unattended installation. It is made for other systems.
 3. Choose 4096 MB of memory or more, 2 processors or more, and no hard disk.
 4. For UEFI, turn on EFI in the system settings. Leave it off for BIOS.
 5. In the display settings, choose the VMSVGA controller and 128 MB of video

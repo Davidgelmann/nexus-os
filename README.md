@@ -6,15 +6,14 @@ desktop operating system with its own interface, installer and image.
 
 **There is nothing to install or download yet.** The repository contains:
 
-- a build for a live ISO with Plasma, the NEXUS session, branding and defaults.
-  It has no installer yet
+- a build for a live ISO with the NEXUS desktop, system services and installer
 - a test that boots the ISO in a virtual machine with BIOS and UEFI
 - the NEXUS desktop shell: panel, dock, launcher, notifications and background
   as Qt 6/QML programs on KWin, with a login session
 - a Qt 6/QML design module with a liquid glass look
 - scripts to check, build and test the project
 
-The image starts a Plasma session, and "NEXUS" can be chosen on the login screen.
+The image starts the NEXUS desktop. Plasma can be chosen on the login screen.
 The image has passed its boot test in virtual machines with BIOS, UEFI and Secure
 Boot, but has not run on real hardware. See the [roadmap](docs/ROADMAP.md).
 

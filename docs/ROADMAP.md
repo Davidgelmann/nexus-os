@@ -42,8 +42,8 @@ Both did on 24 December 2026, see [decision 0005](decisions/0005-live-boot.md#ve
 - Session management, themes and shared settings
 
 All of these are built and tested in a nested KWin session without a GPU. Still
-open: a test with a screen reader, blur on real graphics, and a login from the
-login screen of the image.
+open: a test with a screen reader and blur on real graphics. The live image logs
+in to this session, and the boot test checks that every part runs.
 
 **Exit:** daily tasks work without `plasmashell`, with keyboard and screen reader.
 
@@ -73,7 +73,7 @@ machines and boot afterwards. Physical tests start only after that.
 - [x] Debian packages, tested in a container
 - [x] A broken update is undone from the boot menu in a virtual machine
 - [x] [Hardware test list](HARDWARE_TESTS.md) written
-- [ ] The services are part of an image
+- [x] The services are part of the live image
 - [ ] The hardware test list was worked through on a real computer
 
 **Exit:** a failed update can be undone, and a hardware test list exists.

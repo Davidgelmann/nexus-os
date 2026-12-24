@@ -10,9 +10,9 @@ milestone gives a working system.
 
 ```
  NEXUS applications        apps/           Qt 6/QML          Phase 4
- NEXUS shell               desktop/        Qt 6/QML          working, a login session in the image
+ NEXUS shell               desktop/        Qt 6/QML          the live image starts it
  KDE Plasma, KWin          Ubuntu packages Wayland session   in the live image
- NEXUS services            system/         Rust, D-Bus       working, not in an image yet
+ NEXUS services            system/         Rust, D-Bus       working, in the live image
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
  Ubuntu 26.04 LTS          APT, Linux 7.0, Mesa              pinned snapshot
 ```
@@ -46,12 +46,12 @@ Read from the Ubuntu archive on 23 December 2026:
      Kernel and initramfs   casper finds the medium and mounts the squashfs file,
                             with a writable layer in memory
        systemd, SDDM        logs in the live user nexus
-         KWin and Plasma    Wayland session with the NEXUS defaults
+         KWin, NEXUS shell  Wayland session, Plasma's services without plasmashell
 ```
 
-NEXUS parts enter the image as four Debian packages, so that installed systems
-can get later changes through APT. [distribution/README.md](../distribution/README.md)
-describes them, [iso/README.md](../iso/README.md) the image, and
+NEXUS parts enter the image as seven Debian packages, so that installed systems
+can get later changes through APT. [distribution/README.md](../distribution/README.md),
+[system](../system/README.md) and [installer](../installer/README.md) describe them, [iso/README.md](../iso/README.md) the image, and
 [decision 0005](decisions/0005-live-boot.md) the choices behind it.
 
 ## Replacing Plasma step by step
@@ -97,7 +97,7 @@ that runs as root is `nexus-recoveryd`, for system snapshots
   `Nexus.ShellKit`, and a login session that runs them in place of `plasmashell`
 - `nexus-shell`, a window that shows the design module
 - the NEXUS packages for branding, desktop defaults and the shell
-- a live ISO that starts Plasma, without an installer
+- a live ISO that starts the NEXUS session, with the services and the installer
 - a test that boots the ISO in QEMU with BIOS and UEFI
 - the system services, their two Debian packages, and `Nexus.System`, the QML
   module that shows them

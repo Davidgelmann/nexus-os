@@ -27,6 +27,18 @@ cat >"/root/home/$USERNAME/.config/kscreenlockerrc" <<EOF
 Autolock=false
 LockOnResume=false
 EOF
+# Updates would fill the memory and be lost at shutdown.
+for timer in apt-daily apt-daily-upgrade; do
+    ln -sf /dev/null "/root/etc/systemd/system/$timer.timer"
+done
+# The usual dock, with the installer first.
+if [ -f /root/usr/share/applications/nexus-installer.desktop ]; then
+    mkdir -p "/root/home/$USERNAME/.config/nexus-os"
+    cat >"/root/home/$USERNAME/.config/nexus-os/desktop.conf" <<EOF
+[dock]
+pinnedApps=nexus-installer, org.kde.dolphin, firefox_firefox, org.kde.konsole, org.kde.discover, systemsettings
+EOF
+fi
 # casper picks the Plasma session for the automatic login.
 if [ -f /root/usr/share/wayland-sessions/nexus.desktop ] && [ -f /root/etc/sddm.conf ]; then
     sed -i 's/^Session=.*/Session=nexus.desktop/' /root/etc/sddm.conf

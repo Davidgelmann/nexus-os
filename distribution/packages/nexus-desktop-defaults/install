@@ -15,3 +15,4 @@ branding/logos/nexus-mark.svg usr/share/plasma/look-and-feel/io.github.davidgelm
 distribution/system-config/netplan.yaml usr/lib/netplan/00-nexus-network-manager.yaml
 branding/wallpapers/preview-dark.png usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/previews/preview.png
 branding/wallpapers/preview-light.png usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/contents/previews/preview.png
+distribution/system-config/unattended-upgrades.conf etc/apt/apt.conf.d/52nexus-unattended-upgrades

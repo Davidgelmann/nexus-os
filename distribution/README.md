@@ -21,7 +21,7 @@ installed systems receive later changes through APT.
 | `build-packages.sh` | Builds all four packages |
 | `packages/NAME/` | `control`, maintainer scripts, and the lists `install` and `links` of what goes where |
 | `defaults/` | Plasma, KWin and SDDM settings |
-| `system-config/` | `os-release` and the other files that name the system |
+| `system-config/` | `os-release` and the other files that name the system, network and automatic security updates |
 | `apt/`, `flatpak/`, `repositories/` | Empty. Planned: APT policy, Flathub, package repository |
 
 ## Build
