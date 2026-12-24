@@ -1,4 +1,4 @@
-# 0005: Five shell programs that share one library
+# 0007: Five shell programs that share one library
 
 - **Status:** accepted
 - **Date:** 24 December 2026

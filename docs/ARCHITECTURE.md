@@ -47,7 +47,7 @@ Read from the Ubuntu archive on 23 December 2026:
 
 Separate processes mean that a crash in the dock does not take down the panel.
 systemd user units restart them. See
-[decision 0005](decisions/0005-shell-components.md).
+[decision 0007](decisions/0007-shell-components.md).
 
 ## Processes and rights
 
