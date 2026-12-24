@@ -507,13 +507,26 @@ impl Model {
         }
     }
 
+    /// Without its check, NetworkManager reports full connectivity as soon as
+    /// there is a route, so the internet may still be out of reach.
+    fn connectivity(&self) -> &'static str {
+        let unchecked = ["ConnectivityCheckAvailable", "ConnectivityCheckEnabled"]
+            .into_iter()
+            .filter_map(|name| self.property(nm::MANAGER_PATH, nm::MANAGER, name))
+            .any(|value| bool::try_from(value).is_ok_and(|checks| !checks));
+        match connectivity_name(self.number(nm::MANAGER_PATH, nm::MANAGER, "Connectivity")) {
+            "full" if unchecked => "unknown",
+            name => name,
+        }
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         let manager = |name| self.number(nm::MANAGER_PATH, nm::MANAGER, name);
         let (enabled, allowed) = self.wifi_switches();
         let mut snapshot = Snapshot {
             available: true,
             state: state_name(manager("State")),
-            connectivity: connectivity_name(manager("Connectivity")),
+            connectivity: self.connectivity(),
             networking_enabled: self.networking(),
             wifi_available: !self.wifi_devices().is_empty(),
             wifi_enabled: enabled && allowed,
@@ -842,6 +855,27 @@ mod tests {
             .collect();
         assert_eq!(shown, [("Home", 80, "wpa3"), ("Cafe", 60, "none")]);
         assert_eq!(networks[0].frequency, 2414);
+    }
+
+    #[test]
+    fn believes_connectivity_only_when_checked() {
+        let connectivity = |code: u32, available: bool, enabled: bool| {
+            let mut model = Model::default();
+            let properties = dict! {
+                "Connectivity" => code,
+                "ConnectivityCheckAvailable" => available,
+                "ConnectivityCheckEnabled" => enabled,
+            };
+            model.add(
+                nm::MANAGER_PATH.to_owned(),
+                Interfaces::from([(nm::MANAGER.to_owned(), properties)]),
+            );
+            model.snapshot().connectivity
+        };
+        assert_eq!(connectivity(4, true, true), "full");
+        assert_eq!(connectivity(4, false, true), "unknown");
+        assert_eq!(connectivity(4, true, false), "unknown");
+        assert_eq!(connectivity(1, false, false), "none");
     }
 
     #[test]

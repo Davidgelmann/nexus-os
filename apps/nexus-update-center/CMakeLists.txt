@@ -26,6 +26,7 @@ nexus_add_application(NAME update-center MODULE UpdateCenter
         qml/Backend.qml
         qml/ExpandButton.qml
         qml/FadingLabel.qml
+        qml/FailureDetails.qml
         qml/HistoryPage.qml
         qml/HistoryRow.qml
         qml/Main.qml

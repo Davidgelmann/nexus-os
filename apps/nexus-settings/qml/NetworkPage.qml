@@ -387,7 +387,7 @@ NexusPage {
             Layout.fillWidth: true
             visible: otherCard.profiles.length === 0
             role: NexusLabel.Role.Secondary
-            text: qsTr("There are no wired or VPN connections on this computer yet. A wired one is added when you plug in a cable.")
+            text: qsTr("No wired or VPN connections are saved. A cable works without one.")
         }
 
         ConnectionList {

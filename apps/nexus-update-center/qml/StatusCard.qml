@@ -180,15 +180,9 @@ SmoothCard {
         }
     }
 
-    NexusLabel {
-        objectName: "failureDetails"
+    FailureDetails {
         Layout.fillWidth: true
-        visible: root.phase === SystemUpdates.Failed && text.length > 0
-        role: NexusLabel.Role.Secondary
-        font.pixelSize: Theme.fontCaption
-        maximumLineCount: 5
-        elide: Text.ElideRight
-        text: root.updates.failureMessage.length > 0 ? qsTr("Details: %1").arg(root.updates.failureMessage) : ""
+        message: root.phase === SystemUpdates.Failed ? root.updates.failureMessage : ""
     }
 
     Flow {

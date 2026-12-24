@@ -25,6 +25,7 @@ for app in files terminal settings control-center welcome store update-center; d
     wait_for 15 is_active "(nexus-$app|$id)" || fail "nexus-$app shows no active window"
     sleep 2 # Animations and first readings end.
     picture "$app"
+    ! grep "different thread" "$NEXUS_SESSION_OUTPUT/$app.log" || fail "nexus-$app mixes up its threads"
     kill -0 "$pid" 2>/dev/null || fail "nexus-$app ended early"
     # This session has no system services, which the applications have to cope with.
     ! grep -E "qml:[0-9]+|ReferenceError|TypeError|is not a type" "$NEXUS_SESSION_OUTPUT/$app.log" | grep -vE "QML (NexusService|ServiceClient):" ||

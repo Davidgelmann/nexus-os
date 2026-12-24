@@ -157,8 +157,12 @@ private Q_SLOTS:
         m_updates->refuse(u"PrepareOffline"_s, u"Busy"_s, u"The package database is locked by apt (process 4711)."_s);
         click("retry");
         QTRY_VERIFY(text("statusText").contains(u"Another program is installing"_s));
-        QTRY_VERIFY(text("failureDetails").contains(u"4711"_s));
+        QVERIFY(item(u"failureDetails"_s) == nullptr);
         picture(u"failed"_s);
+        click("failureDetailsButton");
+        QTRY_VERIFY(item(u"failureDetails"_s) != nullptr);
+        QVERIFY(text("failureDetails").contains(u"4711"_s));
+        picture(u"failed-details"_s);
         click("dismissFailure");
         QTRY_COMPARE(title(), u"4 updates available"_s);
     }

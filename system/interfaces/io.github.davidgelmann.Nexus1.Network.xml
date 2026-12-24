@@ -7,7 +7,8 @@
     <property name="Available" type="b" access="read"/>
     <!-- disconnected, connecting, connected-local, connected-site, connected, asleep or unknown. -->
     <property name="State" type="s" access="read"/>
-    <!-- none, portal, limited, full or unknown. -->
+    <!-- none, portal, limited, full or unknown. It is unknown when the computer
+         has a connection, but NetworkManager does not check the internet. -->
     <property name="Connectivity" type="s" access="read"/>
     <!-- wifi, ethernet, vpn, other, or empty. -->
     <property name="PrimaryType" type="s" access="read"/>

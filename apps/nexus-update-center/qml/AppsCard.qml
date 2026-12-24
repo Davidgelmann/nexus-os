@@ -108,14 +108,10 @@ SmoothCard {
         text: Phrases.stage(root.apps.stage)
     }
 
-    NexusLabel {
+    FailureDetails {
+        objectName: "applicationFailure"
         Layout.fillWidth: true
-        visible: root.phase === AppUpdates.Failed && root.apps.failureMessage.length > 0
-        role: NexusLabel.Role.Secondary
-        font.pixelSize: Theme.fontCaption
-        maximumLineCount: 5
-        elide: Text.ElideRight
-        text: qsTr("Details: %1").arg(root.apps.failureMessage)
+        message: root.phase === AppUpdates.Failed ? root.apps.failureMessage : ""
     }
 
     ColumnLayout {

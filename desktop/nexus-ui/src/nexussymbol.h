@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QPixmap>
 #include <QQmlEngine>
 #include <QQuickPaintedItem>
 
@@ -28,6 +29,11 @@ public:
 
     void paint(QPainter *painter) override;
 
+protected:
+    void updatePolish() override;
+    void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
+
 Q_SIGNALS:
     void nameChanged();
     void colorChanged();
@@ -37,4 +43,5 @@ private:
     QString m_name;
     QColor m_color = Qt::black;
     int m_size = 20;
+    QPixmap m_pixmap;
 };
