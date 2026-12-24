@@ -1,1 +1,4 @@
 nexus_add_app_test(tst_fileswindow files)
+nexus_add_app_test(tst_filenames files)
+nexus_add_app_test(tst_fileoperations files)
+nexus_add_app_test(tst_filemodels files)

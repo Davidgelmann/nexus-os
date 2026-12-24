@@ -1,1 +1,7 @@
-nexus_add_app_test(tst_settingswindow settings)
+nexus_add_app_test(tst_settingswindow settings SOURCES fakedisplays.h mockobject.h mockservices.h)
+nexus_add_app_test(tst_appearance settings)
+nexus_add_app_test(tst_defaultapplications settings)
+nexus_add_app_test(tst_displays settings SOURCES fakedisplays.h)
+nexus_add_app_test(tst_input settings SOURCES mockobject.h mockservices.h)
+nexus_add_app_test(tst_systemsettings settings SOURCES mockobject.h mockservices.h)
+nexus_add_app_test(tst_connectpages settings SOURCES mockservices.h)

@@ -1,1 +1,3 @@
+nexus_add_app_test(tst_terminalscreen terminal)
+nexus_add_app_test(tst_terminalsession terminal)
 nexus_add_app_test(tst_terminalwindow terminal)

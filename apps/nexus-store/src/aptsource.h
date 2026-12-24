@@ -1,0 +1,69 @@
+#pragma once
+
+#include "sourcebackend.h"
+
+#include <Transaction>
+
+#include <QHash>
+#include <QPointer>
+#include <QTimer>
+
+#include <functional>
+
+/// Ubuntu packages through PackageKit, as the user. PackageKit asks polkit for
+/// permission, so no part of the store runs as root.
+class AptSource : public SourceBackend
+{
+    Q_OBJECT
+
+public:
+    explicit AptSource(QObject *parent = nullptr);
+
+    [[nodiscard]] QString id() const override { return UbuntuSourceId; }
+    [[nodiscard]] State state() const override { return m_state; }
+    [[nodiscard]] QHash<QString, InstalledApplication> installed() const override { return m_installed; }
+    [[nodiscard]] QFuture<OfferDetails> details(const Entry &entry) override;
+    [[nodiscard]] QFuture<QList<Entry>> search(const QString &text) override;
+    [[nodiscard]] QFuture<RemovalPlan> planRemoval(const Entry &entry) override;
+    void start(int job, const Operation &operation) override;
+    void cancel(int job) override;
+
+private:
+    struct Package {
+        PackageKit::Transaction::Info info = PackageKit::Transaction::InfoUnknown;
+        QString id;
+        QString name;
+    };
+    /// Everything that a transaction reported.
+    struct Report {
+        Outcome outcome;
+        QList<Package> packages;
+        /// By package ID.
+        QHash<QString, quint64> sizes;
+    };
+    struct Job {
+        QPointer<PackageKit::Transaction> transaction;
+        bool cancelled = false;
+        /// Progress of the simulation says nothing about the real work.
+        bool showProgress = false;
+    };
+    using Done = std::function<void(const Report &report)>;
+
+    /// Collects what `transaction` reports. `job` is 0 for questions.
+    void run(PackageKit::Transaction *transaction, int job, const Done &done);
+    void readInstalled();
+    void findPackage(const QString &name, int job, const std::function<void(const QString &id, const Report &)> &found);
+    void simulateRemoval(const QString &package, int job,
+                         const std::function<void(const QString &id, const RemovalPlan &)> &done);
+    void install(int job, const Entry &entry);
+    void remove(int job, const Operation &operation);
+    void showProgress(int job);
+    void finish(int job, const Outcome &outcome);
+
+    State m_state = Checking;
+    QHash<QString, InstalledApplication> m_installed;
+    QHash<int, Job> m_jobs;
+    /// Several changes in a row lead to one new list of installed packages.
+    QTimer m_rereadTimer;
+    bool m_reading = false;
+};
