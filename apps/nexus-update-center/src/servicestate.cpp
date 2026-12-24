@@ -45,6 +45,9 @@ void ServiceState::setReady(bool ready)
     m_ready = ready;
     m_connectTimer.stop();
     m_cancelling = false;
+    if (!ready) {
+        readyLost();
+    }
     sync();
 }
 

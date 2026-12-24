@@ -17,7 +17,7 @@ Item {
     readonly property int numberWidth: narrow ? 88 : 104
     readonly property int userWidth: 120
     readonly property var selected: processes.selected
-    readonly property bool canEnd: selected.pid !== undefined && selected.own
+    readonly property bool canEnd: selected.pid !== undefined && selected.own && !selected.itself
     // The process a question or a signal is about. It stays the same while the
     // selection in the list changes.
     property var target: ({})
@@ -28,6 +28,17 @@ Item {
             return;
         target = selected;
         endDialog.show();
+    }
+
+    function warningFor(role: int): string {
+        switch (role) {
+        case ProcessRole.Session:
+            return qsTr("Your session depends on it. Without it you may be logged out at once, and unsaved work in all programs is lost.");
+        case ProcessRole.Desktop:
+            return qsTr("It is a part of the desktop. The panel, the sound or something else may stop working until you log in again.");
+        default:
+            return qsTr("Unsaved work in it is lost.");
+        }
     }
 
     function selectAt(row: int): void {
@@ -58,6 +69,9 @@ Item {
                 root.problem = qsTr("The program could not be ended. It may be waiting for a device.");
             } else if (pid === root.target.pid && startTime === root.target.startTime) {
                 forceDialog.show();
+            } else {
+                // Another program was chosen meanwhile.
+                root.problem = qsTr("Program number %1 did not end when asked. Select it to try again.").arg(pid);
             }
         }
         onFailed: (pid, error) => root.problem = error === ProcessControl.NotAllowed ? qsTr("You are not allowed to end this program.") : qsTr("The program could not be ended.")
@@ -275,7 +289,7 @@ Item {
                         role: NexusLabel.Role.Secondary
                         elide: Text.ElideRight
                         maximumLineCount: 2
-                        text: root.selected.pid === undefined ? qsTr("%1 programs").arg(processes.count) : root.selected.own ? qsTr("%1, number %2").arg(root.selected.name).arg(root.selected.pid) : qsTr("%1 belongs to someone else, so you cannot end it.").arg(root.selected.name)
+                        text: root.selected.pid === undefined ? qsTr("%1 programs").arg(processes.count) : root.selected.itself ? qsTr("This is Control Center. Close its window to end it.") : root.selected.own ? qsTr("%1, number %2").arg(root.selected.name).arg(root.selected.pid) : qsTr("%1 belongs to someone else, so you cannot end it.").arg(root.selected.name)
                     }
 
                     NexusButton {
@@ -304,7 +318,7 @@ Item {
 
         objectName: "endDialog"
         title: qsTr("End %1?").arg(root.target.name ?? "")
-        text: qsTr("Unsaved work in it is lost. If it is a part of the desktop, your session may end.")
+        text: root.warningFor(root.target.role ?? ProcessRole.Program)
         confirmText: qsTr("End")
         destructive: true
         onAccepted: control.end(root.target.pid, root.target.startTime, false)

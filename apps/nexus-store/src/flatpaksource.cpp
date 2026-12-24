@@ -6,6 +6,7 @@
 #include <QJSValue>
 #include <QLoggingCategory>
 #include <QPromise>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <algorithm>
@@ -67,10 +68,14 @@ QString stageText(const QString &stage, Operation::Kind kind)
     }
 }
 
-/// Icon names and files only. An address would contact a server from a list.
+/// Names of the icon theme and absolute paths only. An address would contact a
+/// server from a list.
 QString safeIcon(const QString &icon)
 {
-    return icon.contains("://"_L1) ? QString() : icon;
+    static const QRegularExpression name(uR"(\A[A-Za-z0-9_][A-Za-z0-9._+-]{0,254}\z)"_s);
+    constexpr qsizetype maximumPath = 4096;
+    const bool path = icon.startsWith(u'/') && !icon.startsWith("//"_L1) && icon.size() <= maximumPath;
+    return path || name.match(icon).hasMatch() ? icon : QString();
 }
 
 QVariantList screenshotList(const QVariant &value)
@@ -80,7 +85,7 @@ QVariantList screenshotList(const QVariant &value)
     const QStringList addresses = value.toStringList();
     for (const QString &address : addresses) {
         const QUrl url(address);
-        if (url.isValid() && url.scheme() == "https"_L1 && list.size() < maximum) {
+        if (url.isValid() && url.scheme() == "https"_L1 && !url.host().isEmpty() && list.size() < maximum) {
             list.append(QVariantMap{{u"thumbnail"_s, address}, {u"picture"_s, address}, {u"caption"_s, QString()}});
         }
     }
@@ -162,10 +167,10 @@ void FlatpakSource::readInstalled(const QVariantList &installed)
         }
         const QString key = applicationid::key(id);
         m_refs.insert(key, item.value(u"ref"_s).toString());
-        m_installed.insert(key, {.version = item.value(u"version"_s).toString(),
+        m_installed.insert(key, {.version = markup::line(item.value(u"version"_s).toString()),
                                  .bytes = item.value(u"installedBytes"_s).toULongLong(),
-                                 .name = item.value(u"name"_s).toString(),
-                                 .summary = item.value(u"summary"_s).toString(),
+                                 .name = markup::line(item.value(u"name"_s).toString()),
+                                 .summary = markup::line(item.value(u"summary"_s).toString()),
                                  .icon = safeIcon(item.value(u"icon"_s).toString())});
     }
 }
@@ -226,13 +231,13 @@ QFuture<OfferDetails> FlatpakSource::details(const Entry &entry)
         if (outcome.error == Outcome::Error::None) {
             const QVariantMap map = result.toMap();
             const auto text = [&map](const char *name) { return map.value(QLatin1StringView(name)).toString(); };
-            details.texts = {.name = text("name"),
-                             .summary = text("summary"),
+            details.texts = {.name = markup::line(text("name")),
+                             .summary = markup::line(text("summary")),
                              .icon = safeIcon(text("icon")),
-                             .developer = text("developer"),
-                             .license = text("license"),
+                             .developer = markup::line(text("developer")),
+                             .license = markup::line(text("license")),
                              .homepage = text("homepage"),
-                             .version = text("version"),
+                             .version = markup::line(text("version")),
                              .description = markup::blocks(text("description")),
                              .screenshots = screenshotList(map.value(u"screenshots"_s))};
         }
@@ -260,8 +265,8 @@ QFuture<QList<Entry>> FlatpakSource::search(const QString &text)
             }
             const QString key = applicationid::key(id);
             entries.append({.key = key,
-                            .name = map.value(u"name"_s).toString(),
-                            .summary = map.value(u"summary"_s).toString(),
+                            .name = markup::line(map.value(u"name"_s).toString()),
+                            .summary = markup::line(map.value(u"summary"_s).toString()),
                             .icon = safeIcon(map.value(u"icon"_s).toString()),
                             .developer = {},
                             .categories = {},
@@ -389,6 +394,8 @@ void FlatpakSource::cancel(int job)
             if (outcome.error != Outcome::Error::None && m_jobs.contains(job)) {
                 qCWarning(lcFlatpak) << "Cancelling did not work:" << outcome.details;
                 m_jobs[job].cancelled = false;
+                // The queue says "Cancelling" until it hears something else.
+                Q_EMIT progress(job, -1, stageText({}, m_jobs.value(job).kind), true);
             }
         });
     }

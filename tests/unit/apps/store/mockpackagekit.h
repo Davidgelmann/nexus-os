@@ -33,6 +33,8 @@ struct MockPackages {
     int stepTime = 5;
     /// Methods that change something, and the simulations before them.
     QStringList log;
+    /// Versions of updates that wait, by package.
+    QHash<QString, QString> newer;
 };
 
 /// The parts of org.freedesktop.PackageKit that the store uses.

@@ -19,6 +19,8 @@ nexus_add_application(NAME control-center MODULE ControlCenter
         src/processmodel.h
         src/processreader.cpp
         src/processreader.h
+        src/processrole.cpp
+        src/processrole.h
         src/procparser.cpp
         src/procparser.h
         src/storagemonitor.cpp

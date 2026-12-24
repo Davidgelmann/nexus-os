@@ -83,7 +83,7 @@ std::optional<AppStream::Release> newestRelease(const AppStream::Component &comp
 QList<Offer> offersOf(const AppStream::Component &component)
 {
     const auto release = newestRelease(component);
-    const QString version = release ? release->version() : QString();
+    const QString version = release ? markup::line(release->version()) : QString();
     if (const QString id = flatpakId(component); !id.isEmpty()) {
         return {{.source = FlatpakSourceId, .handle = id, .version = version}};
     }
@@ -113,10 +113,10 @@ void fillGap(QString &target, const QString &value)
 
 void merge(Entry &entry, const AppStream::Component &component, const QStringList &categories)
 {
-    fillGap(entry.name, component.name());
-    fillGap(entry.summary, component.summary());
+    fillGap(entry.name, markup::line(component.name()));
+    fillGap(entry.summary, markup::line(component.summary()));
     fillGap(entry.icon, iconOf(component));
-    fillGap(entry.developer, component.developer().name());
+    fillGap(entry.developer, markup::line(component.developer().name()));
     for (const QString &category : categories) {
         if (!entry.categories.contains(category)) {
             entry.categories.append(category);
@@ -218,7 +218,7 @@ QVariantList screenshotsOf(const AppStream::Component &component)
         if (!picture.isEmpty()) {
             list.append(QVariantMap{{u"thumbnail"_s, thumbnail},
                                     {u"picture"_s, picture},
-                                    {u"caption"_s, screenshot.caption().simplified()}});
+                                    {u"caption"_s, markup::line(screenshot.caption())}});
         }
     }
     return list;
@@ -245,12 +245,12 @@ EntryTexts readTexts(const AppStream::Pool &pool, const QString &key, const QStr
         // These describe one source, so the other one must not fill them in.
         if (offers.first().source == source) {
             fillGap(texts.version, offers.first().version);
-            fillGap(texts.license, component.projectLicense());
+            fillGap(texts.license, markup::line(component.projectLicense()));
         }
-        fillGap(texts.name, component.name());
-        fillGap(texts.summary, component.summary());
+        fillGap(texts.name, markup::line(component.name()));
+        fillGap(texts.summary, markup::line(component.summary()));
         fillGap(texts.icon, iconOf(component));
-        fillGap(texts.developer, component.developer().name());
+        fillGap(texts.developer, markup::line(component.developer().name()));
         fillGap(texts.homepage, component.url(AppStream::Component::UrlKindHomepage).toString());
         if (texts.description.isEmpty()) {
             texts.description = markup::blocks(component.description());

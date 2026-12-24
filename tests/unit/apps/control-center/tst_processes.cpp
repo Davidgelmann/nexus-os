@@ -1,6 +1,7 @@
 #include "fixture.h"
 #include "processcontrol.h"
 #include "processmodel.h"
+#include "processrole.h"
 #include "procparser.h"
 #include "systemsample.h"
 
@@ -117,6 +118,9 @@ private Q_SLOTS:
         QVERIFY(writeFixture(proc, u"11/status"_s, statusFile(getuid() + 54321, 1)));
         QVERIFY(writeFixture(proc, u"12/stat"_s, statLine(12, "kworker/0:1", 50, 5, 0x00200000)));
         QVERIFY(writeFixture(proc, u"12/status"_s, statusFile(0, 0)));
+        // Ended, but its parent has not noticed yet.
+        QVERIFY(writeFixture(proc, u"15/stat"_s, statLine(15, "defunct", 1, 5).replace(") S", ") Z")));
+        QVERIFY(writeFixture(proc, u"15/status"_s, statusFile(getuid(), 0)));
         // Ended between listing and reading.
         QVERIFY(QDir(proc).mkdir(u"13"_s));
         QVERIFY(writeFixture(proc, u"sys/stat"_s, statLine(14, "no", 1, 1)));
@@ -182,6 +186,22 @@ private Q_SLOTS:
         QVERIFY(model.selected().isEmpty());
     }
 
+    void knowsImportantProcesses()
+    {
+        ProcessModel model;
+        model.setProcesses({.processes = {process(getpid() + 1, u"kwin_wayland"_s, 0.5, 1),
+                                          process(getpid() + 2, u"nexus-panel"_s, 0.4, 1),
+                                          process(getpid() + 3, u"kwin_wayland2"_s, 0.3, 1)}});
+        const auto role = [&](int row) {
+            model.select(row);
+            return model.selected().value(u"role"_s).toInt();
+        };
+        QCOMPARE(role(0), int(ProcessRole::Session));
+        QCOMPARE(role(1), int(ProcessRole::Desktop));
+        QCOMPARE(role(2), int(ProcessRole::Program));
+        QVERIFY(!model.selected().value(u"itself"_s).toBool());
+    }
+
     void readsThisComputer()
     {
         ProcessModel model;
@@ -189,6 +209,8 @@ private Q_SLOTS:
         QTRY_VERIFY(model.isReady());
         model.setSearch(QString::number(getpid()));
         QCOMPARE(names(model), QStringList{u"tst_processes"_s});
+        model.select(0);
+        QVERIFY(model.selected().value(u"itself"_s).toBool());
     }
 
     void endsChild()

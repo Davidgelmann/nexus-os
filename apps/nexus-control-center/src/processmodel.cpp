@@ -1,10 +1,13 @@
 #include "processmodel.h"
 
+#include "processrole.h"
+
 #include <QSet>
 #include <QtConcurrentRun>
 
 #include <algorithm>
 #include <cmath>
+#include <unistd.h>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -232,7 +235,9 @@ QVariantMap ProcessModel::selected() const
     return {{u"pid"_s, process.key.pid},
             {u"startTime"_s, process.key.startTime},
             {u"name"_s, process.name},
-            {u"own"_s, process.own}};
+            {u"own"_s, process.own},
+            {u"role"_s, int(ProcessRole::of(process.name))},
+            {u"itself"_s, process.key.pid == getpid()}};
 }
 
 void ProcessModel::select(int row)

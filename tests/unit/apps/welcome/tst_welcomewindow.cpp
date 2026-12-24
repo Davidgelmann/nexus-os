@@ -2,6 +2,7 @@
 
 #include <QAnimationDriver>
 #include <QSignalSpy>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 
@@ -153,6 +154,33 @@ private Q_SLOTS:
         QTest::keyClick(m_window, Qt::Key_Space);
         QCOMPARE(step(), StepCount - 1);
         QVERIFY(saved().contains("finished=true"));
+    }
+
+    void closingEarlyIsRemembered_data()
+    {
+        QTest::addColumn<bool>("shortcut");
+        QTest::newRow("window button") << false;
+        QTest::newRow("shortcut") << true;
+    }
+
+    void closingEarlyIsRemembered()
+    {
+        QFETCH(const bool, shortcut);
+        QVERIFY(load());
+        QVERIFY(!saved().contains("finished=true"));
+        if (shortcut) {
+            // As in the program, where the engine ends the event loop.
+            connect(m_engine.get(), &QQmlEngine::quit, qApp, &QCoreApplication::quit, Qt::QueuedConnection);
+            QTimer::singleShot(0, m_window, [this] {
+                QTest::keySequence(m_window, QKeySequence::keyBindings(QKeySequence::Quit).constFirst());
+            });
+            constexpr int givenUp = 1;
+            QTimer::singleShot(std::chrono::seconds(10), m_window, [] { QCoreApplication::exit(givenUp); });
+            QCOMPARE(QCoreApplication::exec(), 0);
+        } else {
+            m_window->close();
+        }
+        QTRY_VERIFY(saved().contains("finished=true"));
     }
 
     void paneFitsTheContentOfEveryStep()

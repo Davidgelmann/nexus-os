@@ -9,6 +9,7 @@
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
 #include <QDir>
 #include <QFileInfo>
 #include <QLoggingCategory>
@@ -33,11 +34,12 @@ const QString DisksInterface = u"org.freedesktop.DBus.ObjectManager"_s;
 
 QStringList preciousFolders()
 {
-    QStringList result{QDir::homePath()};
+    QStringList result;
     for (const auto location :
-         {QStandardPaths::GenericDataLocation, QStandardPaths::GenericConfigLocation, QStandardPaths::DesktopLocation,
-          QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation, QStandardPaths::PicturesLocation,
-          QStandardPaths::MusicLocation, QStandardPaths::MoviesLocation}) {
+         {QStandardPaths::GenericDataLocation, QStandardPaths::GenericConfigLocation,
+          QStandardPaths::GenericStateLocation, QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation,
+          QStandardPaths::DownloadLocation, QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation,
+          QStandardPaths::MoviesLocation}) {
         result.append(QStandardPaths::writableLocation(location));
     }
     return result;
@@ -49,13 +51,13 @@ FolderResult measureCache(const QString &path)
     if (!QFileInfo::exists(path)) {
         return {};
     }
-    return isSafeCache(path, preciousFolders()) ? measureFolder(path) : FolderResult{.valid = false};
+    return isSafeCache(path, QDir::homePath(), preciousFolders()) ? measureFolder(path) : FolderResult{.valid = false};
 }
 
 FolderResult emptySafeCache(const QString &path)
 {
     // Checked again, because the folder may have changed since it was measured.
-    return isSafeCache(path, preciousFolders()) ? emptyFolder(path) : FolderResult{.valid = false};
+    return isSafeCache(path, QDir::homePath(), preciousFolders()) ? emptyFolder(path) : FolderResult{.valid = false};
 }
 
 QVariantMap describeDisk(const DBusInterfaces &interfaces)
@@ -95,6 +97,16 @@ StorageMonitor::StorageMonitor(QObject *parent)
         QDBusConnection::systemBus().connect(DisksService, DisksPath, DisksInterface, signal, this,
                                              SLOT(onDisksChanged()));
     }
+    // Not read when it leaves, because the call would start it again.
+    auto *presence = new QDBusServiceWatcher(DisksService, QDBusConnection::systemBus(),
+                                             QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(presence, &QDBusServiceWatcher::serviceRegistered, this, &StorageMonitor::onDisksChanged);
+    connect(presence, &QDBusServiceWatcher::serviceUnregistered, this, [this] {
+        m_disksChanged.stop();
+        m_disks.clear();
+        m_disksKnown = false;
+        Q_EMIT disksChanged();
+    });
     connect(&m_mounts, &QFutureWatcherBase::finished, this, [this] { setFileSystems(m_mounts.result()); });
     connect(&m_measured, &QFutureWatcherBase::finished, this, [this] {
         const FolderResult result = m_measured.result();

@@ -96,9 +96,12 @@ AppWindow {
             openSelection();
             break;
         case "openWindow":
-            applications.openWindow(folderModel.urlAt(rows[0]));
+            if (rows.length === 1)
+                applications.openWindow(urls[0]);
             break;
         case "openWith":
+            if (rows.length !== 1)
+                break;
             openWithMenu.entries = applications.applications(folderModel.mimeTypeAt(rows[0])).map(entry => ({
                         id: entry.id,
                         label: entry.label
@@ -116,7 +119,9 @@ AppWindow {
             paste(navigator.url);
             break;
         case "pasteInto":
-            paste(folderModel.urlAt(rows[0]));
+            // The folder can be gone since the menu opened.
+            if (rows.length === 1 && folderModel.isFolderAt(rows[0]))
+                paste(urls[0]);
             break;
         case "rename":
             if (rows.length === 1 && !inTrash) {
@@ -823,7 +828,7 @@ AppWindow {
                 if (currentName.length > 0)
                     fileOperations.rename(target, name);
                 else
-                    fileOperations.createFolder(navigator.url, name);
+                    fileOperations.createFolder(folder, name);
             }
         }
 

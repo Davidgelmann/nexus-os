@@ -89,6 +89,21 @@ private Q_SLOTS:
         QCOMPARE(read(program + u".out"_s), "BreezeLight");
     }
 
+    /// Two programs at once could finish in the wrong order.
+    void theLastChoiceWins()
+    {
+        const QTemporaryDir directory;
+        const QString program =
+            script(directory, "[ \"$1\" = BreezeDark ] && sleep 0.3\nprintf '%s ' \"$1\" >> \"$0.out\"\n");
+        DesktopColorScheme scheme(program);
+        const QSignalSpy applied(&scheme, &DesktopColorScheme::applied);
+        scheme.apply(true);
+        scheme.apply(true);
+        scheme.apply(false);
+        QTRY_COMPARE(applied.count(), 2);
+        QCOMPARE(read(program + u".out"_s), "BreezeDark BreezeLight ");
+    }
+
     void reportsAFailure()
     {
         const QTemporaryDir directory;

@@ -4,11 +4,15 @@
 #include "apptest.h"
 
 #include <QElapsedTimer>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryFile>
 #include <QTimer>
 
 #include <csignal>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 using namespace Qt::StringLiterals;
 
@@ -168,6 +172,10 @@ private Q_SLOTS:
 
     void openFilesAreNotInherited()
     {
+        // As a library without care would open it.
+        const int careless = open("/dev/null", O_RDONLY); // NOLINT(android-cloexec-open)
+        QVERIFY(careless > 2);
+        const auto closeIt = qScopeGuard([careless] { close(careless); });
         TerminalSession session;
         run(session, u"ls /proc/self/fd | tr '\\n' ' '"_s);
         QTRY_VERIFY(!session.running());

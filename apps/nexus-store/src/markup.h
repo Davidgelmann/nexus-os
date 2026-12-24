@@ -14,4 +14,8 @@ namespace markup
 /// and only its text stays.
 [[nodiscard]] QVariantList blocks(const QString &description);
 
+/// A name or another short text on one line. Longer ones are cut, so a hostile
+/// catalogue cannot fill the window or the memory.
+[[nodiscard]] QString line(const QString &text, qsizetype maximum = 200);
+
 } // namespace markup

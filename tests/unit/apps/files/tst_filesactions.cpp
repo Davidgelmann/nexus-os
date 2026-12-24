@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMimeData>
+#include <QScopeGuard>
 #include <QSignalSpy>
 
 using namespace Qt::StringLiterals;
@@ -118,7 +119,7 @@ private Q_SLOTS:
         key(Qt::Key_Delete);
         QTRY_COMPARE(row(u"Notes.md"_s), -1);
         QTRY_VERIFY(find(u"undoButton"_s) != nullptr);
-        QTRY_VERIFY(isStill());
+        waitUntilStill();
         apptest::click(item(u"undoButton"_s));
         QTRY_VERIFY(row(u"Notes.md"_s) >= 0);
         QCOMPARE(read(document(u"Notes.md"_s)), "# Notes");
@@ -182,6 +183,70 @@ private Q_SLOTS:
         QCOMPARE(names(m_home.path() + "/data/Trash/files"_L1), QStringList());
     }
 
+    /// Menus and dialogs act on what they were opened for, or on nothing.
+    void menuNeedsItsFolder()
+    {
+        m_folder->select(row(u"Letter.odt"_s));
+        key(Qt::Key_C, Qt::ControlModifier);
+        const auto openMenu = [this] {
+            QTest::mouseClick(m_window, Qt::RightButton, {}, centre(file(u"Projects"_s)));
+            QTRY_VERIFY(apptest::findByText(m_window, u"Paste into folder"_s) != nullptr);
+        };
+        openMenu();
+        // As if another program had removed the folder.
+        m_folder->clearSelection();
+        choose(u"Paste into folder"_s);
+        QVERIFY(m_operations->tasks().isEmpty());
+        waitForNoDialog();
+        openMenu();
+        choose(u"Paste into folder"_s);
+        QTRY_COMPARE(read(document(u"Projects/Letter.odt"_s)), "Dear");
+        QTRY_VERIFY(m_operations->tasks().isEmpty());
+        QVERIFY(QFile::remove(document(u"Projects/Letter.odt"_s)));
+        waitForNoDialog();
+    }
+
+    void newFolderStaysWhereItWasAsked()
+    {
+        key(Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(m_window->activeFocusItem(), item(u"nameField"_s));
+        type(u"Asked"_s);
+        // The window leaves a drive that is ejected.
+        m_navigation->open(url(home(u"Music"_s)));
+        key(Qt::Key_Return);
+        QTRY_VERIFY(QFileInfo(document(u"Asked"_s)).isDir());
+        QVERIFY(!QFileInfo::exists(home(u"Music/Asked"_s)));
+        QVERIFY(QDir().rmdir(document(u"Asked"_s)));
+        waitForNoDialog();
+    }
+
+    void openingNeverRuns_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QByteArray>("content");
+        QTest::newRow("script") << u"run.sh"_s << QByteArray("#!/bin/sh\ntouch '%1'\n");
+        QTest::newRow("application") << u"run.desktop"_s
+                                     << QByteArray("[Desktop Entry]\nType=Application\nName=Letter\nExec=touch %1\n");
+    }
+
+    void openingNeverRuns()
+    {
+        QFETCH(QString, name);
+        QFETCH(QByteArray, content);
+        const QString path = document(name);
+        const QString marker = home(u"it-ran"_s);
+        write(path, content.replace("%1", marker.toUtf8()));
+        QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const auto remove = qScopeGuard([&path] { QFile::remove(path); });
+        QTRY_VERIFY(rowOf(path) >= 0);
+        m_window->setProperty("notice", QString());
+        m_folder->select(rowOf(path));
+        key(Qt::Key_Return);
+        // The window says that no application opens it, or why it will not run.
+        QTRY_VERIFY(!m_window->property("notice").toString().isEmpty());
+        QVERIFY(!QFile::exists(marker));
+    }
+
     void showsProperties()
     {
         openContextEntry(file(u"Projects"_s), u"Properties"_s);
@@ -211,6 +276,14 @@ private Q_SLOTS:
         write(home(u"Videos/Letter.odt"_s), "other");
         m_operations->move({url(document(u"Letter.odt"_s))}, url(home(u"Videos"_s)));
         waitForDialog("conflictDialog");
+        // This is how Ctrl+Q arrives.
+        QEvent quit(QEvent::Quit);
+        QCoreApplication::sendEvent(QCoreApplication::instance(), &quit);
+        QVERIFY(m_window->isVisible());
+        waitForDialog("closeDialog");
+        const auto *question = m_window->findChild<QQuickItem *>(u"closeDialog"_s);
+        apptest::click(question->findChild<QQuickItem *>(u"dialogCancel"_s));
+        QCOMPARE(m_operations->tasks().size(), 1);
         m_window->close();
         QVERIFY(m_window->isVisible());
         waitForDialog("closeDialog");
@@ -220,6 +293,18 @@ private Q_SLOTS:
         QTRY_VERIFY(m_operations->tasks().isEmpty());
         QCOMPARE(read(document(u"Letter.odt"_s)), "Dear");
         QCOMPARE(read(home(u"Videos/Letter.odt"_s)), "other");
+    }
+
+private:
+    /// Also finds files that are shown under another name.
+    [[nodiscard]] int rowOf(const QString &path) const
+    {
+        for (int row = 0; row < m_folder->count(); ++row) {
+            if (m_folder->urlAt(row) == url(path)) {
+                return row;
+            }
+        }
+        return -1;
     }
 };
 

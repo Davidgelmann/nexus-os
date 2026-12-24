@@ -1,5 +1,7 @@
 #include "sourcebackend.h"
 
+#include "markup.h"
+
 #include <QCoreApplication>
 #include <QLocale>
 
@@ -49,8 +51,9 @@ QString why(const Outcome &outcome)
     case Outcome::Error::WouldRemove:
         return Text::tr("It would remove other packages: %1. Nothing was changed.").arg(packages);
     case Outcome::Error::Failed:
-        return outcome.details.isEmpty() ? Text::tr("The software service gave no reason. Try again later.")
-                                         : Text::tr("Message of the service: %1").arg(outcome.details.simplified());
+        return outcome.details.isEmpty()
+                   ? Text::tr("The software service gave no reason. Try again later.")
+                   : Text::tr("Message of the service: %1").arg(markup::line(outcome.details, 500));
     }
     return {};
 }

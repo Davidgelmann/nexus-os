@@ -179,20 +179,19 @@ void AptSource::readInstalled()
     });
 }
 
-void AptSource::findPackage(const QString &name, int job,
+void AptSource::findPackage(const QString &name, Transaction::Filter version, int job,
                             const std::function<void(const Package &package, const Report &)> &found)
 {
-    run(Daemon::resolve(name, Transaction::FilterArch | Transaction::FilterNewest), job,
-        [name, found](const Report &report) {
-            Package match;
-            for (const Package &package : report.packages) {
-                // The installed one wins, so a removal names what is there.
-                if (package.name == name && (match.id.isEmpty() || package.installed())) {
-                    match = package;
-                }
+    run(Daemon::resolve(name, Transaction::FilterArch | version), job, [name, found](const Report &report) {
+        Package match;
+        for (const Package &package : report.packages) {
+            // The installed one wins, so a removal names what is there.
+            if (package.name == name && (match.id.isEmpty() || package.installed())) {
+                match = package;
             }
-            found(match, report);
-        });
+        }
+        found(match, report);
+    });
 }
 
 QFuture<OfferDetails> AptSource::details(const Entry &entry)
@@ -207,20 +206,21 @@ QFuture<OfferDetails> AptSource::details(const Entry &entry)
         promise->addResult(details);
         promise->finish();
     };
-    findPackage(offer->handle, 0, [this, answer](const Package &package, const Report & /*report*/) {
-        if (package.id.isEmpty()) {
-            answer({});
-            return;
-        }
-        run(Daemon::getDetails(package.id), 0, [id = package.id, answer](const Report &report) {
-            OfferDetails details;
-            details.texts.version = Transaction::packageVersion(id);
-            const Sizes sizes = report.sizes.value(id);
-            details.installedBytes = sizes.installed;
-            details.downloadBytes = sizes.download;
-            answer(details);
-        });
-    });
+    findPackage(offer->handle, Transaction::FilterNewest, 0,
+                [this, answer](const Package &package, const Report & /*report*/) {
+                    if (package.id.isEmpty()) {
+                        answer({});
+                        return;
+                    }
+                    run(Daemon::getDetails(package.id), 0, [id = package.id, answer](const Report &report) {
+                        OfferDetails details;
+                        details.texts.version = Transaction::packageVersion(id);
+                        const Sizes sizes = report.sizes.value(id);
+                        details.installedBytes = sizes.installed;
+                        details.downloadBytes = sizes.download;
+                        answer(details);
+                    });
+                });
     return promise->future();
 }
 
@@ -233,39 +233,42 @@ QFuture<QList<Entry>> AptSource::search(const QString & /*text*/)
 void AptSource::simulateRemoval(const QString &package, int job,
                                 const std::function<void(const QString &id, const RemovalPlan &)> &done)
 {
-    findPackage(package, job, [this, package, job, done](const Package &match, const Report &found) {
-        const QString id = match.id;
-        RemovalPlan plan;
-        if (id.isEmpty() || !match.installed()) {
-            plan.outcome = found.outcome;
-            if (plan.outcome.error == Outcome::Error::None) {
-                plan.outcome.error = Outcome::Error::NotFound;
-            }
-            done(id, plan);
-            return;
-        }
-        Transaction *transaction = Daemon::removePackage(
-            id, true, false, Transaction::TransactionFlagSimulate | Transaction::TransactionFlagOnlyTrusted);
-        run(transaction, job, [package, id, done](const Report &report) {
-            RemovalPlan effects;
-            effects.outcome = report.outcome;
-            for (const Package &other : report.packages) {
-                if (goesAway(other.info) && other.name != package && !effects.packages.contains(other.name)) {
-                    effects.packages.append(other.name);
+    // Not the newest: with an update waiting, that one is not installed.
+    findPackage(
+        package, Transaction::FilterInstalled, job,
+        [this, package, job, done](const Package &match, const Report &found) {
+            const QString id = match.id;
+            RemovalPlan plan;
+            if (id.isEmpty() || !match.installed()) {
+                plan.outcome = found.outcome;
+                if (plan.outcome.error == Outcome::Error::None) {
+                    plan.outcome.error = Outcome::Error::NotFound;
                 }
+                done(id, plan);
+                return;
             }
-            effects.packages.sort();
-            effects.essential = essentialPackages(QStringList(package) + effects.packages);
-            if (effects.outcome.error == Outcome::Error::Essential) {
-                // apt's own list, of which it reports no packages.
-                effects.outcome = {};
-                if (effects.essential.isEmpty()) {
-                    effects.essential.append(package);
+            Transaction *transaction = Daemon::removePackage(
+                id, true, false, Transaction::TransactionFlagSimulate | Transaction::TransactionFlagOnlyTrusted);
+            run(transaction, job, [package, id, done](const Report &report) {
+                RemovalPlan effects;
+                effects.outcome = report.outcome;
+                for (const Package &other : report.packages) {
+                    if (goesAway(other.info) && other.name != package && !effects.packages.contains(other.name)) {
+                        effects.packages.append(other.name);
+                    }
                 }
-            }
-            done(id, effects);
+                effects.packages.sort();
+                effects.essential = essentialPackages(QStringList(package) + effects.packages);
+                if (effects.outcome.error == Outcome::Error::Essential) {
+                    // apt's own list, of which it reports no packages.
+                    effects.outcome = {};
+                    if (effects.essential.isEmpty()) {
+                        effects.essential.append(package);
+                    }
+                }
+                done(id, effects);
+            });
         });
-    });
 }
 
 QFuture<RemovalPlan> AptSource::planRemoval(const Entry &entry)
@@ -312,41 +315,42 @@ void AptSource::start(int job, const Operation &operation)
 
 void AptSource::install(int job, const Entry &entry)
 {
-    findPackage(entry.offer(UbuntuSourceId)->handle, job, [this, job](const Package &package, const Report &found) {
-        const QString id = package.id;
-        if (found.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
-            finish(job, found.outcome);
-            return;
-        }
-        if (id.isEmpty()) {
-            finish(job, {.error = Outcome::Error::NotFound, .details = {}, .packages = {}});
-            return;
-        }
-        if (package.installed()) {
-            finish(job, {});
-            return;
-        }
-        // A conflict can make apt remove something to install something else.
-        Transaction *simulation =
-            Daemon::installPackage(id, Transaction::TransactionFlagSimulate | Transaction::TransactionFlagOnlyTrusted);
-        run(simulation, job, [this, job, id](const Report &report) {
-            QStringList removed;
-            for (const Package &other : report.packages) {
-                if (goesAway(other.info)) {
-                    removed.append(other.name);
-                }
-            }
-            if (report.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
-                finish(job, report.outcome);
-            } else if (!removed.isEmpty()) {
-                finish(job, {.error = Outcome::Error::WouldRemove, .details = {}, .packages = removed});
-            } else {
-                m_jobs[job].showProgress = true;
-                run(Daemon::installPackage(id, Transaction::TransactionFlagOnlyTrusted), job,
-                    [this, job](const Report &installed) { finish(job, installed.outcome); });
-            }
-        });
-    });
+    findPackage(entry.offer(UbuntuSourceId)->handle, Transaction::FilterNewest, job,
+                [this, job](const Package &package, const Report &found) {
+                    const QString id = package.id;
+                    if (found.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
+                        finish(job, found.outcome);
+                        return;
+                    }
+                    if (id.isEmpty()) {
+                        finish(job, {.error = Outcome::Error::NotFound, .details = {}, .packages = {}});
+                        return;
+                    }
+                    if (package.installed()) {
+                        finish(job, {});
+                        return;
+                    }
+                    // A conflict can make apt remove something to install something else.
+                    Transaction *simulation = Daemon::installPackage(id, Transaction::TransactionFlagSimulate |
+                                                                             Transaction::TransactionFlagOnlyTrusted);
+                    run(simulation, job, [this, job, id](const Report &report) {
+                        QStringList removed;
+                        for (const Package &other : report.packages) {
+                            if (goesAway(other.info)) {
+                                removed.append(other.name);
+                            }
+                        }
+                        if (report.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
+                            finish(job, report.outcome);
+                        } else if (!removed.isEmpty()) {
+                            finish(job, {.error = Outcome::Error::WouldRemove, .details = {}, .packages = removed});
+                        } else {
+                            m_jobs[job].showProgress = true;
+                            run(Daemon::installPackage(id, Transaction::TransactionFlagOnlyTrusted), job,
+                                [this, job](const Report &installed) { finish(job, installed.outcome); });
+                        }
+                    });
+                });
 }
 
 void AptSource::remove(int job, const Operation &operation)

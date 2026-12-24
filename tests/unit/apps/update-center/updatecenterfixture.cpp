@@ -97,6 +97,7 @@ void UpdateCenterFixture::init()
     m_recovery->set(u"Supported"_s, true);
     m_recovery->set(u"UnsupportedReason"_s, QString());
     m_recovery->set(u"PendingRestore"_s, QString());
+    m_recovery->set(u"BootedSnapshot"_s, QString());
     m_recovery->set(u"Snapshots"_s, QVariantList{QVariantMap{{u"id"_s, u"1"_s},
                                                              {u"created"_s, now() - 3 * Day},
                                                              {u"kind"_s, u"update"_s},

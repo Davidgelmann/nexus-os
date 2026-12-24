@@ -1,7 +1,8 @@
 #include "pointerdevices.h"
 
+#include "dbuscall.h"
+
 #include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 #include <QLoggingCategory>
@@ -78,10 +79,8 @@ void PointerDevices::refresh()
 {
     QDBusMessage message = propertyCall(managerPath(), u"Get"_s);
     message << managerInterface() << u"devicesSysNames"_s;
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
-        watcher->deleteLater();
-        const QDBusPendingReply<QDBusVariant> reply = *watcher;
+    callAsync(m_bus, message, this, [this](const QDBusMessage &answer) {
+        const QDBusPendingReply<QDBusVariant> reply = answer;
         m_ready = !reply.isError();
         m_order.clear();
         m_devices.clear();
@@ -103,10 +102,8 @@ void PointerDevices::fetchDevice(const QString &sysName)
 {
     QDBusMessage message = propertyCall(managerPath() + u'/' + sysName, u"GetAll"_s);
     message << deviceInterface();
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, sysName] {
-        watcher->deleteLater();
-        const QDBusPendingReply<QVariantMap> reply = *watcher;
+    callAsync(m_bus, message, this, [this, sysName](const QDBusMessage &answer) {
+        const QDBusPendingReply<QVariantMap> reply = answer;
         if (reply.isError()) {
             qCWarning(lcPointer) << "Cannot read" << sysName << reply.error().message();
             return;
@@ -164,10 +161,8 @@ void PointerDevices::set(bool touchpad, const QString &property, const QVariant 
         }
         QDBusMessage message = propertyCall(managerPath() + u'/' + sysName, u"Set"_s);
         message << deviceInterface() << property << QVariant::fromValue(QDBusVariant(typed));
-        auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, sysName] {
-            watcher->deleteLater();
-            const QDBusPendingReply<> reply = *watcher;
+        callAsync(m_bus, message, this, [this, sysName](const QDBusMessage &answer) {
+            const QDBusPendingReply<> reply = answer;
             if (reply.isError()) {
                 qCWarning(lcPointer) << "Cannot change" << sysName << reply.error().message();
                 Q_EMIT failed(tr("The setting could not be changed: %1").arg(reply.error().message()));

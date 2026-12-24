@@ -1,6 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
-import Nexus.UI
 import Nexus.AppKit
 
 Item {

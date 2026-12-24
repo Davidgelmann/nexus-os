@@ -31,6 +31,8 @@ SmoothCard {
             return Phrases.advice(apps.failureName) || (apps.failedAction === "refresh" ? qsTr("Looking for updates did not work. Check your internet connection, then try again.") : qsTr("Not everything was updated. The applications still work in their old version. Check your internet connection and the free disk space, then try again."));
         case AppUpdates.Available:
             return [Phrases.count(apps.updates.length, qsTr("1 update"), qsTr("%1 updates")), apps.totalBytes > 0 ? qsTr("%1 to download").arg(Phrases.size(apps.totalBytes)) : "", qsTr("no restart needed")].filter(text => text.length > 0).join(" · ");
+        case AppUpdates.NotChecked:
+            return qsTr("No updates are known. Look for updates to be sure.");
         default:
             return qsTr("No updates found for your applications.");
         }
@@ -60,7 +62,8 @@ SmoothCard {
 
         NexusButton {
             objectName: "updateApps"
-            visible: root.phase === AppUpdates.Available
+            // One source that does not answer must not hold back the others.
+            visible: root.phase === AppUpdates.Available || (root.phase === AppUpdates.Failed && root.apps.failedAction === "refresh" && root.apps.updates.length > 0)
             text: qsTr("Update all")
             onClicked: root.apps.update([])
         }
@@ -74,7 +77,7 @@ SmoothCard {
 
         NexusIconButton {
             objectName: "refreshApps"
-            visible: root.phase === AppUpdates.UpToDate
+            visible: [AppUpdates.NotChecked, AppUpdates.UpToDate, AppUpdates.Available].includes(root.phase)
             symbol: "view-refresh-symbolic"
             text: qsTr("Look for application updates")
             onClicked: root.apps.refresh()

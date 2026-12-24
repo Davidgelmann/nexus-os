@@ -161,6 +161,35 @@ private Q_SLOTS:
         QVERIFY(!m_service->isInstalled(u"gwenview"_s));
     }
 
+    void removesDespiteWaitingUpdate()
+    {
+        startService();
+        m_service->edit([](MockPackages &state) { state.newer.insert(u"gwenview-plugins"_s, u"2"_s); });
+        AptSource source;
+        QTRY_COMPARE(source.state(), SourceBackend::Ready);
+        QCOMPARE(run(source, operationFor(Operation::Kind::Remove, u"gwenview-plugins"_s)).error, Outcome::Error::None);
+        QVERIFY(!m_service->isInstalled(u"gwenview-plugins"_s));
+    }
+
+    void survivesServiceRestart()
+    {
+        startService();
+        AptSource source;
+        QTRY_COMPARE(source.state(), SourceBackend::Ready);
+        m_service->edit([](MockPackages &state) { state.stepTime = 60000; });
+        QSignalSpy finished(&source, &SourceBackend::finished);
+        source.start(1, operationFor(Operation::Kind::Install, u"kate"_s));
+        QTRY_VERIFY(m_service->log().contains(u"install kate"_s));
+        m_service.reset();
+        QTRY_COMPARE(finished.size(), 1);
+        QVERIFY(finished.first().at(1).value<Outcome>().error != Outcome::Error::None);
+        QTRY_COMPARE(source.state(), SourceBackend::Unavailable);
+        startService();
+        QTRY_COMPARE(source.state(), SourceBackend::Ready);
+        QCOMPARE(run(source, operationFor(Operation::Kind::Install, u"kate"_s)).error, Outcome::Error::None);
+        QCOMPARE(finished.size(), 2);
+    }
+
     void neverRemovesTheDesktop()
     {
         startService();

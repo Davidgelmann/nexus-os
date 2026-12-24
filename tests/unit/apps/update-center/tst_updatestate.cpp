@@ -488,7 +488,21 @@ private Q_SLOTS:
         Apps apps;
         QCOMPARE(apps.state.phase(), AppUpdates::Connecting);
         apps.start();
+        // The service starts with an empty list, which proves nothing.
+        QCOMPARE(apps.state.phase(), AppUpdates::NotChecked);
+        apps.state.refresh();
+        apps.answer(u"r1"_s);
+        apps.finish(u"r1"_s, false, Prefix + "Failed"_L1);
+        QCOMPARE(apps.state.phase(), AppUpdates::Failed);
+        apps.state.dismiss();
+        QCOMPARE(apps.state.phase(), AppUpdates::NotChecked);
+        apps.state.refresh();
+        apps.answer(u"r2"_s);
+        apps.finish(u"r2"_s);
         QCOMPARE(apps.state.phase(), AppUpdates::UpToDate);
+        apps.state.setReady(false);
+        apps.state.setReady(true);
+        QCOMPARE(apps.state.phase(), AppUpdates::NotChecked);
         apps.set(u"Updates"_s,
                  QVariantList{QVariantMap{{u"ref"_s, u"app/a"_s}, {u"id"_s, u"a"_s}, {u"downloadBytes"_s, 1000}},
                               QVariantMap{{u"ref"_s, u"app/b"_s}, {u"name"_s, u"Bee"_s}, {u"downloadBytes"_s, 500}},

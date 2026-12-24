@@ -26,7 +26,8 @@ class ProcessModel : public QAbstractListModel
     /// Row of the selected process, or -1. The selection ends with the process
     /// or when a filter hides it, and never moves on to another one.
     Q_PROPERTY(int selectedRow READ selectedRow NOTIFY selectionChanged)
-    /// Object with pid, startTime, name and own, or empty.
+    /// Object with pid, startTime, name, own, role (see ProcessRole) and
+    /// itself (it is this program), or empty.
     Q_PROPERTY(QVariantMap selected READ selected NOTIFY selectionChanged)
 
 public:

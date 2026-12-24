@@ -13,6 +13,7 @@ namespace
 
 constexpr auto transactionInterface = "org.freedesktop.PackageKit.Transaction"_L1;
 constexpr qulonglong installedFilter = 1ULL << 2;
+constexpr qulonglong newestFilter = 1ULL << 16;
 constexpr qulonglong onlyTrustedFlag = 1ULL << 1;
 constexpr qulonglong simulateFlag = 1ULL << 2;
 
@@ -96,11 +97,14 @@ void MockTransaction::GetPackages(qulonglong filter)
     finish();
 }
 
-void MockTransaction::Resolve(qulonglong /*filter*/, const QStringList &names)
+void MockTransaction::Resolve(qulonglong filter, const QStringList &names)
 {
     const QMutexLocker lock(m_mutex);
     for (const QString &name : names) {
-        if (m_state->packages.contains(name)) {
+        if ((filter & newestFilter) != 0 && m_state->newer.contains(name)) {
+            Q_EMIT Package(infoAvailable, name + u';' + m_state->newer.value(name) + ";amd64;ubuntu"_L1, {});
+        } else if (m_state->packages.contains(name) &&
+                   ((filter & installedFilter) == 0 || m_state->packages.value(name).installed)) {
             Q_EMIT Package(m_state->packages.value(name).installed ? infoInstalled : infoAvailable, idOf(name), {});
         }
     }

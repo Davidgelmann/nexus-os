@@ -43,12 +43,19 @@ void DesktopColorScheme::apply(bool dark)
     if (!available()) {
         return;
     }
+    if (m_running) {
+        // Two at once could finish in the wrong order.
+        m_next = dark;
+        return;
+    }
+    m_running = true;
     auto *process = new QProcess(this);
     process->setProcessChannelMode(QProcess::MergedChannels);
     const auto fail = [this, process] {
         qCWarning(lcColorScheme) << m_program << process->errorString() << process->readAll();
         Q_EMIT failed(tr("Other applications could not be switched. NEXUS itself uses the new colours."));
         process->deleteLater();
+        applyNext();
     };
     connect(process, &QProcess::errorOccurred, this, [fail](QProcess::ProcessError error) {
         // Every other error is also reported by finished().
@@ -63,6 +70,15 @@ void DesktopColorScheme::apply(bool dark)
         }
         process->deleteLater();
         Q_EMIT applied();
+        applyNext();
     });
     process->start(m_program, {dark ? u"BreezeDark"_s : u"BreezeLight"_s});
+}
+
+void DesktopColorScheme::applyNext()
+{
+    m_running = false;
+    if (const std::optional<bool> next = std::exchange(m_next, std::nullopt)) {
+        apply(*next);
+    }
 }

@@ -27,6 +27,14 @@ public:
     void apply(const DisplayConfig &wanted) override
     {
         applications.append(wanted);
+        if (silent) {
+            return;
+        }
+        if (failures > 0) {
+            --failures;
+            Q_EMIT applied(QStringLiteral("busy"));
+            return;
+        }
         for (const DisplayState &display : wanted) {
             if (std::ranges::find(config, display.id, &DisplayState::id) == config.end()) {
                 Q_EMIT applied(QStringLiteral("disconnected"));
@@ -42,6 +50,10 @@ public:
     DisplayConfig config;
     QList<DisplayConfig> applications;
     QString error;
+    /// How many changes fail before one works.
+    int failures = 0;
+    /// Never answers a change.
+    bool silent = false;
 
     /// Two displays side by side, the left one is the primary one.
     static DisplayConfig two()

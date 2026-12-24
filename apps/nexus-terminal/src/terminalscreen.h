@@ -57,6 +57,8 @@ struct Line {
 
     /// The character with its marks, or a space for an empty cell.
     [[nodiscard]] QString cellText(int column) const;
+    /// Bytes that this line takes.
+    [[nodiscard]] std::size_t memory() const;
 };
 
 } // namespace terminal
@@ -89,6 +91,9 @@ public:
     static constexpr int MaximumColumns = 1000;
     static constexpr int MinimumRows = 2;
     static constexpr int MaximumRows = 500;
+    /// Limit of the scrollback besides the number of lines, because a program
+    /// can write lines that are very long or full of combining marks.
+    static constexpr std::size_t MaximumScrollbackBytes = std::size_t{256} * 1024 * 1024;
 
     TerminalScreen(int rows, int columns, QObject *parent = nullptr);
     ~TerminalScreen() override;
@@ -109,7 +114,8 @@ public:
     [[nodiscard]] qint64 endLine() const { return screenTop() + m_rows; }
     /// An empty line for numbers out of range.
     [[nodiscard]] const terminal::Line &line(qint64 number) const;
-    void setScrollbackLimit(int lines);
+    void setScrollbackLimit(int lines, std::size_t bytes = MaximumScrollbackBytes);
+    [[nodiscard]] std::size_t scrollbackBytes() const { return m_scrollbackBytes; }
 
     /// Column and row on the screen.
     [[nodiscard]] QPoint cursor() const { return m_cursor; }
@@ -151,6 +157,7 @@ Q_SIGNALS:
 private:
     struct Callbacks;
 
+    void trimScrollback();
     void refreshRow(int row);
     void damage(int first, int last);
     void write(const QByteArray &bytes);
@@ -169,6 +176,8 @@ private:
     std::deque<terminal::Line> m_scrollback;
     qint64 m_dropped = 0;
     std::size_t m_scrollbackLimit = 10000;
+    std::size_t m_scrollbackBytes = 0;
+    std::size_t m_scrollbackByteLimit = MaximumScrollbackBytes;
     int m_dirtyFirst = 0;
     int m_dirtyLast = -1;
     bool m_changed = false;

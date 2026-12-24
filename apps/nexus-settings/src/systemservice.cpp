@@ -1,8 +1,9 @@
 #include "systemservice.h"
 
+#include "dbuscall.h"
+
 #include <QDBusError>
 #include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QLoggingCategory>
 
@@ -49,10 +50,8 @@ void SystemService::fetch()
     QDBusMessage message = QDBusMessage::createMethodCall(m_address.name, m_address.path,
                                                           u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
     message << m_address.name;
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
-        watcher->deleteLater();
-        const QDBusPendingReply<QVariantMap> reply = *watcher;
+    callAsync(m_bus, message, this, [this](const QDBusMessage &answer) {
+        const QDBusPendingReply<QVariantMap> reply = answer;
         m_ready = !reply.isError();
         m_unavailable = reply.isError();
         if (m_ready) {
@@ -84,11 +83,7 @@ void SystemService::call(const QString &method, const QVariantList &arguments,
     QDBusMessage message = QDBusMessage::createMethodCall(m_address.name, m_address.path, m_address.name, method);
     message.setArguments(arguments);
     message.setInteractiveAuthorizationAllowed(true);
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message, int(CallTimeout.count())), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, finished] {
-        watcher->deleteLater();
-        finished(watcher->reply());
-    });
+    callAsync(m_bus, message, this, finished, int(CallTimeout.count()));
 }
 
 void SystemService::change(const QString &method, const QVariantList &arguments)

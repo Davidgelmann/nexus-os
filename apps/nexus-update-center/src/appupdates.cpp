@@ -24,7 +24,17 @@ AppUpdates::Phase AppUpdates::phase() const
     if (!failedAction().isEmpty()) {
         return Failed;
     }
-    return m_updates.isEmpty() ? UpToDate : Available;
+    if (!m_updates.isEmpty()) {
+        return Available;
+    }
+    return m_checked.value_or(false) ? UpToDate : NotChecked;
+}
+
+void AppUpdates::jobEnded(const QString &kind, bool success)
+{
+    if (kind == "refresh"_L1) {
+        m_checked = success;
+    }
 }
 
 void AppUpdates::valuesUpdated()
@@ -34,6 +44,10 @@ void AppUpdates::valuesUpdated()
         return;
     }
     m_source = source;
+    if (!source.isEmpty() && !m_checked) {
+        // Another program has looked for them.
+        m_checked = true;
+    }
     m_updates.clear();
     m_totalBytes = 0;
     for (const QVariant &value : source) {

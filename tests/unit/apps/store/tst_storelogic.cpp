@@ -69,6 +69,14 @@ private Q_SLOTS:
         QVERIFY(markup::blocks(u"<p>x</p>"_s.repeated(5000)).size() <= 200);
     }
 
+    void shortensLines()
+    {
+        QCOMPARE(markup::line(u"  Two\nlines "_s), u"Two lines"_s);
+        QCOMPARE(markup::line(u"x"_s.repeated(1000000)).size(), 200);
+        QCOMPARE(markup::line(u"12345"_s, 5), u"12345"_s);
+        QCOMPARE(markup::line(u"123456"_s, 5), u"1234\u2026"_s);
+    }
+
     void protectsTheSystem_data()
     {
         QTest::addColumn<bool>("essential");
@@ -90,6 +98,9 @@ private Q_SLOTS:
                                  "bash",
                                  "tar",
                                  "zlib1g",
+                                 "cryptsetup-initramfs",
+                                 "btrfs-progs",
+                                 "lvm2",
                                  "libkf6i18n6",
                                  "kwin-common:amd64"}) {
             QTest::newRow(name) << true;

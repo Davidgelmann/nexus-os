@@ -77,3 +77,10 @@ QVariantList markup::blocks(const QString &description)
     flush(u"paragraph"_s);
     return blocks;
 }
+
+QString markup::line(const QString &text, qsizetype maximum)
+{
+    // Cut before as well: simplified() copies everything.
+    const QString plain = text.left(4 * maximum).simplified();
+    return plain.size() <= maximum ? plain : plain.left(maximum - 1) + u'\u2026';
+}

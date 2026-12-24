@@ -64,6 +64,10 @@ AppWindow {
             nextButton.forceActiveFocus(Qt.OtherFocusReason);
     }
 
+    // Closing early is an answer too, or it would open at every login. A choice
+    // on the last step is kept.
+    onClosing: Setup.setFinished()
+
     Component.onCompleted: {
         openRequestedStep();
         nextButton.forceActiveFocus(Qt.OtherFocusReason);
@@ -122,17 +126,17 @@ AppWindow {
 
             Drop {
                 diameter: root.width < 500 ? 40 : 92
-                offset: root.width < 500 ? Qt.point(140, -110) : Qt.point(284, -92)
+                offset: root.width < 500 ? Qt.point(140, -110) : Qt.point(284, -58)
             }
 
             Drop {
                 diameter: root.width < 500 ? 20 : 40
-                offset: root.width < 500 ? Qt.point(100, -134) : Qt.point(206, -142)
+                offset: root.width < 500 ? Qt.point(100, -134) : Qt.point(218, -132)
             }
 
             Drop {
                 diameter: root.width < 500 ? 28 : 60
-                offset: root.width < 500 ? Qt.point(-138, -100) : Qt.point(-292, 82)
+                offset: root.width < 500 ? Qt.point(-138, -100) : Qt.point(-292, 126)
             }
 
             GlassSurface {
@@ -313,12 +317,32 @@ AppWindow {
         property real apart: root.first ? 1 : 0
 
         objectName: "glassDrop"
+        // No text lies on a drop, so it can be clear. With the tint of a pane
+        // it would look like a flat disc.
+        tint: Qt.alpha(Theme.colors.glassTint, 0.12)
         x: (stage.width - width) / 2 + offset.x * apart
         y: (stack.pageAt(0) as StepPage).pane.y + (stack.pageAt(0) as StepPage).pane.height / 2 - height / 2 + offset.y * apart
         width: diameter * Math.max(0, Math.min(1, apart * 1.5))
         height: width
         radius: width / 2
         visible: apart > 0 && !solid
+
+        // Light that falls in from above makes it round.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: width / 2
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Qt.alpha(Theme.colors.glassRim, Theme.colors.glassRim.a * 0.22)
+                }
+                GradientStop {
+                    position: 0.55
+                    color: Qt.alpha(Theme.colors.glassRim, 0)
+                }
+            }
+        }
 
         Behavior on apart {
             NumberAnimation {

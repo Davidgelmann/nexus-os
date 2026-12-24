@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -100,6 +101,25 @@ DisplaySettings::DisplaySettings(DisplayBackend *backend, QObject *parent)
     });
     m_countdown.setInterval(std::chrono::seconds(1));
     connect(&m_countdown, &QTimer::timeout, this, &DisplaySettings::onTick);
+    m_answerLimit.setSingleShot(true);
+    m_answerLimit.setInterval(std::chrono::seconds(10));
+    connect(&m_answerLimit, &QTimer::timeout, this, [this] {
+        if (m_step == Step::Applying) {
+            // Maybe it worked, maybe the picture is gone. The countdown is right
+            // for both.
+            startConfirming();
+        } else if (m_step == Step::Reverting) {
+            onRevertFailed(tr("The display service does not answer."));
+        }
+    });
+    m_retry.setSingleShot(true);
+    m_retry.setInterval(std::chrono::milliseconds(500));
+    connect(&m_retry, &QTimer::timeout, this, [this] {
+        // Reads first, because a display can be gone.
+        m_retryAfterLoad = true;
+        m_answerLimit.start();
+        m_backend->load();
+    });
 }
 
 void DisplaySettings::load()
@@ -122,6 +142,9 @@ void DisplaySettings::onLoaded(const DisplayConfig &config)
     m_unavailableReason.clear();
     Q_EMIT stateChanged();
     Q_EMIT displaysChanged();
+    if (std::exchange(m_retryAfterLoad, false) && m_step == Step::Reverting) {
+        restoreOld();
+    }
 }
 
 QVariantMap DisplaySettings::describe(const DisplayState &display) const
@@ -306,32 +329,50 @@ void DisplaySettings::reset()
 
 void DisplaySettings::onApplied(const QString &error)
 {
-    const Step finished = m_step;
-    if (!error.isEmpty()) {
-        setStep(Step::Idle);
-        Q_EMIT failed(finished == Step::Reverting ? tr("The old display settings could not be restored: %1").arg(error)
-                                                  : tr("The display settings could not be changed: %1").arg(error));
-        m_backend->load();
-        if (finished == Step::Reverting) {
-            Q_EMIT reverted();
+    switch (m_step) {
+    case Step::Applying:
+        if (error.isEmpty()) {
+            startConfirming();
+            return;
         }
-        return;
-    }
-    if (finished == Step::Applying) {
-        m_current = m_edited;
-        m_secondsLeft = ConfirmSeconds;
-        Q_EMIT secondsLeftChanged();
-        m_countdown.start();
-        setStep(Step::Confirming);
-        // A display can have been unplugged in the meantime.
-        m_backend->load();
-    } else if (finished == Step::Reverting) {
+        break;
+    case Step::Confirming:
+        // An answer after the limit. Only a failure changes anything.
+        if (error.isEmpty()) {
+            return;
+        }
+        m_countdown.stop();
+        break;
+    case Step::Reverting:
+        if (!error.isEmpty()) {
+            onRevertFailed(error);
+            return;
+        }
         m_current = m_before;
         m_edited = m_before;
         setStep(Step::Idle);
         m_backend->load();
         Q_EMIT reverted();
+        Q_EMIT displaysChanged();
+        return;
+    case Step::Idle:
+        m_backend->load();
+        return;
     }
+    setStep(Step::Idle);
+    Q_EMIT failed(tr("The display settings could not be changed: %1").arg(error));
+    m_backend->load();
+}
+
+void DisplaySettings::startConfirming()
+{
+    m_current = m_edited;
+    m_secondsLeft = ConfirmSeconds;
+    Q_EMIT secondsLeftChanged();
+    m_countdown.start();
+    setStep(Step::Confirming);
+    // A display can have been unplugged in the meantime.
+    m_backend->load();
     Q_EMIT displaysChanged();
 }
 
@@ -357,25 +398,54 @@ void DisplaySettings::revert()
 {
     if (m_step == Step::Confirming) {
         m_countdown.stop();
-        // A display that was unplugged since then must not stop the others from
-        // coming back.
-        const auto gone = m_before.removeIf([this](const DisplayState &old) {
-            return std::ranges::none_of(m_current, [&old](const DisplayState &now) { return now.id == old.id; });
-        });
-        if (!m_before.isEmpty() && std::ranges::none_of(m_before, &DisplayState::enabled)) {
-            m_before.first().enabled = true;
-            m_before.first().primary = true;
-        }
-        if (gone > 0) {
-            m_before = arrangement::arranged(m_before);
-        }
+        m_attempts = 0;
         setStep(Step::Reverting);
-        m_backend->apply(m_before);
+        restoreOld();
     }
+}
+
+void DisplaySettings::restoreOld()
+{
+    // A display that was unplugged since then must not stop the others from
+    // coming back.
+    const auto gone = m_before.removeIf([this](const DisplayState &old) {
+        return std::ranges::none_of(m_current, [&old](const DisplayState &now) { return now.id == old.id; });
+    });
+    if (!m_before.isEmpty() && std::ranges::none_of(m_before, &DisplayState::enabled)) {
+        m_before.first().enabled = true;
+        m_before.first().primary = true;
+    }
+    if (gone > 0) {
+        m_before = arrangement::arranged(m_before);
+    }
+    ++m_attempts;
+    m_answerLimit.start();
+    m_backend->apply(m_before);
+}
+
+void DisplaySettings::onRevertFailed(const QString &error)
+{
+    m_answerLimit.stop();
+    m_retryAfterLoad = false;
+    // The user may see nothing now, so this does not give up at once.
+    if (m_attempts < RevertAttempts) {
+        m_retry.start();
+        return;
+    }
+    setStep(Step::Idle);
+    Q_EMIT failed(tr("The old display settings could not be restored: %1").arg(error));
+    m_backend->load();
+    Q_EMIT reverted();
 }
 
 void DisplaySettings::setStep(Step step)
 {
     m_step = step;
+    m_retry.stop();
+    if (applying()) {
+        m_answerLimit.start();
+    } else {
+        m_answerLimit.stop();
+    }
     Q_EMIT stateChanged();
 }

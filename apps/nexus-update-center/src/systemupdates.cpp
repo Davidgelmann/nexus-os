@@ -162,7 +162,6 @@ bool SystemUpdates::restorePending() const
 
 QString SystemUpdates::bootedSnapshot() const
 {
-    // Older versions of the service do not have the property.
     return m_recoveryReady ? m_recoveryValues.value(u"BootedSnapshot"_s).toString() : QString();
 }
 

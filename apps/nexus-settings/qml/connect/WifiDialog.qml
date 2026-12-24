@@ -26,7 +26,7 @@ NexusDialog {
         problem = reason;
         busy = false;
         nameField.clear();
-        passwordField.clear();
+        forgetPassword();
         passwordField.revealed = false;
         show();
         (hiddenNetwork ? nameField : passwordField).forceActiveFocus(Qt.PopupFocusReason);
@@ -37,6 +37,11 @@ NexusDialog {
         problem = reason;
         passwordField.selectAll();
         passwordField.forceActiveFocus(Qt.OtherFocusReason);
+    }
+
+    // clear() would keep the text for Undo.
+    function forgetPassword(): void {
+        passwordField.text = "";
     }
 
     function byteLength(text: string): int {
@@ -78,7 +83,7 @@ NexusDialog {
         passwordField.forceActiveFocus(Qt.OtherFocusReason);
         connectRequested(networkName, passwordField.text, hiddenNetwork);
     }
-    onClosed: passwordField.clear()
+    onClosed: forgetPassword()
 
     NexusTextField {
         id: nameField

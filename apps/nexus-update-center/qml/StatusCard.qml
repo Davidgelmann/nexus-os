@@ -34,7 +34,7 @@ SmoothCard {
         case SystemUpdates.Checking:
             return say(qsTr("Checking for updates"), qsTr("Reading the newest package lists. This takes a moment."), "view-refresh-symbolic");
         case SystemUpdates.UpToDate:
-            return say(qsTr("Your system is up to date"), checkedText, "checkmark-symbolic");
+            return say(qsTr("Your system is up to date"), [updates.groups.length > 0 ? qsTr("Some updates are held back, see below.") : "", checkedText].filter(text => text.length > 0).join(" "), "checkmark-symbolic");
         case SystemUpdates.Outdated:
             return say(qsTr("Check for new updates"), [qsTr("No updates are known, but there may be new ones."), checkedText].join(" "), "system-software-update-symbolic");
         case SystemUpdates.Available:

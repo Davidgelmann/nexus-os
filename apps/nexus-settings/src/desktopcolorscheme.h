@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QQmlEngine>
 
+#include <optional>
+
 /// Switches KDE applications between light and dark with Plasma's own program.
 /// Applications that ask the desktop portal, such as GTK ones and Firefox, get
 /// the same preference from there.
@@ -25,5 +27,10 @@ Q_SIGNALS:
     void failed(const QString &message);
 
 private:
+    void applyNext();
+
     QString m_program;
+    bool m_running = false;
+    /// Chosen while the program was busy with the last choice.
+    std::optional<bool> m_next;
 };

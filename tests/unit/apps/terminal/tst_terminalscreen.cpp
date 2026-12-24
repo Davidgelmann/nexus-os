@@ -144,6 +144,30 @@ private Q_SLOTS:
         QCOMPARE(screen.row(0), "line 97");
     }
 
+    // Lines can be long and full of marks, so their number alone is no limit.
+    void scrollbackMemory()
+    {
+        constexpr std::size_t limit = std::size_t{200} * 1024;
+        Screen screen(4, 200);
+        screen.setScrollbackLimit(100000, limit);
+        const QByteArray cell = "e\u0301\u0302\u0303\u0304\u0305";
+        for (int i = 0; i < 100; ++i) {
+            screen.show("\r\n" + cell.repeated(200));
+        }
+        QVERIFY(screen.scrollbackBytes() <= limit);
+        QVERIFY(screen.firstLine() > 0);
+        QVERIFY(screen.firstLine() < screen.screenTop());
+        // The sum stays right when lines come back or go away.
+        screen.resize(8, 200);
+        std::size_t bytes = 0;
+        for (qint64 number = screen.firstLine(); number < screen.screenTop(); ++number) {
+            bytes += screen.line(number).memory();
+        }
+        QCOMPARE(screen.scrollbackBytes(), bytes);
+        screen.show("\x1b[3J");
+        QCOMPARE(screen.scrollbackBytes(), std::size_t(0));
+    }
+
     void resizeKeepsText()
     {
         Screen screen(6, 20);

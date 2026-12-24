@@ -32,7 +32,8 @@ struct ProcessList {
     quint64 totalTicks = 0;
 };
 
-/// Reads all programs. Threads of the kernel are left out. Processes that end
+/// Reads all programs. Threads of the kernel and processes
+/// that have ended are left out. Processes that end
 /// meanwhile are skipped. `proc` is /proc or a fixture.
 ProcessList readProcesses(const QString &proc);
 

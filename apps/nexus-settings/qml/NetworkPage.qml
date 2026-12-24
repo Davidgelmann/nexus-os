@@ -68,7 +68,7 @@ NexusPage {
             }
             const failure = qsTr("Could not connect to %1.").arg(ssid);
             // The service's name for a password that is missing or wrong.
-            const wrongPassword = problem.name === "InvalidArgument" && security !== "none";
+            const wrongPassword = problem.name === "InvalidArgument" && !["none", "owe", "enterprise"].includes(security);
             const reason = wrongPassword ? failure + " " + qsTr("Check the password and try again.") : network.describe(failure, problem.name, problem.message);
             if (asked)
                 wifiDialog.fail(reason);

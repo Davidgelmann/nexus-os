@@ -115,6 +115,17 @@ void TestNetworkPage::networkAsksForPassword()
     QTRY_VERIFY(item(u"wifiDialog"_s) == nullptr);
     QVERIFY(item(u"networkError"_s) == nullptr);
     QVERIFY2(password->property("text").toString().isEmpty(), "the password must not stay in memory");
+
+    // Nor can the next person bring it back.
+    press(item(u"network:Neighbour"_s));
+    QTRY_VERIFY(item(u"password"_s) != nullptr && item(u"password"_s)->hasActiveFocus());
+    apptest::click(item(u"revealPassword"_s));
+    password->forceActiveFocus();
+    QTest::keyClick(m_window, Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(password->property("text").toString().isEmpty());
+    QVERIFY(!password->property("canUndo").toBool());
+    QTest::keyClick(m_window, Qt::Key_Escape);
+    QTRY_VERIFY(item(u"wifiDialog"_s) == nullptr);
 }
 
 void TestNetworkPage::networkReportsWrongPassword()

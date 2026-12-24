@@ -154,6 +154,13 @@ AppWindow {
         }
     }
 
+    // What the question about a paste shows. Text that is left out must be
+    // announced, and characters that reverse or hide text must be seen.
+    function pastePreview(text: string): string {
+        const start = text.slice(0, 2000).replace(/\s+$/, "");
+        return (/\S/.test(text.slice(start.length)) ? start + "\n…" : start).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "\ufffd");
+    }
+
     onModalChanged: {
         if (!modal && focusPending) {
             focusPending = false;
@@ -413,7 +420,7 @@ AppWindow {
                 anchors.top: parent.top
                 anchors.margins: Theme.spaceSm
                 // A line break at the end would look like an empty line.
-                text: root.askedText.slice(0, 2000).replace(/\s+$/, "")
+                text: root.pastePreview(root.askedText)
                 font.family: TerminalSettings.fontFamily
                 font.pixelSize: 13
                 color: Theme.colors.textPrimary

@@ -211,8 +211,21 @@ protected:
     {
         QVERIFY(target != nullptr);
         QVERIFY(target->isEnabled());
-        reveal(target);
-        waitUntilStill(target);
+        // On a busy computer the page can still grow, so that it cannot scroll
+        // far enough yet.
+        const auto isVisible = [&] {
+            const QPointF centre = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
+            return QRectF(QPointF(), m_window->size()).contains(centre);
+        };
+        for (int attempt = 0; attempt < 10; ++attempt) {
+            waitUntilStill(target);
+            reveal(target);
+            waitUntilStill(target);
+            if (isVisible()) {
+                break;
+            }
+        }
+        QVERIFY(isVisible());
         apptest::click(target);
     }
     /// Rows may still travel to their place.

@@ -27,6 +27,32 @@ private Q_SLOTS:
         QCOMPARE(title(), u"Your system is up to date"_s);
     }
 
+    void failedApplicationCheck()
+    {
+        m_flatpak->set(u"Updates"_s, QVariantList());
+        startServices();
+        load();
+        QTRY_VERIFY(text("appsText").startsWith(u"No updates are known"_s));
+        m_flatpak->answer(u"Refresh"_s, u"r1"_s);
+        click("refreshApps");
+        QTRY_VERIFY(m_flatpak->calls().contains(u"Refresh"_s));
+        QTRY_VERIFY(text("appsText").startsWith(u"Looking for"_s));
+        // One source answered and another one did not.
+        m_flatpak->set(u"Updates"_s, QVariantList{QVariantMap{{u"ref"_s, u"app/org.kde.kate/x86_64/stable"_s},
+                                                              {u"id"_s, u"org.kde.kate"_s},
+                                                              {u"name"_s, u"Kate"_s},
+                                                              {u"downloadBytes"_s, 1000ULL}}});
+        m_flatpak->finish(u"r1"_s, false, u"Failed"_s, u"example.org does not answer"_s);
+        QTRY_VERIFY(item(u"retryApps"_s) != nullptr);
+        m_flatpak->answer(u"Update"_s, u"u1"_s);
+        click("updateApps");
+        QTRY_VERIFY(m_flatpak->calls().contains(u"Update"_s));
+        m_flatpak->set(u"Updates"_s, QVariantList());
+        m_flatpak->finish(u"u1"_s);
+        // The check still has not worked.
+        QTRY_VERIFY(text("appsText").startsWith(u"No updates are known"_s));
+    }
+
     void failedInstallationDuringRestart()
     {
         writeFile(u"offline"_s, "[PackageKit Offline Update Results]\nSuccess=false\nErrorDetails=The disk is full\n");
@@ -54,12 +80,7 @@ private Q_SLOTS:
         load();
         QTRY_VERIFY(item(u"prepare"_s) != nullptr);
         QVERIFY(item(u"bootedSnapshot"_s) == nullptr);
-        // Handed in here, because Nexus.System only passes on what the contract
-        // has, and this property is new there.
-        auto *system = m_window->property("backend").value<QObject *>()->property("system").value<QObject *>();
-        QVariantMap values = system->property("recoveryValues").toMap();
-        values.insert(u"BootedSnapshot"_s, u"1"_s);
-        system->setProperty("recoveryValues", values);
+        m_recovery->set(u"BootedSnapshot"_s, u"1"_s);
         QTRY_VERIFY(item(u"bootedSnapshot"_s) != nullptr);
         QTRY_VERIFY(item(u"prepare"_s) == nullptr);
         QVERIFY(item(u"installNow"_s) == nullptr);

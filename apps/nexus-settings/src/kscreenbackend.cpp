@@ -58,6 +58,13 @@ void toOutput(const DisplayState &display, KScreen::Output &output)
     output.setReplicationSource(display.mirrorOf);
 }
 
+/// Never empty, because an empty text means that it worked.
+QString errorOf(const KScreen::ConfigOperation &operation)
+{
+    const QString error = operation.errorString();
+    return error.isEmpty() ? KScreenBackend::tr("The display service did not say why.") : error;
+}
+
 } // namespace
 
 KScreenBackend::KScreenBackend(QObject *parent)
@@ -108,7 +115,7 @@ void KScreenBackend::apply(const DisplayConfig &displays)
     connect(read, &KScreen::ConfigOperation::finished, this, [this, read, displays] {
         const KScreen::ConfigPtr config = read->config();
         if (read->hasError() || !config) {
-            Q_EMIT applied(read->errorString());
+            Q_EMIT applied(errorOf(*read));
             return;
         }
         KScreen::OutputPtr primary;
@@ -136,7 +143,7 @@ void KScreenBackend::apply(const DisplayConfig &displays)
             if (write->hasError()) {
                 qCWarning(lcDisplays) << "Cannot change the displays:" << write->errorString();
             }
-            Q_EMIT applied(write->hasError() ? write->errorString() : QString());
+            Q_EMIT applied(write->hasError() ? errorOf(*write) : QString());
         });
     });
 }

@@ -1,5 +1,7 @@
 #include "pagetest.h"
 
+#include <QElapsedTimer>
+
 using namespace Qt::StringLiterals;
 
 /// The sound page.
@@ -48,9 +50,9 @@ void TestSoundPage::soundSliderIgnoresEchoes()
 {
     open(u"SoundPage"_s);
     QTRY_VERIFY(item(u"outputVolume"_s) != nullptr);
-    QTest::qWait(500);
     QQuickItem *slider = inside(u"outputVolume"_s, u"volume"_s);
-    QCOMPARE(slider->property("value").toDouble(), 0.45);
+    QTRY_COMPARE(slider->property("value").toDouble(), 0.45);
+    QTest::qWait(500);
     // Showing the page and values from the service write nothing.
     m_services.change(u"Audio"_s, u"Volume"_s, 0.2);
     QTRY_COMPARE(slider->property("value").toDouble(), 0.2);
@@ -60,18 +62,25 @@ void TestSoundPage::soundSliderIgnoresEchoes()
     const auto at = [&](double part) {
         return slider->mapToScene(QPointF(10 + ((slider->width() - 20) * part), slider->height() / 2)).toPoint();
     };
+    QElapsedTimer dragging;
+    dragging.start();
     QTest::mousePress(m_window, Qt::LeftButton, {}, at(0.2));
     for (int step = 1; step <= 40; ++step) {
         QTest::mouseMove(m_window, at(0.2 + (step * 0.01)));
         QTest::qWait(5);
         const double here = slider->property("value").toDouble();
-        // A late report of an earlier position.
-        m_services.change(u"Audio"_s, u"Volume"_s, 0.25);
+        // A late report of an earlier position. Not after the last one: that
+        // would be a change by someone else, which the slider has to show.
+        if (step < 40) {
+            m_services.change(u"Audio"_s, u"Volume"_s, 0.25);
+        }
         QTest::qWait(5);
         QCOMPARE(slider->property("value").toDouble(), here);
     }
     const auto during = m_services.calls(u"Set"_s).size();
-    QVERIFY2(during > 1 && during < 25, qPrintable(QString::number(during)));
+    // At most one for every 50 ms, however slow the computer is.
+    const qint64 allowed = (dragging.elapsed() / 50) + 2;
+    QVERIFY2(during > 1 && during <= allowed, qPrintable(u"%1 of %2"_s.arg(during).arg(allowed)));
     QTest::mouseRelease(m_window, Qt::LeftButton, {}, at(0.6));
     const double released = slider->property("value").toDouble();
     QVERIFY(qAbs(released - 0.6) < 0.02);

@@ -5,6 +5,8 @@ nexus_add_application(NAME settings MODULE Settings
     SOURCES
         src/appearancewriter.cpp
         src/appearancewriter.h
+        src/dbuscall.cpp
+        src/dbuscall.h
         src/defaultapplications.cpp
         src/defaultapplications.h
         src/desktopcolorscheme.cpp

@@ -27,12 +27,13 @@ The program creates no snapshots. The Recovery service makes one each time
 before APT changes packages, also during a restart.
 
 "Up to date" is shown only if the last check worked and is not older than a
-week. After a failed or stopped check the program asks for a new one.
+week. After a failed or stopped check the program asks for a new one. For the
+Flatpak applications the same words need a check that worked while the service
+runs, because the service starts with an empty list.
 
 If the next restart goes back to a snapshot, or a snapshot runs now
-(`BootedSnapshot`), installing is not offered, because the restart would undo it
-and APT refuses it. Without the property `BootedSnapshot` the program assumes
-the normal system.
+(`BootedSnapshot`), installing is not offered, because the restart would undo
+it. While a restore waits, APT refuses it too.
 
 ## Dependencies
 

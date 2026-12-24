@@ -54,6 +54,20 @@ private Q_SLOTS:
         }
     }
 
+    /// The shell starts the program with --page.
+    void startsWithAPage()
+    {
+        for (const QString &id :
+             {u"network"_s, u"bluetooth"_s, u"sound"_s, u"power"_s, u"display"_s, u"notifications"_s}) {
+            LaunchRequest::instance().set(id, {}, {});
+            QQmlApplicationEngine engine;
+            QQuickWindow *window = apptest::loadWindow(engine, "Nexus.Settings");
+            QVERIFY(window != nullptr);
+            QCOMPARE(window->property("currentPage").toString(), id);
+            QTRY_VERIFY(apptest::findByName(window, id + u"Page"_s) != nullptr);
+        }
+    }
+
     /// The state on a computer without any of the services.
     void explainsWhatIsMissing()
     {

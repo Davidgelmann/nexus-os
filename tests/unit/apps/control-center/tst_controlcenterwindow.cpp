@@ -262,6 +262,31 @@ private Q_SLOTS:
         QVERIFY(!model->isActive());
     }
 
+    void warnsBeforeEndingTheSession()
+    {
+        QProcess child;
+        const QString program = m_home.path() + "/ksmserver"_L1;
+        QVERIFY(QFile::copy(QStandardPaths::findExecutable(u"bash"_s), program));
+        child.start(program, {u"-c"_s, u"read line"_s});
+        QVERIFY2(child.waitForStarted(), qPrintable(child.errorString()));
+        open("processes");
+        auto *model = m_window->findChild<ProcessModel *>(u"processModel"_s);
+        item("processSearch")->setProperty("text", QString::number(child.processId()));
+        QTRY_COMPARE(model->rowCount(), 1);
+        model->select(0);
+        press("endButton");
+        QTRY_VERIFY(item("dialogConfirm") != nullptr);
+        QVERIFY(m_window->findChild<QObject *>(u"endDialog"_s)->property("text").toString().contains(u"session"_s));
+        QTRY_COMPARE(m_window->findChild<QQuickItem *>(u"endDialog"_s)->opacity(), 1.0);
+        QVERIFY(apptest::savePicture(m_window, QStringLiteral(SCREENSHOT_DIR), u"control-center-end-session"_s));
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(item("dialogConfirm") == nullptr);
+        QCOMPARE(child.state(), QProcess::Running);
+        child.kill();
+        QVERIFY(child.waitForFinished());
+        item("processSearch")->setProperty("text", QString());
+    }
+
     void drawsNothingWithoutNeed()
     {
         // The overview is hidden and still gets new values. Its bars must not

@@ -38,7 +38,7 @@ Item {
         spacing: 12
 
         NexusSymbol {
-            name: root.error ? "dialog-warning-symbolic" : "dialog-information-symbolic"
+            name: root.error ? "dialog-warning-symbolic" : "help-about-symbolic"
             color: root.error ? Theme.colors.danger : Theme.colors.accent
         }
 

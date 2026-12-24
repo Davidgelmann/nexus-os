@@ -93,6 +93,27 @@ private Q_SLOTS:
         QTRY_VERIFY(view()->hasActiveFocus());
     }
 
+    // What the question shows must not look harmless when the text is not.
+    void pastePreviewIsHonest()
+    {
+        load();
+        // Unlike a shell, cat does not ask for bracketed paste. Its answer
+        // shows that the end of that mode has arrived as well.
+        type(u"clear; cat"_s);
+        QTRY_COMPARE(view()->session()->busyProgram(), "cat");
+        type(u"ready"_s);
+        QTRY_COMPARE(text().count("ready"), 2);
+        view()->pasteText(u"ls"_s + QString(3000, u' ') + u"\nrm -r folder\n"_s, false);
+        QTRY_VERIFY(isOpen("pasteDialog"));
+        QCOMPARE(item(u"pastePreview"_s)->property("text").toString(), u"ls\n…"_s);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!isOpen("pasteDialog"));
+        view()->pasteText(u"echo \u202Eabc\necho"_s, false);
+        QTRY_VERIFY(isOpen("pasteDialog"));
+        QCOMPARE(item(u"pastePreview"_s)->property("text").toString(), u"echo \uFFFDabc\necho"_s);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+    }
+
     // The question belongs to one tab. If that ends, the text goes nowhere.
     void pasteStaysInItsTab()
     {

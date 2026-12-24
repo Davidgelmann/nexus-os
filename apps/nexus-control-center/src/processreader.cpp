@@ -46,6 +46,10 @@ ProcessList readProcesses(const QString &proc)
         if (!stat || !status || stat->pid != pid || stat->kernelThread) {
             continue;
         }
+        // It has ended and only waits for its parent to notice.
+        if (stat->state == 'Z' || stat->state == 'X') {
+            continue;
+        }
         const uint user = status->users.constFirst();
         if (!users.contains(user)) {
             users.insert(user, userName(user));

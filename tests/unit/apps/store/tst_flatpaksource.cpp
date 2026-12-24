@@ -158,6 +158,48 @@ private Q_SLOTS:
         QCOMPARE(m_outcomes.first().second.error, Outcome::Error::Cancelled);
     }
 
+    void goesOnWhenCancellingFails()
+    {
+        startInstall();
+        answer(u"job7"_s);
+        m_source->cancel(1);
+        QSignalSpy progress(m_source.get(), &SourceBackend::progress);
+        m_source->reply(m_calls.last().number, {}, u"Failed"_s, {});
+        QCOMPARE(progress.size(), 1);
+        QVERIFY(progress.first().at(3).toBool());
+        m_source->cancel(1);
+        QCOMPARE(m_calls.last().method, u"CancelJob"_s);
+        QCOMPARE(m_calls.size(), 4);
+    }
+
+    void refusesHostileTexts_data()
+    {
+        QTest::addColumn<QString>("icon");
+        QTest::addColumn<bool>("accepted");
+        QTest::newRow("name") << u"org.kde.kate"_s << true;
+        QTest::newRow("file") << u"/var/lib/flatpak/kate.png"_s << true;
+        QTest::newRow("https") << u"https://a.example/1.png"_s << false;
+        QTest::newRow("data") << u"data:image/png;base64,AAAA"_s << false;
+        QTest::newRow("server") << u"//a.example/1.png"_s << false;
+        QTest::newRow("relative") << u"../kate.png"_s << false;
+    }
+
+    void refusesHostileTexts()
+    {
+        QFETCH(const QString, icon);
+        QFETCH(const bool, accepted);
+        const QFuture<QList<Entry>> future = m_source->search(u"kate"_s);
+        answer(QVariantList{QVariantMap{{u"id"_s, u"org.kde.kate"_s},
+                                        {u"ref"_s, u"app/org.kde.kate/x86_64/stable"_s},
+                                        {u"name"_s, u"Kate\n"_s.repeated(5000)},
+                                        {u"icon"_s, icon}},
+                            QVariantMap{{u"id"_s, u"../../evil"_s}, {u"ref"_s, u"app/x/x86_64/stable"_s}}});
+        QCOMPARE(future.result().size(), 1);
+        const Entry entry = future.result().first();
+        QVERIFY(entry.name.size() <= 200 && !entry.name.contains(u'\n'));
+        QCOMPARE(entry.icon, accepted ? icon : QString());
+    }
+
     void cancelsWhilePreparing()
     {
         m_source->start(1, operationFor(Operation::Kind::Install));
@@ -221,7 +263,8 @@ private Q_SLOTS:
         QFuture<OfferDetails> future = m_source->details(operationFor(Operation::Kind::Install).entry);
         QVariantMap map = details();
         map.insert(u"description"_s, u"<p>One</p>"_s);
-        map.insert(u"screenshots"_s, QStringList{u"https://a.example/1.png"_s, u"http://a.example/2.png"_s});
+        map.insert(u"screenshots"_s, QStringList{u"https://a.example/1.png"_s, u"http://a.example/2.png"_s,
+                                                 u"file:///etc/passwd"_s, u"https:///3.png"_s});
         answer(map);
         QVERIFY(future.isFinished());
         QCOMPARE(future.result().texts.description.size(), 1);

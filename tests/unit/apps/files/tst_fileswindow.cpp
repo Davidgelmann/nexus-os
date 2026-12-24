@@ -97,6 +97,8 @@ private Q_SLOTS:
         QTest::mouseDClick(m_window, Qt::LeftButton, {}, centre(file(u"Projects"_s)));
         QCOMPARE(m_navigation->url().fileName(), "Projects");
         settle();
+        // New crumbs get their places with the next frame.
+        waitUntilStill();
         apptest::click(item(u"crumb-0"_s));
         QCOMPARE(m_navigation->url(), url(m_home.path()));
     }

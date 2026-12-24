@@ -12,7 +12,7 @@ bool isEssentialPackage(const QString &name)
     // The first group covers a whole family, such as "systemd-sysv". The second
     // covers one package whose name can end in a library version.
     static const QRegularExpression pattern(
-        uR"(\A(?:(?:nexus|kwin|systemd|libsystemd|linux|grub|shim|sddm|ubuntu|initramfs-tools|xdg-desktop-portal|)"
+        uR"(\A(?:(?:nexus|kwin|systemd|libsystemd|linux|grub|shim|sddm|ubuntu|initramfs-tools|cryptsetup|btrfs|lvm2|e2fsprogs|apparmor|xdg-desktop-portal|)"
         uR"(plasma-(?:desktop|workspace|framework|integration|activities|nm|pa|session))(?:-.+)?|)"
         uR"((?:dbus|dbus-user-session|dbus-daemon|apt|dpkg|libc|libpam|libstdc\+\+|polkitd|polkit-kde-agent|packagekit|flatpak|)"
         uR"(appstream|network-manager|pipewire|wireplumber|xwayland|dracut|sudo|bash|coreutils|util-linux|base-files|)"

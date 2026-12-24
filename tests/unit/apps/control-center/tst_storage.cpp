@@ -10,6 +10,7 @@
 
 #include <QSignalSpy>
 
+#include <sys/mount.h>
 #include <sys/stat.h>
 
 using namespace Qt::StringLiterals;
@@ -95,22 +96,47 @@ private Q_SLOTS:
         QVERIFY(measureFolder(root + "/missing"_L1).valid);
     }
 
+    /// A bind mount looks like any folder of the same disk.
+    void staysOutOfBindMounts()
+    {
+        const QTemporaryDir folder;
+        const QString root = folder.path();
+        QVERIFY(writeFixture(root, u"outside/keep"_s, "important"));
+        QVERIFY(writeFixture(root, u"cache/file"_s, "x"));
+        QVERIFY(QDir().mkpath(root + "/cache/mounted"_L1));
+        const QByteArray source = QFile::encodeName(root + "/outside"_L1);
+        const QByteArray target = QFile::encodeName(root + "/cache/mounted"_L1);
+        if (mount(source.constData(), target.constData(), nullptr, MS_BIND, nullptr) != 0) {
+            QSKIP("Mounting needs a privileged container");
+        }
+        const FolderResult result = emptyFolder(root + "/cache"_L1);
+        const bool kept = QFile::exists(root + "/outside/keep"_L1);
+        QCOMPARE(umount2(target.constData(), MNT_DETACH), 0);
+        QVERIFY(kept);
+        QCOMPARE(result.failures, 1);
+        QVERIFY(!QFile::exists(root + "/cache/file"_L1));
+    }
+
     void refusesWrongCacheFolder()
     {
         const QTemporaryDir folder;
         const QString home = folder.path() + "/home"_L1;
         QVERIFY(QDir().mkpath(home + "/.cache"_L1));
         QVERIFY(QDir().mkpath(home + "/.config"_L1));
-        const QStringList precious{home, home + "/.config"_L1};
-        QVERIFY(isSafeCache(home + "/.cache"_L1, precious));
-        QVERIFY(!isSafeCache(home, precious));
-        QVERIFY(!isSafeCache(home + "/.cache/.."_L1, precious));
-        QVERIFY(!isSafeCache(home + "/.config"_L1, precious));
-        QVERIFY(!isSafeCache(folder.path(), precious));
-        QVERIFY(!isSafeCache(u"/"_s, precious));
-        QVERIFY(!isSafeCache(QString(), precious));
+        const QStringList precious{home + "/.config"_L1, home + "/Documents"_L1};
+        QVERIFY(QDir().mkpath(home + "/Documents/letters"_L1));
+        QVERIFY(isSafeCache(home + "/.cache"_L1, home, precious));
+        QVERIFY(!isSafeCache(home, home, precious));
+        QVERIFY(!isSafeCache(home + "/.cache/.."_L1, home, precious));
+        QVERIFY(!isSafeCache(home + "/.config"_L1, home, precious));
+        QVERIFY(!isSafeCache(folder.path(), home, precious));
+        QVERIFY(!isSafeCache(u"/"_s, home, precious));
+        QVERIFY(!isSafeCache(QString(), home, precious));
         QVERIFY(QFile::link(home, folder.path() + "/link"_L1));
-        QVERIFY(!isSafeCache(folder.path() + "/link"_L1, precious));
+        QVERIFY(!isSafeCache(folder.path() + "/link"_L1, home, precious));
+        QVERIFY(!isSafeCache(home + "/Documents/letters"_L1, home, precious));
+        // Without a folder of their own, documents are in the home folder.
+        QVERIFY(isSafeCache(home + "/.cache"_L1, home, {home}));
     }
 
     void cleansCache()
@@ -175,6 +201,14 @@ private Q_SLOTS:
         QCOMPARE(ssd[u"name"_s].toString(), u"Samsung SSD 990 PRO"_s);
         QVERIFY(ssd[u"solidState"_s].toBool());
         QVERIFY(!ssd[u"failing"_s].toBool());
+
+        // Nothing old is shown while the service is gone.
+        QDBusConnection connection(u"disks"_s);
+        QVERIFY(connection.unregisterService(u"org.freedesktop.UDisks2"_s));
+        QTRY_VERIFY(!storage.disksKnown());
+        QVERIFY(storage.disks().isEmpty());
+        QVERIFY(connection.registerService(u"org.freedesktop.UDisks2"_s));
+        QTRY_COMPARE(storage.disks().size(), 2);
     }
 
 private:

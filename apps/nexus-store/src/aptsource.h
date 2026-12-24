@@ -63,7 +63,7 @@ private:
     /// Collects what `transaction` reports. `job` is 0 for questions.
     void run(PackageKit::Transaction *transaction, int job, const Done &done);
     void readInstalled();
-    void findPackage(const QString &name, int job,
+    void findPackage(const QString &name, PackageKit::Transaction::Filter version, int job,
                      const std::function<void(const Package &package, const Report &)> &found);
     void simulateRemoval(const QString &package, int job,
                          const std::function<void(const QString &id, const RemovalPlan &)> &done);

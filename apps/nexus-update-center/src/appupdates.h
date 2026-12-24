@@ -2,6 +2,8 @@
 
 #include "servicestate.h"
 
+#include <optional>
+
 /// State of the Flatpak application updates, from the service Flatpak.
 class AppUpdates : public ServiceState
 {
@@ -23,6 +25,8 @@ public:
         Working,
         Failed,
         Available,
+        /// No updates are known, but no check has shown that there are none.
+        NotChecked,
         UpToDate,
     };
     Q_ENUM(Phase)
@@ -47,10 +51,15 @@ Q_SIGNALS:
 protected:
     [[nodiscard]] QString normalKind(const QString &kind) const override;
     void valuesUpdated() override;
+    void jobEnded(const QString &kind, bool success) override;
+    void readyLost() override { m_checked.reset(); }
 
 private:
     QVariantList m_source;
     QVariantList m_updates;
     double m_totalBytes = 0;
+    /// Whether the last check worked, or nothing if there was none. The service
+    /// starts with an empty list, so that alone says nothing.
+    std::optional<bool> m_checked;
     QStringList m_wanted;
 };

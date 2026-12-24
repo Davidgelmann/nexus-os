@@ -578,7 +578,7 @@ private Q_SLOTS:
         if (!other.isValid()) {
             QSKIP("There is no second file system.");
         }
-        const QByteArray content(6 * 1024 * 1024, 'x');
+        const QByteArray content(qsizetype{6} * 1024 * 1024, 'x');
         for (int number = 0; number < 6; ++number) {
             write(path(u"from/box/%1"_s.arg(number)), content);
         }
@@ -601,6 +601,10 @@ private Q_SLOTS:
             const bool here = read(path(u"from/box/"_s + name)) == content;
             const bool there = read(other.path() + "/box/"_L1 + name) == content;
             QVERIFY2(here || (moving && there), qPrintable(name));
+            // Half a file must not look like a whole one. The worker may still
+            // be busy with its last block.
+            const QString target = other.path() + "/box/"_L1 + name;
+            QTRY_VERIFY2(!QFile::exists(target) || read(target) == content, qPrintable(name));
         }
     }
 
@@ -608,10 +612,10 @@ private Q_SLOTS:
     {
         // The small shared memory of a container is a disk that fills up.
         const QTemporaryDir other(u"/dev/shm/nexus-files-XXXXXX"_s);
-        if (!other.isValid() || QStorageInfo(other.path()).bytesTotal() > 128 * 1024 * 1024) {
+        if (!other.isValid() || QStorageInfo(other.path()).bytesTotal() > qint64{128} * 1024 * 1024) {
             QSKIP("There is no small file system to fill.");
         }
-        const qint64 size = QStorageInfo(other.path()).bytesAvailable() + 1024 * 1024;
+        const qint64 size = QStorageInfo(other.path()).bytesTotal() + qint64{1024} * 1024;
         QFile large(path(u"from/large"_s));
         QVERIFY(large.open(QIODevice::WriteOnly) && large.resize(size));
         large.close();

@@ -14,12 +14,12 @@ struct FolderResult {
 };
 
 /// Both walk through open folders instead of paths and never through a symbolic
-/// link or into another file system. So nothing outside `path` can be reached,
+/// link or into another mount, not even a bind mount of the same disk. So nothing outside `path` can be reached,
 /// even if somebody swaps a folder for a link meanwhile. They can take long.
 FolderResult measureFolder(const QString &path);
 /// Removes what is in the folder and keeps the folder.
 FolderResult emptyFolder(const QString &path);
 
-/// Whether `cache` can only be a cache. It is not if it is or contains one of
-/// the folders in `precious`, which a wrong XDG_CACHE_HOME could cause.
-bool isSafeCache(const QString &cache, const QStringList &precious);
+/// Whether `cache` can only be a cache. It is not if it is or contains `home`
+/// or one of the folders in `precious`, or lies in one of the latter, which a wrong XDG_CACHE_HOME could cause.
+bool isSafeCache(const QString &cache, const QString &home, const QStringList &precious);

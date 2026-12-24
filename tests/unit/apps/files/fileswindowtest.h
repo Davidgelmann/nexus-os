@@ -100,7 +100,7 @@ protected:
     void choose(const QString &entry) const
     {
         QTRY_VERIFY(apptest::findByText(m_window, entry) != nullptr);
-        QTRY_VERIFY(isStill());
+        waitUntilStill();
         apptest::click(apptest::findByText(m_window, entry));
     }
     void openContextEntry(QQuickItem *target, const QString &entry) const
@@ -117,8 +117,16 @@ protected:
     }
     void waitForNoDialog() const
     {
+        QTRY_VERIFY(!m_window->property("modal").toBool());
+        waitUntilStill();
+    }
+
+    /// Not with QTRY_VERIFY. That asks again after a success, when a thumbnail
+    /// may have arrived, and reports the second answer as a timeout.
+    void waitUntilStill() const
+    {
         // Several test programs share the processor, so this may take a while.
-        QTRY_VERIFY_WITH_TIMEOUT(!m_window->property("modal").toBool() && isStill(), 20000);
+        QVERIFY(QTest::qWaitFor([this] { return isStill(); }, 20000));
     }
 
     /// Two frames look the same.

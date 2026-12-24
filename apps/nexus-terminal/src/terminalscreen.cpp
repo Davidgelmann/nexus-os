@@ -193,6 +193,18 @@ QString terminal::Line::cellText(int column) const
     return result;
 }
 
+std::size_t terminal::Line::memory() const
+{
+    std::size_t bytes = sizeof(Line) + (cells.capacity() * sizeof(Cell)) + (marks.capacity() * sizeof(std::u32string));
+    for (const std::u32string &mark : marks) {
+        // Short strings are stored in the object itself.
+        if (mark.capacity() > std::u32string().capacity()) {
+            bytes += (mark.capacity() + 1) * sizeof(char32_t);
+        }
+    }
+    return bytes;
+}
+
 /// The functions that libvterm calls. `user` is the TerminalScreen.
 struct TerminalScreen::Callbacks {
     static TerminalScreen &self(void *user) { return *static_cast<TerminalScreen *>(user); }
@@ -278,11 +290,10 @@ struct TerminalScreen::Callbacks {
         }
         trim(line);
         line.cells.shrink_to_fit();
+        line.marks.shrink_to_fit();
+        screen.m_scrollbackBytes += line.memory();
         screen.m_scrollback.push_back(std::move(line));
-        if (screen.m_scrollback.size() > screen.m_scrollbackLimit) {
-            screen.m_scrollback.pop_front();
-            ++screen.m_dropped;
-        }
+        screen.trimScrollback();
         screen.m_changed = true;
         return 1;
     }
@@ -293,6 +304,7 @@ struct TerminalScreen::Callbacks {
         if (screen.m_scrollback.empty()) {
             return 0;
         }
+        screen.m_scrollbackBytes -= screen.m_scrollback.back().memory();
         const Line line = std::move(screen.m_scrollback.back());
         screen.m_scrollback.pop_back();
         VTermColor text;
@@ -335,6 +347,7 @@ struct TerminalScreen::Callbacks {
         TerminalScreen &screen = self(user);
         screen.m_dropped = screen.screenTop();
         screen.m_scrollback.clear();
+        screen.m_scrollbackBytes = 0;
         screen.m_changed = true;
         return 1;
     }
@@ -520,15 +533,23 @@ const Line &TerminalScreen::line(qint64 number) const
     return number < top ? m_scrollback[std::size_t(number - m_dropped)] : m_lines[std::size_t(number - top)];
 }
 
-void TerminalScreen::setScrollbackLimit(int lines)
+void TerminalScreen::setScrollbackLimit(int lines, std::size_t bytes)
 {
     m_scrollbackLimit = std::size_t(std::max(lines, 0));
-    while (m_scrollback.size() > m_scrollbackLimit) {
+    m_scrollbackByteLimit = bytes;
+    trimScrollback();
+    flush();
+}
+
+void TerminalScreen::trimScrollback()
+{
+    while (m_scrollback.size() > m_scrollbackLimit ||
+           (m_scrollbackBytes > m_scrollbackByteLimit && !m_scrollback.empty())) {
+        m_scrollbackBytes -= m_scrollback.front().memory();
         m_scrollback.pop_front();
         ++m_dropped;
         m_changed = true;
     }
-    flush();
 }
 
 TerminalScreen::CursorShape TerminalScreen::cursorShape() const

@@ -46,6 +46,8 @@ without one.
   asked for bracketed paste.
 - Output is read for 8 ms at a time. The kernel makes a fast program wait, so
   the memory does not fill and the window stays usable.
+- The scrollback of a tab takes at most 256 MB. After that the oldest lines go,
+  even if fewer lines than the preference are left.
 - Programs inherit no open files except their terminal.
 
 ## Dependencies
@@ -74,6 +76,6 @@ memory.
   Text that runs from right to left is shown in the order of its cells.
 - F13 and higher keys are not sent.
 - A cell takes 16 bytes. 100,000 full lines of 120 columns are about 190 MB for
-  each tab.
+  each tab. Many tabs together have no common limit.
 - Closing asks about the program in the foreground, not about jobs in the
   background.

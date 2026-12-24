@@ -6,6 +6,8 @@
 #include <QTimer>
 #include <QVariantList>
 
+#include <chrono>
+
 /// Edits the displays. Changes are collected until apply(). After that the user
 /// has 15 seconds to keep them, or the old settings come back, because a wrong
 /// setting can leave nothing to see.
@@ -28,6 +30,8 @@ class DisplaySettings : public QObject
 
 public:
     static constexpr int ConfirmSeconds = 15;
+    /// How often the old settings are tried when they cannot be restored.
+    static constexpr int RevertAttempts = 3;
 
     explicit DisplaySettings(QObject *parent = nullptr);
     /// Takes ownership of `backend`.
@@ -41,6 +45,9 @@ public:
     [[nodiscard]] int secondsLeft() const { return m_secondsLeft; }
     [[nodiscard]] QVariantList displays() const;
     [[nodiscard]] const DisplayConfig &config() const { return m_edited; }
+
+    /// How long the display service may take for a change.
+    void setAnswerLimit(std::chrono::milliseconds limit) { m_answerLimit.setInterval(limit); }
 
     Q_INVOKABLE void load();
     Q_INVOKABLE void setEnabled(int id, bool enabled);
@@ -78,6 +85,9 @@ private:
 
     void onLoaded(const DisplayConfig &config);
     void onApplied(const QString &error);
+    void startConfirming();
+    void restoreOld();
+    void onRevertFailed(const QString &error);
     void onTick();
     void setStep(Step step);
     /// Changes one display. When its size changes, the others make room.
@@ -95,4 +105,9 @@ private:
     QString m_unavailableReason;
     QTimer m_countdown;
     int m_secondsLeft = 0;
+    QTimer m_answerLimit;
+    QTimer m_retry;
+    int m_attempts = 0;
+    /// The old settings are tried again as soon as the displays are read.
+    bool m_retryAfterLoad = false;
 };

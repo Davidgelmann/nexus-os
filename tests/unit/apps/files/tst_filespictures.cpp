@@ -176,7 +176,7 @@ private:
     {
         // Longer than the longest movement in the window.
         QTest::qWait(450);
-        QTRY_VERIFY(isStill());
+        waitUntilStill();
         m_theme->setProperty("reducedMotion", true);
         for (const bool dark : {false, true}) {
             m_theme->setProperty("mode", dark ? 2 : 1);

@@ -230,6 +230,63 @@ private Q_SLOTS:
         QVERIFY(!settings.modified());
     }
 
+    void triesAgainToGoBack()
+    {
+        auto *backend = new FakeDisplays(FakeDisplays::two());
+        DisplaySettings settings(backend);
+        const QSignalSpy failed(&settings, &DisplaySettings::failed);
+        const QSignalSpy reverted(&settings, &DisplaySettings::reverted);
+        settings.load();
+        settings.setScale(1, 2);
+        settings.apply();
+        backend->failures = 2;
+        settings.revert();
+        QVERIFY(settings.applying());
+        QTRY_COMPARE(reverted.count(), 1);
+        QCOMPARE(failed.count(), 0);
+        QCOMPARE(backend->config, FakeDisplays::two());
+
+        // Gives up after some time and says so.
+        settings.setScale(1, 2);
+        settings.apply();
+        backend->failures = 100;
+        settings.revert();
+        QTRY_COMPARE(reverted.count(), 2);
+        QCOMPARE(failed.count(), 1);
+        QVERIFY(!settings.applying());
+        QCOMPARE(backend->failures, 100 - DisplaySettings::RevertAttempts);
+        // Shows what is really set.
+        QCOMPARE(settings.config().at(0).scale, 2.0);
+    }
+
+    /// The picture can be gone although the service never said that it worked.
+    void countsDownWithoutAnAnswer()
+    {
+        auto *backend = new FakeDisplays(FakeDisplays::two());
+        DisplaySettings settings(backend);
+        settings.setAnswerLimit(std::chrono::milliseconds(50));
+        const QSignalSpy failed(&settings, &DisplaySettings::failed);
+        settings.load();
+        settings.setScale(1, 2);
+        backend->silent = true;
+        settings.apply();
+        QVERIFY(settings.applying());
+        QTRY_VERIFY(settings.confirming());
+        settings.revert();
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY(!settings.applying());
+        QCOMPARE(backend->applications.last(), FakeDisplays::two());
+
+        // A refusal that comes late ends the question.
+        settings.reset();
+        settings.setScale(1, 3);
+        settings.apply();
+        QTRY_VERIFY(settings.confirming());
+        Q_EMIT backend->applied(u"no"_s);
+        QVERIFY(!settings.confirming());
+        QCOMPARE(failed.count(), 2);
+    }
+
     void aCopyDoesNotStayWithoutItsSource()
     {
         DisplayConfig config = FakeDisplays::two();

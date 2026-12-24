@@ -239,12 +239,22 @@ NexusPage {
         }
 
         Repeater {
-            model: root.warnings
+            // The list is made again with every new value. The rows stay, so a
+            // button keeps the focus.
+            model: root.warnings.length
 
             RowLayout {
                 id: warning
 
-                required property var modelData
+                required property int index
+                readonly property var modelData: root.warnings[index] ?? {
+                    symbol: "",
+                    text: "",
+                    detail: "",
+                    serious: false,
+                    label: "",
+                    action: ""
+                }
 
                 Layout.fillWidth: true
                 spacing: Theme.spaceSm + Theme.spaceXs

@@ -89,6 +89,8 @@ protected:
     [[nodiscard]] virtual QString normalKind(const QString &kind) const = 0;
     /// Called after the values changed, before `changed`.
     virtual void valuesUpdated() {}
+    /// Called when the service went away.
+    virtual void readyLost() {}
     /// Called for the end of every job, also one that could not start.
     virtual void jobEnded(const QString & /*kind*/, bool /*success*/) {}
     [[nodiscard]] const JobTracker &jobs() const { return m_jobs; }

@@ -33,7 +33,8 @@ it loads any interface, unless it should open:
 | not set | `true` | no |
 | `true` / `false` | any | yes / no |
 
-`finished` is set when the last step is reached, also with Skip. `showAtLogin`
+`finished` is set when the last step is reached, also with Skip, and when the
+window is closed on any step, so it opens by itself only once. `showAtLogin`
 is the switch on that step. Without the option the program always opens.
 `--page NAME` opens a step: `greeting`, `look`, `connect`, `applications`,
 `tips` or `done`.
@@ -41,7 +42,8 @@ is the switch on that step. Without the option the program always opens.
 ## Dependencies
 
 `Nexus.UI`, `Nexus.ShellKit`, `Nexus.AppKit`, `Nexus.System` and KService.
-`nexus-settings` and the installer (`nexus-installer.desktop`) are optional.
+`nexus-settings` and the installer (`nexus-installer.desktop`, planned for
+Phase 5) are optional.
 
 ## Build and test
 
@@ -58,4 +60,6 @@ entry lands below the prefix, where no desktop looks for it.
 - `--help` does not list `--first-run`, because the shared parser does not know it.
 - Applications are found through the desktop's menu, so links stay hidden
   without an `applications.menu`.
+- Without glass (Reduce transparency or no shaders) the drops beside the name are
+  left out. The pictures of the unit tests are made without glass.
 - No desktop shortcuts are listed, because the shell does not define any yet.
