@@ -1,8 +1,13 @@
 //! Network connections through NetworkManager.
 
-use nexus_core::{Context, Result};
+mod activation;
+mod model;
+mod nm;
+#[cfg(test)]
+#[path = "../tests/common/real.rs"]
+mod real;
+mod service;
+mod watcher;
+mod wifi;
 
-/// Puts the service on the bus and starts watching the system.
-pub async fn start(_context: &Context) -> Result<()> {
-    Ok(())
-}
+pub use service::start;
