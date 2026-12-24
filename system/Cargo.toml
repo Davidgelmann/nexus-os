@@ -6,6 +6,7 @@ members = [
     "nexus-core",
     "nexus-daemons",
     "nexus-flatpak",
+    "nexus-game",
     "nexus-hardware",
     "nexus-network",
     "nexus-power",
