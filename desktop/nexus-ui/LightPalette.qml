@@ -12,4 +12,11 @@ ThemePalette {
     onAccent: "#ffffff"
     accentSubtle: "#d9eeec"
     focus: "#0b6e69"
+    glassTint: "#a6ffffff"
+    glassRim: "#e6ffffff"
+    glassShadow: "#33284248"
+    wallpaperBase: "#eaf1f2"
+    wallpaperPrimary: "#bfe2de"
+    wallpaperSecondary: "#c9daf0"
+    wallpaperHighlight: "#f3e7dc"
 }

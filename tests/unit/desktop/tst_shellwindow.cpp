@@ -30,6 +30,10 @@ private Q_SLOTS:
         QVERIFY(m_window != nullptr);
         m_settings = m_engine.singletonInstance<AppearanceSettings *>("Nexus.Shell", "AppearanceSettings");
         QVERIFY(m_settings != nullptr);
+        m_light = wallpaperBase("lightPalette");
+        m_dark = wallpaperBase("darkPalette");
+        QVERIFY(m_light.lightnessF() > 0.8F);
+        QVERIFY(m_dark.lightnessF() < 0.2F);
         m_window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(m_window));
     }
@@ -37,6 +41,7 @@ private Q_SLOTS:
     void init()
     {
         m_settings->setReducedMotion(true);
+        m_settings->setReducedTransparency(false);
         m_settings->setColorMode(AppearanceSettings::ColorMode::Dark);
         m_window->resize(1080, 720);
         showPage("home");
@@ -47,6 +52,7 @@ private Q_SLOTS:
         QCOMPARE(currentPage(), "home");
         QTest::keyClick(m_window, Qt::Key_2, Qt::ControlModifier);
         QCOMPARE(currentPage(), "appearance");
+        QCOMPARE(m_window->activeFocusItem()->property("text").toString(), "Appearance");
         QTest::keyClick(m_window, Qt::Key_3, Qt::ControlModifier);
         QCOMPARE(currentPage(), "system");
         QTest::keyClick(m_window, Qt::Key_1, Qt::ControlModifier);
@@ -55,9 +61,9 @@ private Q_SLOTS:
 
     void navigationWorksFromKeyboard()
     {
-        QTest::keyClick(m_window, Qt::Key_Tab);
-        QVERIFY(m_window->activeFocusItem() != nullptr);
-        QCOMPARE(m_window->activeFocusItem()->property("text").toString(), "Home");
+        QQuickItem *home = findByText(m_window->findChild<QQuickItem *>("navigation"), "Home");
+        QVERIFY(home != nullptr);
+        home->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(m_window, Qt::Key_Down);
         QTest::keyClick(m_window, Qt::Key_Return);
         QCOMPARE(currentPage(), "appearance");
@@ -70,38 +76,82 @@ private Q_SLOTS:
         QCOMPARE(currentPage(), "home");
     }
 
+    void switchChangesSettingAndFollowsIt_data()
+    {
+        QTest::addColumn<QByteArray>("name");
+        QTest::newRow("motion") << QByteArray("reducedMotion");
+        QTest::newRow("transparency") << QByteArray("reducedTransparency");
+    }
+
     void switchChangesSettingAndFollowsIt()
     {
+        QFETCH(QByteArray, name);
+        m_settings->setProperty(name, true);
         showPage("appearance");
-        auto *control = m_window->findChild<QQuickItem *>("reducedMotion");
+        auto *control = m_window->findChild<QQuickItem *>(name);
         QVERIFY(control != nullptr);
+        const auto *theme = m_engine.singletonInstance<QObject *>("Nexus.UI", "Theme");
         QCOMPARE(control->property("checked").toBool(), true);
+        QCOMPARE(theme->property(name).toBool(), true);
         QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(control));
-        QCOMPARE(m_settings->reducedMotion(), false);
+        QCOMPARE(m_settings->property(name).toBool(), false);
+        QCOMPARE(theme->property(name).toBool(), false);
         // The binding must survive the click.
-        m_settings->setReducedMotion(true);
+        m_settings->setProperty(name, true);
         QCOMPARE(control->property("checked").toBool(), true);
+    }
+
+    void pageChangeIsAnimated()
+    {
+        m_settings->setReducedMotion(false);
+        const auto *stack = m_window->findChild<QQuickItem *>("pages");
+        QVERIFY(stack != nullptr);
+        const QQuickItem *home = visiblePage();
+        showPage("appearance");
+        QVERIFY(home->isVisible());
+        QVERIFY2(!home->isEnabled(), "the old page must not react while it fades");
+        const QQuickItem *entering = visiblePage();
+        QVERIFY(entering != home && entering->isEnabled());
+        // Turning back halfway must not leave a page faded or out of place.
+        QTest::qWait(60);
+        QVERIFY(!stack->property("settled").toBool());
+        showPage("home");
+        QTRY_VERIFY(stack->property("settled").toBool());
+        QCOMPARE(visiblePage(), home);
+        QVERIFY(home->isEnabled() && !entering->isVisible() && !entering->isEnabled());
+        QCOMPARE(home->opacity(), 1.0);
+        QCOMPARE(home->position(), QPointF(0, 0));
+    }
+
+    void reducedMotionChangesPagesAtOnce()
+    {
+        const QQuickItem *home = visiblePage();
+        showPage("system");
+        QVERIFY(!home->isVisible());
+        QCOMPARE(visiblePage()->opacity(), 1.0);
+        QCOMPARE(visiblePage()->position(), QPointF(0, 0));
     }
 
     void colorModeChangesSettingAndWindow()
     {
         showPage("appearance");
-        QCOMPARE(m_window->color(), QColor("#0f1416"));
+        QCOMPARE(m_window->color(), m_dark);
         auto *control = m_window->findChild<QQuickItem *>("colorMode");
         QVERIFY(control != nullptr);
         QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(control));
         QCOMPARE(m_settings->colorMode(), AppearanceSettings::ColorMode::Light);
-        QCOMPARE(m_window->color(), QColor("#f3f5f6"));
+        QCOMPARE(m_window->color(), m_light);
         m_settings->setColorMode(AppearanceSettings::ColorMode::Dark);
         QCOMPARE(control->property("currentValue").toInt(), 2);
-        QCOMPARE(m_window->color(), QColor("#0f1416"));
+        QCOMPARE(m_window->color(), m_dark);
     }
 
     void savedAppearanceAppliesOnRestart()
     {
-        for (const auto &[mode, background] : {std::pair(AppearanceSettings::ColorMode::Light, QColor("#f3f5f6")),
-                                               std::pair(AppearanceSettings::ColorMode::Dark, QColor("#0f1416"))}) {
+        for (const auto &[mode, background] : {std::pair(AppearanceSettings::ColorMode::Light, m_light),
+                                               std::pair(AppearanceSettings::ColorMode::Dark, m_dark)}) {
             m_settings->setColorMode(mode);
+            m_settings->setReducedTransparency(true);
             QQmlApplicationEngine engine;
             engine.loadFromModule("Nexus.Shell", "Main");
             QCOMPARE(engine.rootObjects().size(), 1);
@@ -111,6 +161,7 @@ private Q_SLOTS:
             QCOMPARE(control->property("checked").toBool(), true);
             auto *theme = engine.singletonInstance<QObject *>("Nexus.UI", "Theme");
             QCOMPARE(theme->property("durationFast").toInt(), 0);
+            QCOMPARE(theme->property("reducedTransparency").toBool(), true);
         }
         m_window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(m_window));
@@ -222,12 +273,10 @@ private Q_SLOTS:
         QTest::addColumn<QSize>("size");
         const QSize wide(1080, 720);
         const QSize narrow = m_window->minimumSize();
-        const QColor light("#f3f5f6");
-        const QColor dark("#0f1416");
         for (const char *page : {"home", "appearance", "system"}) {
-            QTest::addRow("%s-light", page) << page << AppearanceSettings::ColorMode::Light << light << wide;
-            QTest::addRow("%s-dark", page) << page << AppearanceSettings::ColorMode::Dark << dark << wide;
-            QTest::addRow("%s-narrow", page) << page << AppearanceSettings::ColorMode::Dark << dark << narrow;
+            QTest::addRow("%s-light", page) << page << AppearanceSettings::ColorMode::Light << m_light << wide;
+            QTest::addRow("%s-dark", page) << page << AppearanceSettings::ColorMode::Dark << m_dark << wide;
+            QTest::addRow("%s-narrow", page) << page << AppearanceSettings::ColorMode::Dark << m_dark << narrow;
         }
     }
 
@@ -248,18 +297,27 @@ private Q_SLOTS:
 
         const QImage image = m_window->grabWindow();
         QVERIFY(!image.isNull());
-        // A blank or unchanged page would still have the right background.
+        // A blank or unchanged page would still show the wallpaper, so the page
+        // is compared with a picture of the wallpaper alone.
         const QRect pageArea = visiblePage()->mapRectToScene(QRectF(QPointF(), visiblePage()->size())).toRect();
         const QImage content = image.copy(pageArea).convertToFormat(QImage::Format_RGB32);
-        QImage blank(content.size(), content.format());
-        blank.fill(background);
+        visiblePage()->setOpacity(0);
+        const QImage blank = m_window->grabWindow().copy(pageArea).convertToFormat(QImage::Format_RGB32);
+        visiblePage()->setOpacity(1);
         QVERIFY(content != blank);
         const QString previous = std::exchange(m_previousPage, page);
         if (previous != page) {
             QVERIFY(content != m_previousContent);
         }
         m_previousContent = content;
-        QCOMPARE(image.pixelColor(image.width() - 2, image.height() - 2), background);
+        // The wallpaper reaches every corner in the colours of the mode.
+        for (const QPoint corner : {QPoint(1, 1), QPoint(image.width() - 2, 1), QPoint(1, image.height() - 2),
+                                    QPoint(image.width() - 2, image.height() - 2)}) {
+            const QColor color = image.pixelColor(corner);
+            QCOMPARE(color.alpha(), 255);
+            const bool light = mode == AppearanceSettings::ColorMode::Light;
+            QVERIFY2(light ? color.lightnessF() > 0.7F : color.lightnessF() < 0.35F, qPrintable(color.name()));
+        }
         QVERIFY(image.save(QStringLiteral(SCREENSHOT_DIR "/%1.png").arg(QTest::currentDataTag())));
     }
 
@@ -322,6 +380,13 @@ private:
         return found;
     }
 
+    /// Colour of the window behind the wallpaper in one palette.
+    QColor wallpaperBase(const char *palette)
+    {
+        const auto *theme = m_engine.singletonInstance<QObject *>("Nexus.UI", "Theme");
+        return theme->property(palette).value<QObject *>()->property("wallpaperBase").value<QColor>();
+    }
+
     void showPage(const QString &page) { QMetaObject::invokeMethod(m_window, "showPage", Q_ARG(QString, page)); }
 
     QString currentPage() const { return m_window->property("currentPage").toString(); }
@@ -330,6 +395,8 @@ private:
     QQmlApplicationEngine m_engine;
     QQuickWindow *m_window = nullptr;
     AppearanceSettings *m_settings = nullptr;
+    QColor m_light;
+    QColor m_dark;
     QString m_previousPage;
     QImage m_previousContent;
 };

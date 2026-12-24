@@ -1,18 +1,23 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Raised surface that stacks its children vertically.
-Rectangle {
+// Pane of glass that stacks its children vertically.
+Item {
     id: root
 
     default property alias content: column.data
+    property alias radius: glass.radius
+    property alias elevation: glass.elevation
 
     implicitWidth: column.implicitWidth + 2 * Theme.spaceLg
     implicitHeight: column.implicitHeight + 2 * Theme.spaceLg
-    color: Theme.colors.surface
-    radius: Theme.radiusLg
-    border.width: 1
-    border.color: Theme.colors.border
+
+    GlassSurface {
+        id: glass
+
+        anchors.fill: parent
+        radius: Theme.radiusXl
+    }
 
     ColumnLayout {
         id: column

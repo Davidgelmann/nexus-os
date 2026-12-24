@@ -25,6 +25,7 @@ private Q_SLOTS:
         const AppearanceSettings settings;
         QCOMPARE(settings.colorMode(), AppearanceSettings::ColorMode::System);
         QVERIFY(!settings.reducedMotion());
+        QVERIFY(!settings.reducedTransparency());
     }
 
     void savesAndRestores()
@@ -36,10 +37,15 @@ private Q_SLOTS:
             settings.setColorMode(AppearanceSettings::ColorMode::Dark);
             settings.setReducedMotion(true);
             QCOMPARE(spy.count(), 1);
+            const QSignalSpy transparencySpy(&settings, &AppearanceSettings::reducedTransparencyChanged);
+            settings.setReducedTransparency(true);
+            settings.setReducedTransparency(true);
+            QCOMPARE(transparencySpy.count(), 1);
         }
         const AppearanceSettings restored;
         QCOMPARE(restored.colorMode(), AppearanceSettings::ColorMode::Dark);
         QVERIFY(restored.reducedMotion());
+        QVERIFY(restored.reducedTransparency());
     }
 
     void ignoresUnknownStoredMode()
@@ -50,29 +56,36 @@ private Q_SLOTS:
         QCOMPARE(settings.colorMode(), AppearanceSettings::ColorMode::System);
     }
 
-    void readsStoredReducedMotion_data()
+    void readsStoredFlags_data()
     {
+        QTest::addColumn<QString>("key");
         QTest::addColumn<QString>("stored");
         QTest::addColumn<bool>("expected");
         QTest::addColumn<bool>("valid");
-        QTest::newRow("true") << "true" << true << true;
-        QTest::newRow("false") << "false" << false << true;
-        QTest::newRow("one") << "1" << true << true;
-        QTest::newRow("zero") << "0" << false << true;
-        QTest::newRow("unknown") << "maybe" << false << false;
+        for (const char *key : {"reducedMotion", "reducedTransparency"}) {
+            const QString path = QStringLiteral("appearance/%1").arg(key);
+            QTest::addRow("%s true", key) << path << "true" << true << true;
+            QTest::addRow("%s false", key) << path << "false" << false << true;
+            QTest::addRow("%s one", key) << path << "1" << true << true;
+            QTest::addRow("%s zero", key) << path << "0" << false << true;
+            QTest::addRow("%s unknown", key) << path << "maybe" << false << false;
+        }
     }
 
-    void readsStoredReducedMotion()
+    void readsStoredFlags()
     {
+        QFETCH(QString, key);
         QFETCH(QString, stored);
         QFETCH(bool, expected);
         QFETCH(bool, valid);
-        QSettings().setValue("appearance/reducedMotion", stored);
+        QSettings().setValue(key, stored);
         if (!valid) {
-            QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Ignoring unknown reduced motion value"));
+            QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Ignoring unknown value of \"" + key));
         }
         const AppearanceSettings settings;
-        QCOMPARE(settings.reducedMotion(), expected);
+        const bool isMotion = key.endsWith("reducedMotion");
+        QCOMPARE(settings.reducedMotion(), isMotion && expected);
+        QCOMPARE(settings.reducedTransparency(), !isMotion && expected);
     }
 
     void rejectsInvalidMode()

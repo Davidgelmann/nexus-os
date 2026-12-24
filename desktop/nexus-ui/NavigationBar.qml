@@ -21,8 +21,12 @@ FocusScope {
             target.forceActiveFocus(Qt.TabFocusReason);
     }
 
-    function focusCurrent(): void {
-        moveFocus(items.findIndex(item => item.id === currentId), 0);
+    // Focuses the item with this id unless it already has focus. The owner names
+    // the id, because `currentId` may not have followed a page change yet.
+    function focusItem(id: string): void {
+        const index = items.findIndex(item => item.id === id);
+        if (!repeater.itemAt(index)?.activeFocus)
+            moveFocus(index, 0);
     }
 
     implicitWidth: grid.implicitWidth
@@ -30,6 +34,14 @@ FocusScope {
 
     Accessible.role: Accessible.PageTabList
     Accessible.name: qsTr("Navigation")
+
+    SelectionPill {
+        objectName: "selectionPill"
+        vertical: !root.compact
+        tint: Theme.colors.accentSubtle
+        solidColor: Theme.colors.accentSubtle
+        target: repeater.count > 0 ? repeater.itemAt(root.items.findIndex(item => item.id === root.currentId)) : null
+    }
 
     GridLayout {
         id: grid
