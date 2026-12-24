@@ -44,3 +44,59 @@ jobs:
           persist-credentials: false
       - name: Build twice and compare
         run: tools/container.sh --iso tests/iso/reproducible-rootfs.sh
+
+  image:
+    name: Bootable image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        # The build needs 16 GiB. These tools of the runner are not used here.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL /opt/ghc
+          df -h /
+      - name: Allow access to KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --settle --name-match=kvm
+          test -r /dev/kvm -a -w /dev/kvm
+      - name: Install QEMU and UEFI firmware
+        run: |
+          sudo apt-get update
+          sed 's/#.*//' tools/packages/vm.txt |
+            xargs sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
+      - name: Build the image
+        id: build
+        shell: bash
+        run: |
+          mkdir -p build/boot-test
+          tools/build-iso.sh --stage image 2>&1 | tee build/boot-test/build.log
+          echo "iso=iso/output/nexus-os-$(<VERSION)-amd64.iso" >>"$GITHUB_OUTPUT"
+      - name: Boot with BIOS firmware
+        run: tests/iso/boot-image.sh --iso "$ISO" --firmware bios
+        env:
+          ISO: ${{ steps.build.outputs.iso }}
+      - name: Boot with UEFI firmware
+        # Also runs when the BIOS test failed, but not without an image.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tests/iso/boot-image.sh --iso "$ISO" --firmware uefi
+        env:
+          ISO: ${{ steps.build.outputs.iso }}
+      - name: Keep logs, reports and screenshots
+        # Never the image: whether it may be passed on is not settled, and
+        # anyone can download the files of a public repository's runs.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boot-test
+          path: |
+            build/boot-test/**/*.json
+            build/boot-test/**/*.log
+            build/boot-test/**/*.png
+            build/boot-test/**/*.txt
+          retention-days: 14

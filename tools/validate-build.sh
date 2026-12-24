@@ -41,7 +41,7 @@ cd -- "$REPO_ROOT"
 PATH="$PATH:/usr/lib/qt6/bin"
 
 find_files() {
-    find desktop system apps installer iso tests tools -type f "$@" -not -path '*/output/*' -print0
+    find branding desktop distribution system apps installer iso tests tools -type f "$@" -not -path '*/output/*' -print0
 }
 mapfile -d '' -t shell_files < <(find_files -name '*.sh')
 mapfile -d '' -t cpp_files < <(find_files \( -name '*.cpp' -o -name '*.h' \))
