@@ -1,0 +1,6 @@
+# Runs after the confirmation, see installer/calamares/settings.conf.
+---
+type: "job"
+name: "nexus_cleanup"
+interface: "python"
+script: "main.py"

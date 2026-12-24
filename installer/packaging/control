@@ -1,0 +1,17 @@
+Package: nexus-installer
+Version: @VERSION@
+Architecture: all
+Maintainer: NEXUS OS developers <Davidgelmann@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: btrfs-progs, calamares (>= 3.3.14), console-setup, cracklib-runtime, cryptsetup, dosfstools, fonts-inter, pkexec, polkitd, qml6-module-qtquick, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, squashfs-tools
+Recommends: kdialog
+Conflicts: calamares-settings-ubuntu-flavor
+Section: admin
+Priority: optional
+Homepage: https://github.com/davidgelmann/nexus-os
+Description: graphical installer of NEXUS OS
+ Configuration, branding and launcher that turn the Calamares installer
+ framework into the installer of NEXUS OS.
+ .
+ This package belongs in a live system. It does nothing useful on an installed
+ one, where its launcher refuses to start.

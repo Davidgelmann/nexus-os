@@ -1,0 +1,50 @@
+# NEXUS OS branding for Calamares. Colours come from docs/DESIGN_SYSTEM.md.
+---
+componentName: nexus
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
+
+windowExpanding: normal
+windowSize: 1080px,720px
+windowPlacement: center
+
+# calamares-sidebar.qml draws the list of steps.
+sidebar: qml
+navigation: widget
+
+strings:
+    productName: NEXUS OS
+    shortProductName: NEXUS OS
+    version: "@VERSION@"
+    shortVersion: "@VERSION@"
+    versionedName: "NEXUS OS @VERSION@"
+    shortVersionedName: "NEXUS OS @VERSION@"
+    bootloaderEntryName: NEXUS OS
+    productUrl: https://github.com/davidgelmann/nexus-os
+    # An empty address hides its button on the welcome page. The installer runs
+    # as root, so these buttons would start a web browser as root.
+    supportUrl: ""
+    knownIssuesUrl: ""
+    releaseNotesUrl: ""
+    donateUrl: ""
+
+images:
+    productIcon: logo.svg
+    productLogo: logo.svg
+    productWelcome: welcome.svg
+
+style:
+    SidebarBackground: "#e6eff0"
+    SidebarText: "#4d5b61"
+    SidebarBackgroundCurrent: "#ffffff"
+    SidebarTextCurrent: "#0b6e69"
+
+slideshow: show.qml
+slideshowAPI: 2
+
+# Installation logs can contain names and hardware details. Never upload them.
+uploadServer:
+    type: none
+    url: ""
+    sizeLimit: 0

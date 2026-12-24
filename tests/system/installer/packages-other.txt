@@ -1,0 +1,6 @@
+# The operating system that is already on the disk in the dual-boot scenario.
+initramfs-tools
+kmod
+linux-image-virtual
+systemd-sysv
+udev
