@@ -21,6 +21,12 @@ Boot, but has not run on real hardware. See the [roadmap](docs/ROADMAP.md).
 
 ![The desktop in dark mode](docs/images/desktop-dark.png)
 
+## Only want the design?
+
+If you want the NEXUS look without installing a whole operating system, see the
+[Nexus Windows Reskin](https://github.com/Davidgelmann/nexus-windows-reskin).
+It is a separate project that brings the design to Windows.
+
 ## Quick start
 
 You need Git and Docker or Podman. On Windows, use WSL 2.
