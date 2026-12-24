@@ -1,6 +1,7 @@
 // Fake services for tests/integration/panel.sh. Prints one line for each call.
 //
 // Usage: panel-fakes system      the NEXUS services and Plasma's logout service
+//        panel-fakes snapshot   the recovery service, started from a snapshot
 //        panel-fakes tray TITLE ICON   an application with a tray item
 //        panel-fakes component NAME UNREAD   another shell component
 #include "fakebus.h"
@@ -57,6 +58,15 @@ int main(int argc, char *argv[])
                 std::fprintf(stderr, "cannot own %s\n", qPrintable(name));
             }
         }
+    } else if (arguments.value(1) == "snapshot"_L1) {
+        const QString name = u"io.github.davidgelmann.NexusRecovery1"_s;
+        QDBusConnection systemBus = QDBusConnection::systemBus();
+        add(new FakeObject(systemBus, u"/io/github/davidgelmann/NexusRecovery1"_s, name,
+                           {{u"Supported"_s, true}, {u"BootedSnapshot"_s, u"test"_s}}),
+            u"Recovery"_s);
+        if (!systemBus.registerService(name)) {
+            std::fprintf(stderr, "cannot own %s\n", qPrintable(name));
+        }
     } else if (arguments.value(1) == "tray"_L1 && arguments.size() == 4) {
         add(new FakeObject(bus, u"/StatusNotifierItem"_s, u"org.kde.StatusNotifierItem"_s,
                            trayItemProperties(arguments.at(2), arguments.at(3))),
@@ -72,7 +82,7 @@ int main(int argc, char *argv[])
             return 1;
         }
     } else {
-        std::fprintf(stderr, "usage: panel-fakes system | tray TITLE ICON | component NAME UNREAD\n");
+        std::fprintf(stderr, "usage: panel-fakes system | snapshot | tray TITLE ICON | component NAME UNREAD\n");
         return 2;
     }
     return QCoreApplication::exec();

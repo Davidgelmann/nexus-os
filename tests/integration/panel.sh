@@ -25,6 +25,8 @@ kwin_desktop() {
 # window_field CLASS NUMBER: a field of the window's line, counted from 1.
 window_field() { windows | awk -F'|' -v class="$1" -v field="$2" '$2 == class { print $field; exit }'; }
 
+# The recovery service belongs on the system bus, which the test does not have.
+export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
 start panel
 sleep 0.5
 picture 1-empty
@@ -219,3 +221,13 @@ click 0 0
 expect_call Launcher "Launcher Toggle"
 click "$((width - 170))" 27
 expect_call Notifications "Notifications Toggle history"
+
+# After a start from a snapshot, the panel and quick settings say so.
+"$fakes" snapshot >"$NEXUS_SESSION_OUTPUT/snapshot.log" 2>&1 &
+component_pids+=("$!")
+expect inSnapshot true
+sleep 0.4
+component panel Show quick-settings
+expect popup quick-settings
+sleep 0.5
+picture 15-snapshot

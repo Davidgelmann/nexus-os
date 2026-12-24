@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import Nexus.System
 
 // What the panel shows of the system, taken from the NEXUS services. Each
 // `has` property is false while the service or the hardware is missing.
@@ -19,6 +20,12 @@ QtObject {
     readonly property NexusService bluetooth: NexusService {
         service: "Bluetooth"
     }
+    readonly property NexusService recovery: NexusService {
+        service: "Recovery"
+    }
+
+    // The computer runs from a snapshot that was picked in the boot menu.
+    readonly property bool inSnapshot: (recovery.values.BootedSnapshot ?? "") !== ""
 
     readonly property bool hasNetwork: network.values.Available ?? false
     readonly property bool hasWifi: hasNetwork && (network.values.WifiAvailable ?? false)
@@ -91,6 +98,9 @@ QtObject {
         return connected.length === 0 ? qsTr("On") : connected.length === 1 ? connected[0].name : qsTr("%1 devices").arg(connected.length);
     }
 
+    // The levels that `steer` is changing, and the value that comes next.
+    readonly property var waiting: ({})
+
     function duration(seconds: var): string {
         const minutes = Math.round(Number(seconds ?? 0) / 60);
         if (minutes <= 0)
@@ -99,15 +109,34 @@ QtObject {
         return hours === 0 ? qsTr("%1 min").arg(minutes) : qsTr("%1 h %2 min").arg(hours).arg(minutes % 60);
     }
 
+    // Moves a level. A slider moves faster than a service answers, so while one
+    // change is on its way only the newest value waits, not all of them.
+    function steer(service: NexusService, name: string, value: real): void {
+        const key = `${service.service}.${name}`;
+        if (key in waiting) {
+            waiting[key] = value;
+            return;
+        }
+        waiting[key] = undefined;
+        service.set(name, value, error => {
+            const next = waiting[key];
+            delete waiting[key];
+            if (error)
+                console.warn(`Cannot change ${key}: ${error.name}: ${error.message}`);
+            if (next !== undefined)
+                steer(service, name, next);
+        });
+    }
+
     // `value` may go past the ends, for example while scrolling.
     function setVolume(value: real): void {
         if (muted && value > volume)
             audio.set("Muted", false);
-        audio.set("Volume", Math.max(0, Math.min(1, value)));
+        steer(audio, "Volume", Math.max(0, Math.min(1, value)));
     }
 
     function setBrightness(value: real): void {
         // A completely dark screen would be hard to undo.
-        power.set("Brightness", Math.max(0.01, Math.min(1, value)));
+        steer(power, "Brightness", Math.max(0.01, Math.min(1, value)));
     }
 }

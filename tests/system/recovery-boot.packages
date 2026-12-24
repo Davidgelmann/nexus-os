@@ -1,0 +1,9 @@
+# Ubuntu packages that tests/system/recovery-boot.sh needs in its container.
+btrfs-progs
+dosfstools
+fdisk
+mmdebstrap
+mtools
+ovmf
+python3
+qemu-system-x86

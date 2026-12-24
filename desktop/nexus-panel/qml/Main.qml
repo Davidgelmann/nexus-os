@@ -31,6 +31,7 @@ QtObject {
         value: ({
                 "activeWindow": ActiveWindow.name,
                 "currentDesktop": VirtualDesktops.current,
+                "inSnapshot": SystemState.inSnapshot,
                 "trayItems": TrayModel.count,
                 "popup": root.popups.openName
             })

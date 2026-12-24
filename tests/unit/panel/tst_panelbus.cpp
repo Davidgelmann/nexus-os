@@ -1,6 +1,5 @@
 #include "dbusmenu.h"
 #include "fakebus.h"
-#include "nexusservice.h"
 #include "sessionactions.h"
 #include "traymodel.h"
 
@@ -65,6 +64,8 @@ std::unique_ptr<QObject> createQml(QQmlEngine &engine, const QByteArray &body)
     return object;
 }
 
+const QString servicesName = u"io.github.davidgelmann.Nexus1"_s;
+
 QString focusedText(const QQuickWindow *window)
 {
     const QQuickItem *item = window->activeFocusItem();
@@ -82,70 +83,33 @@ class PanelBusTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void serviceComesAndGoes()
+    // The slider asks for more changes than the service can answer.
+    void levelsSkipOldValues()
     {
-        NexusService audio;
-        audio.setService(u"Audio"_s);
-        QTest::qWait(50);
-        QVERIFY(!audio.ready());
-        QVERIFY(audio.values().isEmpty());
-
         QDBusConnection bus = otherProcess(u"services"_s);
         const std::unique_ptr<FakeObject> fake(createNexusObject(bus, u"Audio"_s));
-        QVERIFY(bus.registerService(NexusService::busName()));
-        QTRY_VERIFY(audio.ready());
-        QCOMPARE(audio.values().value(u"Volume"_s).toDouble(), 0.5);
-        const QVariantList outputs = audio.values().value(u"Outputs"_s).toList();
-        QCOMPARE(outputs.size(), 1);
-        QCOMPARE(outputs.constFirst().toMap().value(u"name"_s).toString(), u"speaker"_s);
-
-        // An integer from JavaScript still arrives as a double.
-        audio.set(u"Volume"_s, 1);
-        QTRY_COMPARE(audio.values().value(u"Volume"_s), QVariant(1.0));
-
-        // A fast series sends the first and the last value.
-        fake->calls.clear();
-        for (int i = 1; i <= 9; ++i) {
-            audio.set(u"Volume"_s, i / 10.0);
-        }
-        QTRY_COMPARE(audio.values().value(u"Volume"_s), QVariant(0.9));
-        QCOMPARE(fake->calls, QStringList({u"Set Volume 0.1"_s, u"Set Volume 0.9"_s}));
-
-        QVERIFY(bus.unregisterService(NexusService::busName()));
-        QTRY_VERIFY(!audio.ready());
-        QVERIFY(audio.values().isEmpty());
-        QDBusConnection::disconnectFromBus(u"services"_s);
-    }
-
-    void serviceFromQml()
-    {
-        QDBusConnection bus = otherProcess(u"services"_s);
-        const std::unique_ptr<FakeObject> fake(createNexusObject(bus, u"Power"_s));
-        fake->errors = {{u"Fail"_s, u"io.github.davidgelmann.Nexus1.Error.Busy"_s}};
-        QVERIFY(bus.registerService(NexusService::busName()));
-
+        QVERIFY(bus.registerService(servicesName));
         QQmlEngine engine;
-        QQmlComponent component(&engine);
-        component.setData(R"(
-            import QtQml
-            import Nexus.Panel
-            NexusService {
-                service: "Power"
-                readonly property bool known: ready && values.Profiles.includes("balanced")
-                property var results: []
-                function run() {
-                    call("Perform", ["suspend"], (result, error) => results = results.concat([error]));
-                    call("Fail", [], (result, error) => results = results.concat([error]));
+        const std::unique_ptr<QObject> object(createQml(engine, R"(
+            QtObject {
+                readonly property bool known: SystemState.hasAudio
+                readonly property real volume: SystemState.volume
+                function drag(): void {
+                    for (let i = 1; i <= 9; ++i)
+                        SystemState.setVolume(i / 10);
                 }
-            })",
-                          {});
-        const std::unique_ptr<QObject> power(component.create());
-        QVERIFY2(power != nullptr, qPrintable(component.errorString()));
-        QTRY_VERIFY(power->property("known").toBool());
-        QMetaObject::invokeMethod(power.get(), "run");
-        QTRY_COMPARE(power->property("results").value<QJSValue>().toVariant().toStringList(),
-                     QStringList({QString(), u"io.github.davidgelmann.Nexus1.Error.Busy"_s}));
-        QVERIFY(fake->calls.contains(u"Perform suspend"_s));
+            })"));
+        QVERIFY(object != nullptr);
+        QTRY_VERIFY(object->property("known").toBool());
+        QCOMPARE(object->property("volume").toReal(), 0.5);
+        QMetaObject::invokeMethod(object.get(), "drag");
+        QTRY_COMPARE(object->property("volume").toReal(), 0.9);
+        QCOMPARE(fake->calls, QStringList({u"Set Volume 0.1"_s, u"Set Volume 0.9"_s}));
+        // The next change is not held back.
+        QMetaObject::invokeMethod(object.get(), "drag");
+        QTRY_COMPARE(fake->calls.size(), 4);
+        QVERIFY(bus.unregisterService(servicesName));
+        QTRY_VERIFY(!object->property("known").toBool());
         QDBusConnection::disconnectFromBus(u"services"_s);
     }
 
@@ -320,7 +284,7 @@ private Q_SLOTS:
     {
         QDBusConnection bus = otherProcess(u"services"_s);
         const std::unique_ptr<FakeObject> fake(createNexusObject(bus, u"Power"_s));
-        QVERIFY(bus.registerService(NexusService::busName()));
+        QVERIFY(bus.registerService(servicesName));
         QQmlEngine engine;
         const std::unique_ptr<QObject> object(createQml(engine, R"(
             Window {

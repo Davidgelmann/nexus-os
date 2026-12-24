@@ -155,6 +155,10 @@ Window {
                 popups: root.popups
             }
 
+            SnapshotButton {
+                onClicked: root.popups.toggleBelow(root.popups.quickSettings, statusButton)
+            }
+
             StatusButton {
                 id: statusButton
 

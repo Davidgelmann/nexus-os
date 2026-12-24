@@ -16,23 +16,24 @@ panel itself never takes the keyboard. Popups do, until they close.
 | Virtual desktops | `virtualdesktops`, `DesktopIndicator` | KDE's LibTaskManager |
 | Tray | `statusnotifierwatcher`, `traymodel`, `statusnotifieritem`, `TrayArea` | `org.kde.StatusNotifierItem` |
 | Tray menus | `dbusmenu`, `MenuPopup` | `com.canonical.dbusmenu` |
-| Indicators and quick settings | `nexusservice`, `SystemState`, `QuickSettings` | The NEXUS system services |
+| Indicators and quick settings | `SystemState`, `QuickSettings` | The NEXUS system services |
 | Lock and log out | `sessionactions`, `SessionBar` | `org.freedesktop.ScreenSaver`, `org.kde.Shutdown`, `org.kde.LogoutPrompt` |
 | Clock and calendar | `minuteclock`, `calendarmonth`, `CalendarPopup` | The system clock and region |
 
 - **Tray registry:** the panel provides `org.kde.StatusNotifierWatcher`. If
   another process already does, the panel uses that one and takes over when it
   ends.
-- **System services:** `src/nexusservice` is a small client with the interface
-  of the coming module `Nexus.System`. Delete it when that module is merged and
-  import the module in `SystemState.qml`. Anything that a service or the
-  hardware does not offer is hidden.
+- **System services:** `SystemState.qml` reads them through `Nexus.System`.
+  Anything that a service or the hardware does not offer is hidden. After a
+  start from a snapshot in the boot menu, the panel says that changes to the
+  system will not last.
 - **Clock:** a kernel timer wakes the panel at the start of each minute, and
   when the clock is set.
 
 Other components reach the panel over D-Bus as described in
 `componentservice.h`. Its views are `quick-settings` and `calendar`. Its status
-has `activeWindow`, `currentDesktop`, `trayItems` and `popup`.
+has `activeWindow`, `currentDesktop`, `trayItems`, `popup` and
+`inSnapshot`.
 
 ## Keyboard
 
@@ -73,5 +74,5 @@ dark mode.
   is where it is changed.
 - Tray items with the status `Passive` are hidden, and there is no list of them.
   Overlay icons and animated attention icons of tray items are not shown.
-- The panel has not run against the real system services yet, because they are
-  not merged.
+- With the real services, only the volume was tried, with PipeWire and a virtual
+  output. Wi-Fi, Bluetooth, battery and brightness ran with stand-ins only.

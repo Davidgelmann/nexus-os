@@ -1,31 +1,34 @@
 #!/usr/bin/env bash
 # Runs the project's automated checks and prints one result line for each.
 #
-# Usage: tools/validate-build.sh [--only NAME]... [--allow-missing] [--list]
+# Usage: tools/validate-build.sh [--only NAME]... [--skip NAME]... [--allow-missing] [--list]
 #
 #   --only NAME      run this check, may be repeated
+#   --skip NAME      leave this check out, may be repeated
 #   --allow-missing  report checks with missing tools as skipped, not failed
 #   --list           list the check names
 #   -h, --help       show this help
 #
 # Checks that need a build use build/dev and bring it up to date first. Nothing
-# outside build/ is written.
+# outside build/ is written. The Rust checks download the crates that
+# system/Cargo.lock names into build/cargo-home, or into CARGO_HOME if it is set.
 #
 # Exit codes: 0 all passed, 1 a check failed, 2 usage, 3 a tool is missing.
 set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
-readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts build qml-lint cpp-lint wayland glass session)
+readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts build qml-lint cpp-lint wayland glass session rust-format rust-lint rust-tests)
 
 selected=()
+skipped=()
 allow_missing=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
-    --only)
+    --only | --skip)
         name="$(option_value "$@")"
         [[ " ${ALL_CHECKS[*]} " == *" $name "* ]] || die "$EXIT_USAGE" "Unknown check: $name"
-        selected+=("$name")
+        if [[ "$1" == --only ]]; then selected+=("$name"); else skipped+=("$name"); fi
         shift 2
         ;;
     --allow-missing) allow_missing=1 && shift ;;
@@ -40,10 +43,14 @@ cd -- "$REPO_ROOT"
 # Ubuntu keeps the Qt 6 tools out of PATH.
 PATH="$PATH:/usr/lib/qt6/bin"
 
+# Files made by builds and tests are left out.
 find_files() {
-    find desktop system apps installer iso tests tools -type f "$@" -not -path '*/output/*' -print0
+    find desktop system apps installer iso tests tools \
+        \( -name output -o -name target -o -name __pycache__ \) -prune -o -type f "$@" -print0
 }
 mapfile -d '' -t shell_files < <(find_files -name '*.sh')
+# Scripts whose names are given by Debian, APT and GRUB.
+shell_files+=(system/packaging/*/{postinst,prerm,postrm} system/nexus-recovery/data/{apt-hook,15_nexus-recovery})
 mapfile -d '' -t cpp_files < <(find_files \( -name '*.cpp' -o -name '*.h' \))
 mapfile -d '' -t cpp_sources < <(find_files -name '*.cpp')
 mapfile -d '' -t qml_files < <(find_files -name '*.qml')
@@ -120,11 +127,27 @@ check_session() {
         xargs -0 -n 1 -P 2 tests/integration/session.sh
 }
 
+# run_cargo ARGUMENT...: in the workspace of the services.
+run_cargo() {
+    need cargo rustc cc pkg-config
+    export CARGO_HOME="${CARGO_HOME:-$REPO_ROOT/build/cargo-home}"
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/build/cargo}"
+    (cd system && cargo "$@")
+}
+
+check_rust-format() { need rustfmt && run_cargo fmt --all -- --check; }
+check_rust-lint() { need cargo-clippy && run_cargo clippy --workspace --all-targets --locked -- -D warnings; }
+check_rust-tests() {
+    need dbus-daemon flatpak gpg python3
+    run_cargo test --workspace --locked
+}
+
 log_dir="$REPO_ROOT/build/validation"
 mkdir -p -- "$log_dir"
 failed=0
 tools_missing=0
 for name in "${selected[@]}"; do
+    [[ " ${skipped[*]} " != *" $name "* ]] || continue
     log="$log_dir/$name.log"
     # A separate shell keeps errexit active inside the check.
     set +e

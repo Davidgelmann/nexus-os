@@ -81,6 +81,13 @@ PanelPopup {
             width: parent.width - 2 * Theme.spaceMd
             spacing: Theme.spaceMd - 2
 
+            NexusLabel {
+                visible: SystemState.inSnapshot
+                width: parent.width
+                text: qsTr("You started a snapshot of the system. Changes to the system are lost at the next restart.")
+                font.pixelSize: Theme.fontBody - 1
+            }
+
             Grid {
                 id: tiles
 

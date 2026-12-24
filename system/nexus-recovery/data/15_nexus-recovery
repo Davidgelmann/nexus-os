@@ -1,0 +1,40 @@
+#!/bin/sh
+# Installed to /etc/grub.d. Adds the snapshots to the GRUB menu.
+#
+# The entries are in a file beside the snapshots, which nexus-recoveryd keeps up
+# to date. This only includes that file, so a snapshot needs no update-grub.
+set -e
+
+# grub-mkconfig sets the variables that are used here.
+# shellcheck disable=SC2154
+# shellcheck source=/dev/null
+. "$pkgdatadir/grub-mkconfig_lib"
+
+[ "$GRUB_FS" = btrfs ] || exit 0
+
+root="$(make_system_path_relative_to_its_root /)"
+case "$root" in
+/@) ;;
+/@nexus-snapshots/*)
+    # The running system has already been replaced. A menu written now would
+    # start it again, or nothing after the restore is cancelled.
+    echo "A restore waits for the restart. The GRUB menu stays as it is." >&2
+    exit 1
+    ;;
+*) exit 0 ;;
+esac
+# With a separate /boot, snapshots have no kernel.
+[ "$(make_system_path_relative_to_its_root /boot)" = /@/boot ] || exit 0
+
+echo "Adding the menu of the system snapshots" >&2
+prepare_grub_to_access_device "$GRUB_DEVICE"
+cmdline="$(printf '%s' "$GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT" | grub_quote)"
+cat <<EOF
+if [ -s /@nexus-snapshots/grub.cfg ]; then
+	set nexus_cmdline='$cmdline'
+	export nexus_cmdline
+	submenu 'System snapshots' --id nexus-snapshots {
+		source /@nexus-snapshots/grub.cfg
+	}
+fi
+EOF

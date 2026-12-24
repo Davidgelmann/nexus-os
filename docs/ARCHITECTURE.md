@@ -12,7 +12,7 @@ milestone gives a working system.
  NEXUS applications        apps/           Qt 6/QML          Phase 4
  NEXUS shell               desktop/        Qt 6/QML          working
  KDE Plasma, KWin          Ubuntu packages Wayland session   Phase 2
- NEXUS services            system/         Rust, D-Bus       Phase 3 onwards
+ NEXUS services            system/         Rust, D-Bus       working, not in an image yet
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
  Ubuntu 26.04 LTS          APT, Linux 7.0, Mesa              pinned snapshot
 ```
@@ -51,7 +51,8 @@ systemd user units restart them. See
 
 ## Processes and rights
 
-The shell runs as the user. The NEXUS services are not merged yet.
+The services and the shell exist. The panel uses the services. The prototype window
+does not.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |
@@ -62,12 +63,21 @@ The shell runs as the user. The NEXUS services are not merged yet.
 
 No graphical program runs as root.
 
+The user services are one program, `nexus-services`, which D-Bus starts on first
+use. It asks NetworkManager, BlueZ, UPower, logind, PackageKit, Flatpak and the
+sound server to do the work, and polkit decides there. The only NEXUS program
+that runs as root is `nexus-recoveryd`, for system snapshots
+([decision 0006](decisions/0006-recovery.md)). The D-Bus contracts are in
+[`system/interfaces`](../system/interfaces/README.md).
+
 ## What exists now
 
 - `Nexus.UI`, the shared QML design module
 - the panel, dock, launcher, notifications and background, which share
   `Nexus.ShellKit`, and a login session that runs them in place of `plasmashell`
 - `nexus-shell`, a window that shows the design module
+- the system services, their two Debian packages, and `Nexus.System`, the QML
+  module that shows them
 - the `rootfs` build stage
 - the development container, scripts, checks, tests and CI
 

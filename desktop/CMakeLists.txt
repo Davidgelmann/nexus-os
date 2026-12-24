@@ -1,5 +1,6 @@
 add_subdirectory(nexus-ui)
 add_subdirectory(nexus-shell)
+add_subdirectory(nexus-system)
 add_subdirectory(nexus-shellkit)
 add_subdirectory(nexus-panel)
 add_subdirectory(nexus-dock)

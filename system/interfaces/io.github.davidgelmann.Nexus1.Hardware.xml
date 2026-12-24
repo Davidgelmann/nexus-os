@@ -1,0 +1,35 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Inventory of this computer and its extra drivers. -->
+<node>
+  <interface name="io.github.davidgelmann.Nexus1.Hardware">
+    <!-- hostname s, vendor s, model s, chassis s, firmwareVersion s, cpuModel s, cpuThreads u, memoryBytes t, architecture s, kernel s, virtualization s (empty on real hardware). -->
+    <property name="Summary" type="a{sv}" access="read"/>
+    <!-- id s, class s (gpu, network, audio, storage, usb-controller, other), vendor s, model s, driver s (empty: no driver bound), bus s. -->
+    <property name="Devices" type="aa{sv}" access="read"/>
+    <!-- Reads the inventory again. -->
+    <method name="Refresh"/>
+    <!-- package s, device s, vendor s, recommended b, free b, installed b. Can take several seconds. -->
+    <method name="ListDrivers">
+      <arg name="drivers" type="aa{sv}" direction="out"/>
+    </method>
+    <!-- Only accepts a package that ListDrivers offers. PackageKit asks for authorization. -->
+    <method name="InstallDriver">
+      <arg name="package" type="s" direction="in"/>
+      <arg name="job" type="s" direction="out"/>
+    </method>
+    <!-- fraction is 0..1, or -1 while unknown. -->
+    <signal name="JobProgress">
+      <arg name="job" type="s"/>
+      <arg name="fraction" type="d"/>
+      <arg name="stage" type="s"/>
+    </signal>
+    <!-- error is empty on success, otherwise a D-Bus error name. -->
+    <signal name="JobFinished">
+      <arg name="job" type="s"/>
+      <arg name="success" type="b"/>
+      <arg name="error" type="s"/>
+      <arg name="message" type="s"/>
+    </signal>
+  </interface>
+</node>

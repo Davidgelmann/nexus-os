@@ -19,7 +19,7 @@ mock() {
 }
 
 @test "every script prints help and rejects unknown options" {
-    for script in tools/dev-setup.sh tools/build-desktop.sh tools/container.sh tools/validate-build.sh iso/build.sh; do
+    for script in tools/dev-setup.sh tools/build-desktop.sh tools/container.sh tools/validate-build.sh tools/build-system.sh system/build-package.sh tests/system/service-packages.sh iso/build.sh; do
         run "$ROOT/$script" --help
         [ "$status" -eq 0 ]
         [[ "$output" == *"Usage: $script"* ]]
@@ -171,6 +171,49 @@ ENGINE
     [[ "$output" == *"[dry-run] docker run"*"/etc/passwd:ro"* ]]
     [ -z "$(ls -A "$TMPDIR")" ]
     [ ! -s "$CALLS" ]
+}
+
+@test "validate-build runs only the checks that are asked for" {
+    mock shellcheck 0
+    run "$ROOT/tools/validate-build.sh" --only structure --only shell-lint --skip structure
+    [ "$status" -eq 0 ]
+    [ "$output" = "PASS  shell-lint" ]
+    # Files from builds are not checked, maintainer scripts are.
+    ! grep -Eq '/(target|output|__pycache__)/' "$CALLS"
+    grep -q 'system/packaging/nexus-recovery/postinst' "$CALLS"
+    run "$ROOT/tools/validate-build.sh" --skip no-such-check
+    [ "$status" -eq 2 ]
+}
+
+@test "build-package dry run builds nothing" {
+    mock cargo 0
+    mock dpkg-deb 0
+    run "$ROOT/system/build-package.sh" --dry-run --output "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"--release --locked"*"nexus-services_"*"nexus-recovery_"* ]]
+    [ ! -e "$BATS_TEST_TMPDIR/out" ]
+    [ ! -s "$CALLS" ]
+}
+
+@test "build-package refuses other systems" {
+    printf 'ID=ubuntu\nVERSION_ID="24.04"\n' >"$NEXUS_OS_RELEASE_FILE"
+    run "$ROOT/system/build-package.sh" --check
+    [ "$status" -eq 4 ]
+}
+
+@test "a failed Rust build gives no package" {
+    mock cargo 1
+    run "$ROOT/system/build-package.sh" --output "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [ ! -e "$BATS_TEST_TMPDIR/out" ]
+}
+
+@test "the package test names the packages that are missing" {
+    mock docker 0
+    mkdir -p "$BATS_TEST_TMPDIR/empty"
+    run "$ROOT/tests/system/service-packages.sh" "$BATS_TEST_TMPDIR/empty"
+    [ "$status" -eq 3 ]
+    [[ "$output" == *"nexus-services_"* ]]
 }
 
 @test "VERSION is a valid version" {

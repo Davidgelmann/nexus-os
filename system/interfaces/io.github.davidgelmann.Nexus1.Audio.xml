@@ -1,0 +1,45 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Volume and devices of the PipeWire sound server. -->
+<node>
+  <interface name="io.github.davidgelmann.Nexus1.Audio">
+    <!-- The sound server answers. -->
+    <property name="Available" type="b" access="read"/>
+    <!-- id u, name s, description s, volume d, muted b, default b. -->
+    <property name="Outputs" type="aa{sv}" access="read"/>
+    <!-- Like Outputs. Monitors of outputs are left out. -->
+    <property name="Inputs" type="aa{sv}" access="read"/>
+    <!-- id u, application s, icon s, title s, direction s (playback or capture), device s, volume d, muted b. -->
+    <property name="Streams" type="aa{sv}" access="read"/>
+    <!-- Default output, 0..1. Values up to 1.5 amplify. -->
+    <property name="Volume" type="d" access="readwrite"/>
+    <!-- Default output. -->
+    <property name="Muted" type="b" access="readwrite"/>
+    <!-- Default input. -->
+    <property name="InputVolume" type="d" access="readwrite"/>
+    <!-- Default input. -->
+    <property name="InputMuted" type="b" access="readwrite"/>
+    <!-- kind: output or input. -->
+    <method name="SetDefault">
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="name" type="s" direction="in"/>
+    </method>
+    <!-- kind: output, input, playback or capture. -->
+    <method name="SetVolume">
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="id" type="u" direction="in"/>
+      <arg name="volume" type="d" direction="in"/>
+    </method>
+    <method name="SetMuted">
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="id" type="u" direction="in"/>
+      <arg name="muted" type="b" direction="in"/>
+    </method>
+    <!-- kind: playback or capture. device: name of an output or input. -->
+    <method name="MoveStream">
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="id" type="u" direction="in"/>
+      <arg name="device" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

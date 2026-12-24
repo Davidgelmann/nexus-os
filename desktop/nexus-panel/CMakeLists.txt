@@ -14,8 +14,6 @@ nexus_add_shell_component(NAME panel MODULE Panel
         src/globalshortcut.h
         src/minuteclock.cpp
         src/minuteclock.h
-        src/nexusservice.cpp
-        src/nexusservice.h
         src/sessionactions.cpp
         src/sessionactions.h
         src/statusnotifieritem.cpp
@@ -48,6 +46,7 @@ nexus_add_shell_component(NAME panel MODULE Panel
         qml/QuickSlider.qml
         qml/QuickTile.qml
         qml/SessionBar.qml
+        qml/SnapshotButton.qml
         qml/StatusButton.qml
         qml/SystemState.qml
         qml/TextButton.qml
@@ -57,4 +56,6 @@ nexus_add_shell_component(NAME panel MODULE Panel
         KF6::WindowSystem
         PW::LibTaskManager
         Qt6::DBus
+        nexus-system
 )
+nexus_link_qml_plugins(nexus-panel nexus-systemplugin)

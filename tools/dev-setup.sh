@@ -3,8 +3,8 @@
 #
 # Usage: tools/dev-setup.sh [--profile NAME]... [--install [--yes]] [--dry-run]
 #
-# Without --install, nothing is changed. Profiles are desktop, checks, iso, vm
-# and all. The default is desktop and checks.
+# Without --install, nothing is changed. Profiles are desktop, checks, iso, system, vm
+# and all. The default is desktop, checks and system.
 #
 #   --profile NAME  check this profile, may be repeated
 #   --install       install the missing packages with APT
@@ -29,8 +29,8 @@ while [[ $# -gt 0 ]]; do
     --profile)
         profile="$(option_value "$@")"
         case "$profile" in
-        desktop | checks | iso | vm) profiles+=("$profile") ;;
-        all) profiles+=(desktop checks iso vm) ;;
+        desktop | checks | iso | system | vm) profiles+=("$profile") ;;
+        all) profiles+=(desktop checks iso system vm) ;;
         *) die "$EXIT_USAGE" "Unknown profile: $profile" ;;
         esac
         shift 2
@@ -42,7 +42,7 @@ while [[ $# -gt 0 ]]; do
     *) die "$EXIT_USAGE" "Unknown option: $1" ;;
     esac
 done
-[[ ${#profiles[@]} -gt 0 ]] || profiles=(desktop checks)
+[[ ${#profiles[@]} -gt 0 ]] || profiles=(desktop checks system)
 
 require_supported_platform
 require_commands apt-get dpkg-query
