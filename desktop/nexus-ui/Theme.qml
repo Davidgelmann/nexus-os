@@ -14,6 +14,7 @@ QtObject {
 
     property int mode: Theme.Mode.System
     property bool reducedMotion: false
+    property bool reducedTransparency: false
 
     readonly property bool dark: mode === Theme.Mode.Dark || (mode === Theme.Mode.System && Application.styleHints.colorScheme === Qt.ColorScheme.Dark)
     readonly property ThemePalette colors: dark ? darkPalette : lightPalette
@@ -31,6 +32,7 @@ QtObject {
     readonly property int radiusSm: 6
     readonly property int radiusMd: 10
     readonly property int radiusLg: 16
+    readonly property int radiusXl: 24
 
     readonly property int controlHeight: 40
 
@@ -44,4 +46,10 @@ QtObject {
 
     readonly property int durationFast: reducedMotion ? 0 : 120
     readonly property int durationNormal: reducedMotion ? 0 : 200
+    readonly property int durationSlow: reducedMotion ? 0 : 420
+
+    // Bezier curves for Easing.BezierSpline. `easeGlide` leaves gently and settles
+    // softly. `easeSpring` passes its target slightly before it settles.
+    readonly property list<real> easeGlide: [0.4, 0.1, 0.1, 1, 1, 1]
+    readonly property list<real> easeSpring: [0.3, 1.4, 0.5, 1, 1, 1]
 }

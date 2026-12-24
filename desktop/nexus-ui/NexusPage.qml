@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
-// Scrollable page with a title. Content width is capped to keep lines readable.
+// Scrollable page with a title. Content width is capped to keep lines readable,
+// and centred in a wide window.
 // A page that is taller than its viewport takes keyboard focus, so it can be
 // scrolled without a pointer even when it holds no controls.
 Flickable {
@@ -12,6 +13,7 @@ Flickable {
     property string title
 
     readonly property int maximumContentWidth: 760
+    readonly property int contentMargin: width < 500 ? Theme.spaceMd : Theme.spaceXl
     readonly property Item windowFocusItem: Window.activeFocusItem
 
     function scrollBy(distance: real): void {
@@ -43,7 +45,7 @@ Flickable {
     Accessible.role: Accessible.Pane
     Accessible.name: title
     contentWidth: width
-    contentHeight: Math.max(height, column.implicitHeight + 2 * Theme.spaceXl)
+    contentHeight: Math.max(height, column.implicitHeight + 2 * root.contentMargin)
     boundsBehavior: Flickable.StopAtBounds
     clip: true
 
@@ -69,9 +71,9 @@ Flickable {
     ColumnLayout {
         id: column
 
-        x: Theme.spaceXl
-        y: Theme.spaceXl
-        width: Math.min(root.width - 2 * Theme.spaceXl, root.maximumContentWidth)
+        x: (root.width - width) / 2
+        y: root.contentMargin
+        width: Math.min(root.width - 2 * root.contentMargin, root.maximumContentWidth)
         spacing: Theme.spaceLg
 
         NexusLabel {

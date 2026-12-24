@@ -16,7 +16,7 @@ set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
-readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts build qml-lint cpp-lint wayland)
+readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts build qml-lint cpp-lint wayland glass)
 
 selected=()
 allow_missing=0
@@ -104,6 +104,12 @@ check_wayland() {
     need kwin_wayland dbus-run-session
     ensure_build
     tests/integration/kwin-startup.sh build/dev/desktop/nexus-shell/nexus-shell
+}
+
+check_glass() {
+    need kwin_wayland dbus-run-session
+    ensure_build
+    tests/integration/glass-rendering.sh build/dev/tests/integration/tst_glassrendering
 }
 
 log_dir="$REPO_ROOT/build/validation"
