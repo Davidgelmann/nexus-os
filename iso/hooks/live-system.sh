@@ -31,7 +31,8 @@ rm -rf -- "$root"/var/lib/apt/lists/* "$root"/var/cache/apt/{*.bin,archives/*.de
 
 # No state of the build host. casper writes the host name at boot, and
 # systemd-resolved the DNS servers.
-rm -f -- "$root/etc/hostname"
+# The systemd-resolved package keeps a copy of the build host's resolv.conf.
+rm -f -- "$root/etc/hostname" "$root/etc/.resolv.conf.systemd-resolved.bak"
 ln -sfn ../run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 
 chroot "$root" locale-gen en_US.UTF-8
