@@ -73,6 +73,7 @@ All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
 | `build` | Compile with warnings as errors, unit tests |
 | `qml-lint`, `cpp-lint` | `qmllint`, `clang-tidy` |
 | `wayland` | Prototype starts under a headless KWin |
+| `glass` | Glass shaders render correctly with OpenGL under a headless KWin |
 
 Logs are in `build/validation`.
 

@@ -23,6 +23,12 @@ TestCase {
         return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
     }
 
+    // Colour of a translucent layer on an opaque one.
+    function composite(layer: color, below: color): color {
+        const mix = (over, under) => over * layer.a + under * (1 - layer.a);
+        return Qt.rgba(mix(layer.r, below.r), mix(layer.g, below.g), mix(layer.b, below.b), 1);
+    }
+
     function cleanup() {
         Theme.mode = Theme.Mode.System;
         Theme.reducedMotion = false;
@@ -48,6 +54,7 @@ TestCase {
         Theme.reducedMotion = true;
         compare(Theme.durationFast, 0);
         compare(Theme.durationNormal, 0);
+        compare(Theme.durationSlow, 0);
     }
 
     function test_contrast_data() {
@@ -63,6 +70,31 @@ TestCase {
                     minimum: minimum
                 });
         return rows;
+    }
+
+    // Text sits on the wallpaper itself and on glass above any part of it.
+    function test_contrastOnWallpaper_data() {
+        const rows = [];
+        for (const mode of ["lightPalette", "darkPalette"])
+            for (const front of ["textPrimary", "textSecondary"])
+                for (const wallpaper of ["wallpaperBase", "wallpaperPrimary", "wallpaperSecondary", "wallpaperHighlight"])
+                    for (const glass of [false, true])
+                        rows.push({
+                            tag: `${mode}: ${front} on ${glass ? "glass over " : ""}${wallpaper}`,
+                            palette: mode,
+                            front: front,
+                            wallpaper: wallpaper,
+                            glass: glass
+                        });
+        return rows;
+    }
+
+    function test_contrastOnWallpaper(data) {
+        const palette = Theme[data.palette];
+        const wallpaper = palette[data.wallpaper];
+        const back = data.glass ? composite(palette.glassTint, wallpaper) : wallpaper;
+        const ratio = contrast(palette[data.front], back);
+        verify(ratio >= 4.5, `ratio is ${ratio.toFixed(2)}, needs 4.5`);
     }
 
     function test_contrast(data) {
