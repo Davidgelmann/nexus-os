@@ -1,0 +1,13 @@
+[Unit]
+Description=NEXUS shell
+ConditionEnvironment=XDG_SESSION_DESKTOP=NEXUS
+# Not PartOf=graphical-session.target: a target starts after the units it is
+# part of, and that one waits for this one.
+StopWhenUnneeded=yes
+Wants=nexus-session-state.service
+Wants=nexus-background.service
+Wants=nexus-panel.service
+Wants=nexus-dock.service
+Wants=nexus-launcher.service
+Wants=nexus-notifications.service
+Wants=nexus-theme-sync.service

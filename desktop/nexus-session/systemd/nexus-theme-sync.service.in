@@ -1,0 +1,15 @@
+[Unit]
+Description=NEXUS colours for Plasma applications
+ConditionEnvironment=XDG_SESSION_DESKTOP=NEXUS
+PartOf=graphical-session.target
+After=nexus-session-state.service
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync
+Restart=on-failure
+RestartSec=500ms
+TimeoutStopSec=5s
+Slice=background.slice
+@NEXUS_UNIT_HARDENING@

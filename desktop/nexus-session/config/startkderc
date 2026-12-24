@@ -1,0 +1,4 @@
+# NEXUS components are systemd units, so this session needs Plasma's systemd
+# start. "$i" makes the value win over the user's own setting.
+[General]
+systemdBoot[$i]=true
