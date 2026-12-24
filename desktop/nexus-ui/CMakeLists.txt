@@ -6,6 +6,11 @@ qt_add_library(nexus-ui STATIC)
 qt_add_qml_module(nexus-ui
     URI Nexus.UI
     VERSION 1.0
+    SOURCES
+        src/focustrap.cpp
+        src/focustrap.h
+        src/nexussymbol.cpp
+        src/nexussymbol.h
     QML_FILES
         Theme.qml
         ThemePalette.qml
@@ -25,8 +30,21 @@ qt_add_qml_module(nexus-ui
         NavigationItem.qml
         NavigationBar.qml
         SegmentedControl.qml
+        NexusButton.qml
+        NexusDialog.qml
+        NexusIconButton.qml
+        NexusListItem.qml
+        NexusMenu.qml
+        NexusProgressBar.qml
+        NexusScrollBar.qml
+        NexusSelect.qml
+        NexusSlider.qml
+        NexusTextField.qml
+        OverlayItem.qml
 )
+target_include_directories(nexus-ui PUBLIC src)
 target_link_libraries(nexus-ui PRIVATE Qt6::Quick)
+nexus_warn_sources(src/focustrap.cpp src/nexussymbol.cpp)
 
 # Compiled at build time, so programs need no shader compiler at run time.
 qt_add_shaders(nexus-ui nexus-ui-shaders

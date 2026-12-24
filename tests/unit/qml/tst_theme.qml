@@ -59,7 +59,7 @@ TestCase {
 
     function test_contrast_data() {
         const rows = [];
-        const pairs = [["textPrimary", "background", 4.5], ["textPrimary", "surface", 4.5], ["textPrimary", "surfaceHover", 4.5], ["textSecondary", "background", 4.5], ["textSecondary", "surface", 4.5], ["accent", "accentSubtle", 4.5], ["onAccent", "accent", 4.5], ["controlBorder", "surface", 3], ["focus", "background", 3], ["focus", "surface", 3]];
+        const pairs = [["textPrimary", "background", 4.5], ["textPrimary", "surface", 4.5], ["textPrimary", "surfaceHover", 4.5], ["textSecondary", "background", 4.5], ["textSecondary", "surface", 4.5], ["accent", "accentSubtle", 4.5], ["onAccent", "accent", 4.5], ["onDanger", "danger", 4.5], ["danger", "surface", 4.5], ["controlBorder", "surface", 3], ["focus", "background", 3], ["focus", "surface", 3]];
         for (const mode of ["lightPalette", "darkPalette"])
             for (const [front, back, minimum] of pairs)
                 rows.push({

@@ -12,10 +12,12 @@ and catch it when a change breaks them.
 | `unit/desktop/` | C++ parsers, saved settings, program start, the shell window with keyboard input | `tools/build-desktop.sh` |
 | `unit/qml/` | Theme, WCAG contrast of both palettes, controls | `tools/build-desktop.sh` |
 | `unit/shellkit/`, `unit/panel/` and so on | Settings, D-Bus, models and windows of the shell components | `tools/build-desktop.sh` |
+| `unit/apps/` | The applications: logic, windows with mouse and keyboard, mock services | `tools/build-desktop.sh` |
 | `unit/tools/` | Script exit codes, dry runs and safety checks | `tools/validate-build.sh --only scripts` |
 | `integration/` | `nexus-shell` as a Wayland client of a headless KWin | `tools/validate-build.sh --only wayland` |
 | `integration/` | Glass shaders, drawn with OpenGL under a headless KWin | `tools/validate-build.sh --only glass` |
 | `integration/` | The shell components, used with mouse and keyboard in a real KWin session | `tools/validate-build.sh --only session` |
+| `integration/apps.sh` | Every application starts, shows its window and closes in a real KWin session | `tools/validate-build.sh --only session` |
 | `integration/nexus-session.sh` | Login to NEXUS and back to Plasma with the real systemd units | By hand, see [its guide](../desktop/nexus-session/README.md) |
 | `iso/` | Two root filesystem builds with different host settings are byte-identical | `tools/container.sh --iso tests/iso/reproducible-rootfs.sh` |
 | `unit/installer/` | Installer settings and own modules, with real LUKS key slots in a file | `tools/validate-build.sh --only installer` |

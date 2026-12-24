@@ -1,0 +1,9 @@
+# Libraries used only by the NEXUS applications in apps/.
+kio-extras
+libappstreamqt-dev
+libkf6archive-dev
+libkf6dbusaddons-dev
+libkf6solid-dev
+libkscreen-dev
+libpackagekitqt6-dev
+libvterm-dev

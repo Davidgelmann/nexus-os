@@ -128,7 +128,7 @@ check_glass() {
 check_session() {
     need kwin_wayland dbus-run-session Xvfb xdotool import foot
     ensure_build
-    printf 'tests/integration/%s.sh\0' smoke background panel dock launcher notifications |
+    printf 'tests/integration/%s.sh\0' smoke apps background panel dock launcher notifications |
         xargs -0 -n 1 -P 2 tests/integration/session.sh
 }
 

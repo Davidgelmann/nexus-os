@@ -38,6 +38,13 @@ if(NEXUS_WARNINGS_AS_ERRORS)
     target_compile_options(nexus-warnings INTERFACE -Werror)
 endif()
 
+# The same flags for single files of a QML module, whose generated code does not
+# compile without warnings.
+function(nexus_warn_sources)
+    get_target_property(flags nexus-warnings INTERFACE_COMPILE_OPTIONS)
+    set_source_files_properties(${ARGN} PROPERTIES COMPILE_OPTIONS "${flags}")
+endfunction()
+
 # Links the static NEXUS QML plugins into a program. Qt's import scan is turned
 # off because it also looks for Qt's own plugins as static libraries, which do
 # not exist in Ubuntu's shared Qt build; those load at run time instead.
@@ -47,6 +54,7 @@ function(nexus_link_qml_plugins target)
 endfunction()
 
 add_subdirectory(desktop)
+add_subdirectory(apps)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()

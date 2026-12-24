@@ -12,6 +12,8 @@ ThemePalette {
     onAccent: "#ffffff"
     accentSubtle: "#d9eeec"
     focus: "#0b6e69"
+    danger: "#b3261e"
+    onDanger: "#ffffff"
     glassTint: "#a6ffffff"
     glassRim: "#e6ffffff"
     glassShadow: "#33284248"

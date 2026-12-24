@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+Comment=Find and install applications
+Exec=nexus-store %U
+Icon=system-software-install
+Categories=Qt;System;PackageManager;
+MimeType=x-scheme-handler/appstream;
