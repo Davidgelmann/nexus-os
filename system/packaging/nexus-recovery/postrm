@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl --system daemon-reload >/dev/null || true
+fi
+
+# Until a purge, the menu script and the snapshots stay and can still be started.
+# A purge deletes the script. Snapshots are never deleted here.
+if [ "$1" = purge ] && [ -d /run/systemd/system ] && ! ischroot &&
+    [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null; then
+    update-grub || echo "The GRUB menu was not updated. Run update-grub to remove the snapshots." >&2
+fi

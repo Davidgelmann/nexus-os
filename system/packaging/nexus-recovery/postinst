@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+        # Only restarts the service if it runs. D-Bus starts it otherwise.
+        deb-systemd-invoke restart nexus-recovery.service >/dev/null 2>&1 || true
+    fi
+    # Adds the snapshot menu. Without a menu there is no installed boot loader. In
+    # a chroot, as in an image build or the installer, update-grub cannot find the
+    # disk, and whoever sets up the boot loader runs it later.
+    if [ -d /run/systemd/system ] && ! ischroot && [ -e /boot/grub/grub.cfg ] &&
+        command -v update-grub >/dev/null; then
+        update-grub || echo "The GRUB menu was not updated. Run update-grub to add the snapshots." >&2
+    fi
+fi

@@ -1,0 +1,26 @@
+[package]
+name = "nexus-core"
+description = "Shared errors, logging, bus names and jobs of the NEXUS services"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Private buses, mock services and the contract check. For tests only.
+testing = ["dep:zbus_xml", "dep:tempfile"]
+
+[dependencies]
+tempfile = { workspace = true, optional = true }
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-journald.workspace = true
+tracing-subscriber.workspace = true
+zbus.workspace = true
+zbus_xml = { workspace = true, optional = true }

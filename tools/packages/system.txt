@@ -1,0 +1,28 @@
+# Compile, lint and test the Rust system services.
+cargo
+rust-clippy
+rustc
+rustfmt
+libflatpak-dev
+# Build the packages nexus-services and nexus-recovery.
+dpkg-dev
+# Real services and D-Bus mock objects used by the tests.
+bluez
+btrfs-progs
+dbus-daemon
+flatpak
+gpg
+gpg-agent
+grub-common
+iproute2
+network-manager
+packagekit
+pipewire
+pipewire-pulse
+polkitd
+power-profiles-daemon
+pulseaudio-utils
+python3-dbusmock
+python3-gi
+upower
+wireplumber

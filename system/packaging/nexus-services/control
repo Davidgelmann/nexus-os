@@ -1,0 +1,16 @@
+Package: nexus-services
+Version: @VERSION@
+Architecture: amd64
+Maintainer: NEXUS OS developers <Davidgelmann@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @SHLIBS@, bluez, dbus-user-session, flatpak, network-manager, packagekit, pci.ids, pipewire-pulse, polkitd, power-profiles-daemon, upower, wireplumber
+Recommends: ubuntu-drivers-common, unattended-upgrades, update-notifier-common, wpasupplicant
+Section: admin
+Priority: optional
+Homepage: https://github.com/davidgelmann/nexus-os
+Description: background services of the NEXUS OS desktop
+ One program that runs as the person who is logged in and starts on first use.
+ It offers hardware, power, network, Bluetooth, sound, updates and Flatpak
+ applications on the session bus, for the NEXUS shell and applications.
+ .
+ It also adds Flathub as a source of Flatpak applications.

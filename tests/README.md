@@ -15,10 +15,16 @@ and catch it when a change breaks them.
 | `integration/` | `nexus-shell` as a Wayland client of a headless KWin | `tools/validate-build.sh --only wayland` |
 | `integration/` | Glass shaders, drawn with OpenGL under a headless KWin | `tools/validate-build.sh --only glass` |
 | `iso/` | Two root filesystem builds with different host settings are byte-identical | `tools/container.sh --iso tests/iso/reproducible-rootfs.sh` |
-| `system/` | Empty. Virtual machine boot tests start in Phase 2 | |
+| `unit/system/` | `Nexus.System`, the QML side of the services, with mock services | `tools/build-desktop.sh` |
+| `system/service-packages.sh` | The packages of the services: install, use as a normal user, upgrade, remove, purge | On the host: `tests/system/service-packages.sh` |
+| `system/recovery-boot.sh` | A broken update is undone in a virtual machine | See `--help` |
+
+The Rust services have their tests beside the code, in `system/*/tests`. Run them
+with `tools/validate-build.sh --only rust-tests`.
 
 CTest runs the first two folders, `bats` runs `unit/tools/`. The rest are
-scripts. `tools/validate-build.sh` runs everything except `iso/`. CI runs both.
+scripts. `tools/validate-build.sh` runs everything except `iso/` and `system/`. CI
+runs all but `system/`, which has to be started by hand.
 
 `integration/glass-rendering.sh` also saves every page in both modes as
 `build/dev/screenshots/glass-*.png`. A frame count as its second argument
@@ -48,4 +54,8 @@ test needs access to `https://snapshot.ubuntu.com`.
   `GlassScene`.
 - The `iso/` test runs both builds on one computer with the same container
   image. It cannot find every difference between two computers.
-- Nothing tests booting or installing, because neither exists yet.
+- Nothing tests booting an image or installing, because neither exists yet.
+- No test uses a real radio, battery, backlight, sound card or graphics driver.
+  [The hardware test list](../docs/HARDWARE_TESTS.md) is for that.
+- `system/service-packages.sh` runs in a container, where Flatpak cannot run its
+  triggers and GRUB finds no disk. A stand-in replaces `update-grub`.
