@@ -29,6 +29,14 @@ EXIT_QEMU_FAILED = 8
 # The contract with iso/build.sh. A difference is a finding, not a failure.
 EXPECTED_USER = "nexus"
 EXPECTED_OS_ID = "nexus"
+# The programs of the NEXUS session and the user services that run them.
+DESKTOP = {
+    "kwin_wayland": "plasma-kwin_wayland.service",
+    **{
+        f"nexus-{part}": f"nexus-{part}.service"
+        for part in ("background", "panel", "dock", "launcher", "notifications")
+    },
+}
 
 # A screen is no desktop when at least this share of it has one colour. With a
 # plain background, the panel still covers about 5 percent.
@@ -165,12 +173,12 @@ def lines(text):
 
 
 def desktop_history(samples, uid):
-    """Process IDs of KWin and Plasma that the user had in each sample.
+    """Process IDs of the desktop's programs that the user had in each sample.
 
     A child of a process with the same name is a fork that has not started its
     own program yet, not a second instance.
     """
-    history = {"kwin_wayland": [], "plasmashell": []}
+    history = {name: [] for name in (*DESKTOP, "plasmashell")}
     if not uid:
         return history
     for block in re.split(r"^sample .*$", samples, flags=re.MULTILINE)[1:]:
@@ -250,7 +258,6 @@ def summarise_system(sections):
         "desktop_processes": desktop_history(out("samples"), session.get("User")),
         "user_services": key_value_blocks(out("user-restarts")),
         "user_failed_units": [line.split()[0] for line in lines(out("user-failed-units"))],
-        "panels": int(out("panels").strip() or 0),
         "crashes": lines(out("crashes")),
         "os_release": os_release,
         "hostname": out("hostname").strip(),
@@ -310,10 +317,10 @@ def judge(system, screen, firmware, secure_boot=False, emulated=False):
     check("Wayland session", session.get("Type") == "wayland" and session.get("Active") == "yes", detail)
 
     services = {s.get("Id"): s for s in system["user_services"]}
-    for name in ("kwin_wayland", "plasmashell"):
+    for name, unit in DESKTOP.items():
         history = system["desktop_processes"][name]
         seen = sorted({pid for sample in history for pid in sample})
-        service = services.get(f"plasma-{name}.service", {})
+        service = services.get(unit, {})
         restarts = service.get("NRestarts", "unknown")
         first = next((i for i, sample in enumerate(history) if sample), None)
         gaps = first is not None and any(not sample for sample in history[first:])
@@ -325,7 +332,8 @@ def judge(system, screen, firmware, secure_boot=False, emulated=False):
             detail = f"process IDs {seen} in {len(history) - first} samples, {restarts} restarts"
         check(name, passed, detail)
 
-    check("panel", system["panels"] > 0, f"Plasma has {system['panels']} panels")
+    seen = sorted({pid for sample in system["desktop_processes"]["plasmashell"] for pid in sample})
+    check("NEXUS shell only", not seen, f"plasmashell ran too: {seen}" if seen else "plasmashell never ran")
     check("stable desktop", system["report_reason"].startswith("desktop up"), system["report_reason"] or "no answer")
     failed = system["user_failed_units"]
     if failed and emulated:

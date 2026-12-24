@@ -94,7 +94,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p build/boot-test
-          tools/build-iso.sh --stage image 2>&1 | tee build/boot-test/build.log
+          tools/container.sh --iso installer/calamares-package/build.sh --output build/calamares 2>&1 |
+            tee build/boot-test/calamares.log
+          tools/build-iso.sh --stage image --extra build/calamares 2>&1 | tee build/boot-test/build.log
           echo "iso=iso/output/nexus-os-$(<VERSION)-amd64.iso" >>"$GITHUB_OUTPUT"
       - name: Boot with BIOS firmware
         run: tests/iso/boot-image.sh --iso "$ISO" --firmware bios

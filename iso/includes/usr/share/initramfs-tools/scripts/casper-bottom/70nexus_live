@@ -27,6 +27,10 @@ cat >"/root/home/$USERNAME/.config/kscreenlockerrc" <<EOF
 Autolock=false
 LockOnResume=false
 EOF
+# casper picks the Plasma session for the automatic login.
+if [ -f /root/usr/share/wayland-sessions/nexus.desktop ] && [ -f /root/etc/sddm.conf ]; then
+    sed -i 's/^Session=.*/Session=nexus.desktop/' /root/etc/sddm.conf
+fi
 # Earlier casper scripts create files here as root as well.
 chroot /root chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
 

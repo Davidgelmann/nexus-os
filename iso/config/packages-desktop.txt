@@ -1,3 +1,12 @@
 # Added to the base and live lists for the desktop image. The package comes from
 # distribution/build-packages.sh and pulls in the whole desktop.
 nexus-desktop
+# System services, and snapshots of an installed system.
+nexus-services
+nexus-recovery
+ubuntu-drivers-common
+unattended-upgrades
+update-notifier-common
+# The installer, which removes itself from the system that it installs.
+nexus-installer
+kdialog

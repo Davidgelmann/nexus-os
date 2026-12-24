@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds NEXUS OS image stages from a pinned Ubuntu archive snapshot.
 #
-# Usage: iso/build.sh [--stage NAME] [--minimal] [--cache DIR] [--output DIR]
-#                     [--check] [--dry-run]
+# Usage: iso/build.sh [--stage NAME] [--minimal] [--cache DIR] [--extra DIR]
+#                     [--output DIR] [--check] [--dry-run]
 #
 # Stages:
 #   rootfs  base root filesystem as a reproducible tar archive (default)
@@ -13,6 +13,9 @@
 #   --cache DIR   image stage only: keep downloaded packages in DIR and use them
 #                 again. APT compares only the size of a file that it finds
 #                 there, so nobody else must be able to write to DIR
+#   --extra DIR   image stage only: prefer the packages in DIR to those from
+#                 Ubuntu when their version is higher. For the Calamares with the
+#                 NEXUS patch, from installer/calamares-package/build.sh
 #   --output DIR  where to write results, default iso/output
 #   --check       check the requirements only
 #   --dry-run     check the requirements and print the build command
@@ -34,6 +37,7 @@ output="$REPO_ROOT/iso/output"
 check_only=0
 minimal=0
 cache=''
+extra=''
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -43,6 +47,10 @@ while [[ $# -gt 0 ]]; do
         ;;
     --cache)
         cache="$(option_value "$@")"
+        shift 2
+        ;;
+    --extra)
+        extra="$(option_value "$@")"
         shift 2
         ;;
     --output)
@@ -60,13 +68,16 @@ done
 commands=(mmdebstrap sha256sum)
 case "$stage" in
 rootfs)
-    [[ "$minimal" == 0 && -z "$cache" ]] || die "$EXIT_USAGE" "--minimal and --cache need --stage image"
+    [[ "$minimal" == 0 && -z "$cache$extra" ]] ||
+        die "$EXIT_USAGE" "--minimal, --cache and --extra need --stage image"
     disk_space=2048
     ;;
 image)
     commands+=(mcopy mkfs.vfat mksquashfs xorriso)
     [[ "$minimal" == 1 ]] || commands+=(dpkg-scanpackages)
     disk_space=16384
+    [[ -z "$extra" || -d "$extra" ]] || die "$EXIT_USAGE" "Not a folder: $extra"
+    [[ -z "$extra" || "$minimal" == 0 ]] || die "$EXIT_USAGE" "--extra does not work with --minimal"
     ;;
 *) die "$EXIT_USAGE" "Unknown stage: $stage" ;;
 esac
@@ -76,6 +87,7 @@ require_commands "${commands[@]}"
 # An absolute path can never look like an option to the commands below.
 output="$(realpath -m -- "$output")"
 [[ -z "$cache" ]] || cache="$(realpath -m -- "$cache")"
+[[ -z "$extra" ]] || extra="$(realpath -- "$extra")"
 require_disk_space "$output" "$disk_space"
 [[ "$stage" == rootfs ]] || require_disk_space "${TMPDIR:-/tmp}" "$disk_space"
 if [[ "$check_only" == 1 ]]; then
@@ -156,6 +168,15 @@ if [[ "$stage" == image ]]; then
     if [[ "$minimal" == 0 ]]; then
         log_info "Building the NEXUS packages"
         run "$REPO_ROOT/distribution/build-packages.sh" --output "$work/repository"
+        run env CARGO_HOME="${cache:-$work}/cargo-home" CARGO_TARGET_DIR="$work/cargo" \
+            "$REPO_ROOT/system/build-package.sh" --output "$work/repository"
+        run rm -rf -- "$work/cargo"
+        run "$REPO_ROOT/installer/build-package.sh" --output "$work/repository"
+        if [[ -n "$extra" ]]; then
+            run cp -- "$extra"/*.deb "$work/repository/"
+        else
+            log_warn "Using Ubuntu's Calamares, which can crash on the encryption page. See --extra."
+        fi
         if [[ "$DRY_RUN" != 1 ]]; then
             (cd -- "$work/repository" && dpkg-scanpackages --multiversion . >Packages)
         fi

@@ -35,6 +35,11 @@ rm -rf -- "$root"/var/lib/apt/lists/* "$root"/var/cache/apt/{*.bin,archives/*.de
 rm -f -- "$root/etc/hostname" "$root/etc/.resolv.conf.systemd-resolved.bak"
 ln -sfn ../run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 
+# Registers Flathub from the file in nexus-services. Needs no network.
+if [[ -x "$root/usr/bin/flatpak" ]]; then
+    chroot "$root" flatpak --system remotes
+fi
+
 chroot "$root" locale-gen en_US.UTF-8
 chroot "$root" update-locale LANG=en_US.UTF-8
 

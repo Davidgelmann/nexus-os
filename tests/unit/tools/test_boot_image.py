@@ -42,18 +42,22 @@ Active=yes
 """
 
 # Contains the greeter's own KWin and a fork of KWin, neither a restart.
-SAMPLES = """sample 20.10 starting
+PARTS = """nexus-background 800 650 1000
+nexus-panel 801 650 1000
+nexus-dock 802 650 1000
+nexus-launcher 803 650 1000
+nexus-notifications 804 650 1000
+"""
+SAMPLES = f"""sample 20.10 starting
 kwin_wayland 500 1 120
 sample 30.10 starting
 kwin_wayland 700 690 1000
 sample 33.20 running
 kwin_wayland 700 690 1000
 kwin_wayland 720 700 1000
-plasmashell 800 650 1000
-sample 36.30 running
+{PARTS}sample 36.30 running
 kwin_wayland 700 690 1000
-plasmashell 800 650 1000
-"""
+{PARTS}"""
 
 
 def healthy():
@@ -64,9 +68,9 @@ def healthy():
         "jobs": "",
         "failed-units": "",
         "sessions": SESSIONS,
-        "user-restarts": "Id=plasma-kwin_wayland.service\nActiveState=active\nNRestarts=0\n\n"
-        "Id=plasma-plasmashell.service\nActiveState=active\nNRestarts=0",
-        "panels": "1",
+        "user-restarts": "\n\n".join(
+            f"Id={unit}\nActiveState=active\nNRestarts=0" for unit in boot.DESKTOP.values()
+        ),
         "kwin-support": json.dumps({"type": "s", "data": ["KWin\nOpenGL renderer string: llvmpipe\n"]}),
         "os-release": 'ID=nexus\nPRETTY_NAME="NEXUS OS"',
         "cmdline": "BOOT_IMAGE=/casper/vmlinuz console=tty0",
@@ -158,23 +162,32 @@ class Verdict(unittest.TestCase):
 
     def test_greeter_is_not_a_desktop(self):
         greeter = SESSIONS.split("\n\n")[0].replace("Active=no", "Active=yes")
-        self.assertEqual(verdict({"sessions": greeter})[0], {"Wayland session", "kwin_wayland", "plasmashell"})
+        self.assertEqual(verdict({"sessions": greeter})[0], {"Wayland session", *boot.DESKTOP})
 
     def test_inactive_session(self):
         self.assertEqual(verdict({"sessions": SESSIONS.replace("Active=yes", "Active=no")})[0], {"Wayland session"})
 
     def test_new_process_id_is_a_restart(self):
-        samples = SAMPLES + "sample 39.40 running\nkwin_wayland 700 690 1000\nplasmashell 900 650 1000\n"
-        self.assertEqual(verdict({"samples": samples})[0], {"plasmashell"})
+        samples = SAMPLES + "sample 39.40 running\nkwin_wayland 700 690 1000\n"
+        samples += PARTS.replace("801", "900")
+        self.assertEqual(verdict({"samples": samples})[0], {"nexus-panel"})
 
     def test_restart_between_samples(self):
         restarts = healthy()["user-restarts"].replace("NRestarts=0", "NRestarts=1", 1)
         self.assertEqual(verdict({"user-restarts": restarts})[0], {"kwin_wayland"})
 
     def test_process_that_ended(self):
-        self.assertEqual(
-            verdict({"samples": SAMPLES + "sample 39.40 running\n"})[0], {"kwin_wayland", "plasmashell"}
+        self.assertEqual(verdict({"samples": SAMPLES + "sample 39.40 running\n"})[0], set(boot.DESKTOP))
+
+    def test_plasma_shell_beside_the_nexus_shell(self):
+        samples = SAMPLES + "plasmashell 950 650 1000\n"
+        self.assertEqual(verdict({"samples": samples})[0], {"NEXUS shell only"})
+
+    def test_service_without_its_bus_name(self):
+        services = healthy()["user-restarts"].replace(
+            "nexus-dock.service\nActiveState=active", "nexus-dock.service\nActiveState=activating"
         )
+        self.assertEqual(verdict({"user-restarts": services})[0], {"nexus-dock"})
 
     def test_missing_or_bad_screenshot(self):
         self.assertEqual(verdict(screen=None)[0], {"screen"})
@@ -187,13 +200,12 @@ class Verdict(unittest.TestCase):
 
     def test_empty_report_fails_every_check(self):
         checks, _ = boot.judge(boot.summarise_system({}), None, "bios")
-        self.assertEqual({c["name"] for c in checks if c["passed"]}, {"system units", "user units", "crashes"})
+        self.assertEqual({c["name"] for c in checks if c["passed"]}, {"system units", "user units", "crashes", "NEXUS shell only"})
 
     def test_defects_around_a_running_desktop(self):
         cases = {
-            "panel": {"panels": "0"},
             "stable desktop": {"collector": "deadline reached"},
-            "crashes": {"crashes": "journal plasmashell[9]: segfault at 0"},
+            "crashes": {"crashes": "journal nexus-panel[9]: segfault at 0"},
             "NEXUS OS": {"os-release": "ID=ubuntu"},
             "user units": {"user-failed-units": "x.service loaded failed failed X"},
         }
@@ -202,7 +214,7 @@ class Verdict(unittest.TestCase):
                 self.assertEqual(verdict(change)[0], {name})
 
     def test_unknown_restarts(self):
-        self.assertEqual(verdict({"user-restarts": ""})[0], {"kwin_wayland", "plasmashell"})
+        self.assertEqual(verdict({"user-restarts": ""})[0], set(boot.DESKTOP))
 
     def test_emulation_excuses_failed_user_units_only(self):
         failed, findings = verdict({"user-failed-units": "x.service loaded failed failed X"}, emulated=True)

@@ -19,7 +19,7 @@ a change breaks them.
 | `integration/nexus-session.sh` | Login to NEXUS and back to Plasma with the real systemd units | By hand, see [its guide](../desktop/nexus-session/README.md) |
 | `iso/` | Two root filesystem builds with different host settings are byte-identical | `tools/container.sh --iso tests/iso/reproducible-rootfs.sh` |
 | `iso/` | The same for the bootable image, plus its boot records | `tools/container.sh --iso tests/iso/reproducible-image.sh` |
-| `iso/` | The image boots in QEMU to a Plasma Wayland desktop | `tests/iso/boot-image.sh --iso FILE --firmware bios` |
+| `iso/` | The image boots in QEMU to the NEXUS desktop on Wayland | `tests/iso/boot-image.sh --iso FILE --firmware bios` |
 | `unit/installer/` | Installer settings and own modules, with real LUKS key slots in a file | `tools/validate-build.sh --only installer` |
 | `unit/system/` | `Nexus.System`, the QML side of the services, with mock services | `tools/build-desktop.sh` |
 | `system/installer/` | Real installations in virtual machines: UEFI, BIOS, encrypted, dual boot, Secure Boot, cancel | `tests/system/installer/run.sh` |
@@ -73,9 +73,10 @@ but no way out.
 | 8 | QEMU failed |
 
 **Checks.** The right firmware and, if asked for, Secure Boot. systemd finished
-starting without a failed unit. An active Wayland session. `kwin_wayland` and
-`plasmashell` run and never restarted, Plasma has a panel, no user unit failed and
-nothing crashed. The system calls itself NEXUS OS. The final screen is neither
+starting without a failed unit. An active Wayland session. `kwin_wayland`
+and the background, panel, dock, launcher and notifications of the NEXUS shell
+run, have their names on the session bus and never restarted. `plasmashell` never
+ran. No user unit failed and nothing crashed. The system calls itself NEXUS OS. The final screen is neither
 blank nor a text console. Without KVM, a failed user unit is only a finding,
 because Plasma's time limits are too short for an emulated CPU. Other facts, such as missing sound or kernel errors, are listed as
 findings and do not fail the test.

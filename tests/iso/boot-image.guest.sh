@@ -9,8 +9,9 @@
 #   DEADLINE  Unix time after which to report whatever there is
 #   SETTLE    seconds to keep watching the desktop once it is up
 #
-# It waits until systemd has finished starting, KWin and Plasma are running and
-# Plasma has a panel, then sends the report. It only reads state and judges nothing. The host does.
+# It waits until systemd has finished starting and KWin and all parts of the
+# NEXUS shell are running, then sends the report. It only reads state and judges
+# nothing. The host does.
 #
 # Report format: "@nexus status TEXT" lines while waiting, then a base64 block
 # between "@nexus begin" and "@nexus end SHA256". Decoded, it has one part for
@@ -54,13 +55,20 @@ section() {
 # limited COMMAND...: one stuck command must not keep the report back.
 limited() { timeout --kill-after=5 60 "$@"; }
 
+readonly DESKTOP=(kwin_wayland nexus-background nexus-panel nexus-dock nexus-launcher nexus-notifications)
+
 # Prints "NAME PID PPID UID" for the processes that make up the desktop.
 desktop_processes() {
     local directory name
     for directory in /proc/[0-9]*; do
         { read -r name <"$directory/comm"; } 2>/dev/null || continue
+        # The kernel keeps 15 characters of a name.
         case "$name" in
-        kwin_wayland | plasmashell)
+        nexus-backgroun) name=nexus-background ;;
+        nexus-notificat) name=nexus-notifications ;;
+        esac
+        case " ${DESKTOP[*]} plasmashell " in
+        *" $name "*)
             awk -v name="$name" -v pid="${directory#/proc/}" \
                 '$1 == "PPid:" { parent = $2 } $1 == "Uid:" { uid = $2 }
                  END { if (uid != "") print name, pid, parent, uid }' "$directory/status" 2>/dev/null
@@ -93,11 +101,11 @@ as_user() {
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$user/bus" "$@"
 }
 
-# Prints the number of panels that Plasma has set up.
-panel_count() {
-    as_user busctl --user --json=short call org.kde.plasmashell /PlasmaShell \
-        org.kde.PlasmaShell evaluateScript s 'print(panels().length)' |
-        sed -n 's/.*"data":\["\([0-9]*\)[^0-9]*"\].*/\1/p'
+# Prints the state of the services behind the desktop. Those of the NEXUS shell
+# only count as active once they have their name on the session bus.
+desktop_services() {
+    as_user systemctl --user show plasma-kwin_wayland.service "${DESKTOP[@]:1}" \
+        -p Id -p ActiveState -p NRestarts
 }
 
 failed_unit_details() {
@@ -161,23 +169,22 @@ while :; do
     echo "sample $now ${state:-unknown}" >>"$samples"
     [[ -z "$processes" ]] || printf '%s\n' "$processes" >>"$samples"
 
-    kwin=no plasma=no
-    if [[ -n "$user" ]]; then
-        ! grep -q "^kwin_wayland .* $user\$" <<<"$processes" || kwin=yes
-        ! grep -q "^plasmashell .* $user\$" <<<"$processes" || plasma=yes
+    missing=()
+    for name in "${DESKTOP[@]}"; do
+        [[ -n "$user" ]] && grep -q "^$name .* $user\$" <<<"$processes" || missing+=("$name")
+    done
+    if [[ ${#missing[@]} -eq 0 ]]; then
+        active="$(desktop_services 2>/dev/null | grep -c '^ActiveState=active$')"
+        [[ "$active" == "${#DESKTOP[@]}" ]] || missing=(active-services)
     fi
-    panels=0
-    if [[ "$plasma" == yes ]]; then
-        panels="$(panel_count 2>/dev/null)"
-    fi
-    status="system=${state:-unknown} session_user=${user:-none} kwin_wayland=$kwin plasmashell=$plasma panels=${panels:=0}"
+    status="system=${state:-unknown} session_user=${user:-none} missing=${missing[*]:-nothing}"
     if [[ "$status" != "$last_status" ]]; then
         say "status uptime=$now $status"
         last_status="$status"
     fi
 
     # Other states mean that systemd is still starting units.
-    if [[ "$kwin $plasma $state" =~ ^yes\ yes\ (running|degraded)$ && "$panels" != 0 ]]; then
+    if [[ ${#missing[@]} -eq 0 && "$state" =~ ^(running|degraded)$ ]]; then
         [[ -n "$ready_since" ]] || ready_since="$SECONDS"
         if ((SECONDS - ready_since >= settle)); then
             reason="desktop up for $settle seconds"
@@ -204,8 +211,7 @@ section sessions sessions
 section display-manager limited systemctl show display-manager.service -p Id -p ActiveState -p SubState -p NRestarts
 section user-state as_user systemctl --user is-system-running
 section user-failed-units as_user systemctl --user list-units --failed --all --plain --no-legend
-section user-restarts as_user systemctl --user show plasma-kwin_wayland.service plasma-plasmashell.service -p Id -p ActiveState -p NRestarts
-section panels panel_count
+section user-restarts desktop_services
 section kwin-support as_user busctl --user --json=short call org.kde.KWin /KWin org.kde.KWin supportInformation
 section crashes crash_records
 section os-release cat /etc/os-release

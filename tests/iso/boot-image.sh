@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boots a NEXUS OS image in QEMU the way a computer does, from firmware through
-# the image's own boot loader, and checks that a Plasma Wayland desktop runs.
+# the image's own boot loader, and checks that the NEXUS desktop runs on Wayland.
 #
 # Usage: tests/iso/boot-image.sh --iso FILE --firmware bios|uefi [OPTION]...
 #

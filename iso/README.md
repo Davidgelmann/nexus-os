@@ -30,7 +30,8 @@ live image.
 | `scripts/assemble-iso.sh` | Packs the root filesystem and boot files into the ISO |
 
 The `image` stage builds the NEXUS packages with
-[`distribution/build-packages.sh`](../distribution/README.md), installs them with
+[`distribution/build-packages.sh`](../distribution/README.md),
+`system/build-package.sh` and `installer/build-package.sh`, installs them with
 `mmdebstrap` from a temporary repository, and then runs the hook and
 `assemble-iso.sh`.
 
@@ -54,6 +55,7 @@ tests/iso/boot-image.sh --iso iso/output/nexus-os-0.1.0-dev-amd64.iso --firmware
 | `--stage NAME` | `rootfs` or `image` |
 | `--minimal` | `image` only: no desktop and no NEXUS packages, for quick tests of the boot process. The result ends in `-minimal.iso` and does not pass the boot test, which expects a desktop |
 | `--cache DIR` | `image` only: keeps downloaded packages and uses them again |
+| `--extra DIR` | `image` only: adds packages, for the Calamares with the NEXUS patch, see [installer](../installer/README.md#build). Without it the image has Ubuntu's Calamares, which can crash |
 | `--output DIR` | Another place for the results |
 | `--check`, `--dry-run` | Checks the requirements, or also prints the commands |
 
@@ -87,8 +89,10 @@ The boot menu has the live session, the same with safe graphics (`nomodeset`),
 and a check of the medium. With UEFI it also opens the firmware settings.
 
 - `casper` creates the user `nexus` with an empty password and `sudo` without a
-  password, names the computer `nexus-live` and logs in to Plasma on Wayland.
-- `casper-bottom/70nexus_live` turns off the automatic screen lock.
+  password, names the computer `nexus-live` and logs in on Wayland.
+- `casper-bottom/70nexus_live` turns off the automatic screen lock and picks the
+  NEXUS session for the login. Plasma can still be chosen on the login screen.
+- "Install NEXUS OS" in the launcher starts the installer.
 - `uuid=` in the boot menu names the medium, so `casper` never starts the system of
   another live medium in the same computer.
 - Linux swap partitions of the computer stay unused. An empty `13swap` script
@@ -101,8 +105,7 @@ and a check of the medium. With UEFI it also opens the firmware settings.
 
 ## Known limitations
 
-- There is no installer. The image runs only as a live system.
-- There is no initramfs in the root filesystem. An installer has to create one.
+- There is no initramfs in the root filesystem. The installer creates one.
 - With Secure Boot, GRUB refuses the theme's fonts and uses its built-in one.
 - `includes/` still has two files that installed systems would need too, the
   APT sources and the netplan file. They belong in a package before Phase 5.
