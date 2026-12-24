@@ -37,6 +37,11 @@ QString doNotDisturbKey()
     return QStringLiteral("notifications/doNotDisturb");
 }
 
+QString backgroundPictureKey()
+{
+    return QStringLiteral("background/picture");
+}
+
 // QVariant::toBool() would read any unknown text as true.
 bool readBool(const QSettings &settings, const QString &key, bool fallback)
 {
@@ -71,6 +76,25 @@ QStringList validApps(const QStringList &apps)
         }
     }
     return result;
+}
+
+bool isReadablePicture(const QString &path)
+{
+    const QFileInfo file(path);
+    return file.isAbsolute() && file.isFile() && file.isReadable();
+}
+
+QUrl readPicture(const QSettings &settings)
+{
+    const QString path = settings.value(backgroundPictureKey()).toString();
+    if (path.isEmpty()) {
+        return {};
+    }
+    if (!isReadablePicture(path)) {
+        qCWarning(lcSettings) << "Ignoring a background picture that is not a readable file:" << path;
+        return {};
+    }
+    return QUrl::fromLocalFile(path);
 }
 
 QStringList defaultPinnedApps()
@@ -134,6 +158,7 @@ ShellSettings::Values ShellSettings::read() const
         qCWarning(lcSettings) << "Ignoring a dock icon size that is not a number";
     }
     values.doNotDisturb = readBool(desktop, doNotDisturbKey(), false);
+    values.backgroundPicture = readPicture(desktop);
     return values;
 }
 
@@ -161,6 +186,9 @@ void ShellSettings::apply(const Values &values)
     }
     if (old.doNotDisturb != values.doNotDisturb) {
         Q_EMIT doNotDisturbChanged();
+    }
+    if (old.backgroundPicture != values.backgroundPicture) {
+        Q_EMIT backgroundPictureChanged();
     }
 }
 
@@ -215,6 +243,22 @@ void ShellSettings::setDoNotDisturb(bool enabled)
     m_values.doNotDisturb = enabled;
     store(doNotDisturbKey(), enabled);
     Q_EMIT doNotDisturbChanged();
+}
+
+void ShellSettings::setBackgroundPicture(const QUrl &picture)
+{
+    const QString path = picture.toLocalFile();
+    if (!picture.isEmpty() && !isReadablePicture(path)) {
+        qCWarning(lcSettings) << "Rejecting a background picture that is not a readable file:" << picture;
+        return;
+    }
+    const QUrl valid = path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path);
+    if (m_values.backgroundPicture == valid) {
+        return;
+    }
+    m_values.backgroundPicture = valid;
+    store(backgroundPictureKey(), path);
+    Q_EMIT backgroundPictureChanged();
 }
 
 void ShellSettings::store(const QString &key, const QVariant &value)

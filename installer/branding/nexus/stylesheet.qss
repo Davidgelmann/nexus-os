@@ -1,0 +1,282 @@
+/* NEXUS OS look for Calamares. Light mode of docs/DESIGN_SYSTEM.md.
+ * The launcher selects Qt's Fusion style, so the palette below these rules is
+ * always light. Picture paths are absolute because Qt resolves relative ones
+ * against the working directory.
+ * Calamares paints the partition bars and message colours in its own code. */
+
+* {
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 14px;
+}
+
+#mainApp {
+    background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 1, stop: 0 #eaf3f3, stop: 0.5 #f0f4f6, stop: 1 #e6edf4);
+}
+
+QLabel, QCheckBox, QRadioButton, QGroupBox {
+    color: #12191c;
+    background: transparent;
+}
+
+QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {
+    color: #74838a;
+}
+
+QDialog, QMessageBox {
+    background: #f3f5f6;
+}
+
+QToolTip {
+    color: #12191c;
+    background: #ffffff;
+    border: 1px solid #74838a;
+    padding: 4px;
+}
+
+/* Buttons */
+
+QPushButton, QToolButton {
+    color: #12191c;
+    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #ffffff, stop: 1 #f1f5f6);
+    border: 1px solid #74838a;
+    border-radius: 10px;
+    padding: 0 16px;
+    min-height: 34px;
+}
+
+QToolButton {
+    padding: 0 8px;
+}
+
+QPushButton:hover, QToolButton:hover {
+    background: #e8ecee;
+}
+
+QPushButton:pressed, QToolButton:pressed, QToolButton:checked {
+    background: #d9eeec;
+}
+
+/* The thicker border takes its room from the padding, so nothing moves. */
+QPushButton:focus {
+    border: 2px solid #0b6e69;
+    padding: 0 15px;
+    min-height: 32px;
+}
+
+QToolButton:focus {
+    border: 2px solid #0b6e69;
+    padding: 0 7px;
+    min-height: 32px;
+}
+
+QPushButton:disabled, QToolButton:disabled {
+    color: #74838a;
+    background: #eef1f2;
+    border-color: #d5dcdf;
+}
+
+#view-button-next {
+    color: #ffffff;
+    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 #14807a, stop: 1 #0b6e69);
+    border: 1px solid #075a56;
+    font-weight: 600;
+}
+
+#view-button-next:hover {
+    background: #075a56;
+}
+
+#view-button-next:focus {
+    border: 2px solid #12191c;
+}
+
+#view-button-next:disabled {
+    color: #74838a;
+    background: #eef1f2;
+    border-color: #d5dcdf;
+}
+
+/* Text fields and lists of choices */
+
+QLineEdit, QSpinBox, QComboBox {
+    color: #12191c;
+    background: #ffffff;
+    border: 1px solid #74838a;
+    border-radius: 10px;
+    padding: 0 10px;
+    min-height: 34px;
+    selection-color: #ffffff;
+    selection-background-color: #0b6e69;
+}
+
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border: 2px solid #0b6e69;
+    padding: 0 9px;
+    min-height: 32px;
+}
+
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
+    color: #74838a;
+    background: #eef1f2;
+    border-color: #d5dcdf;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 28px;
+}
+
+QComboBox::down-arrow, QSpinBox::down-arrow {
+    image: url(/etc/calamares/branding/nexus/images/chevron-down.svg);
+    width: 14px;
+    height: 14px;
+}
+
+QSpinBox::up-arrow {
+    image: url(/etc/calamares/branding/nexus/images/chevron-up.svg);
+    width: 14px;
+    height: 14px;
+}
+
+QSpinBox::up-button, QSpinBox::down-button {
+    border: none;
+    width: 22px;
+}
+
+QComboBox QAbstractItemView {
+    color: #12191c;
+    background: #ffffff;
+    border: 1px solid #74838a;
+    selection-color: #0b6e69;
+    selection-background-color: #d9eeec;
+}
+
+/* Lists, tables and longer texts */
+
+QListView, QTreeView, QTableView, QTextEdit, QPlainTextEdit, QTextBrowser {
+    color: #12191c;
+    background: #ffffff;
+    alternate-background-color: #f3f5f6;
+    border: 1px solid #d5dcdf;
+    border-radius: 10px;
+    padding: 4px;
+    selection-color: #0b6e69;
+    selection-background-color: #d9eeec;
+}
+
+QListView:focus, QTreeView:focus, QTableView:focus {
+    border: 2px solid #0b6e69;
+    padding: 3px;
+}
+
+QListView::item, QTreeView::item {
+    min-height: 26px;
+}
+
+QListView::item:selected, QTreeView::item:selected, QTableView::item:selected {
+    color: #0b6e69;
+    background: #d9eeec;
+}
+
+QHeaderView::section {
+    color: #4d5b61;
+    background: #f3f5f6;
+    border: none;
+    border-bottom: 1px solid #d5dcdf;
+    padding: 6px 8px;
+}
+
+QScrollArea, QScrollArea > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 12px;
+    margin: 2px;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 12px;
+    margin: 2px;
+}
+
+QScrollBar::handle {
+    background: #74838a;
+    border-radius: 4px;
+    min-height: 28px;
+    min-width: 28px;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+    border: none;
+    width: 0;
+    height: 0;
+}
+
+/* Check boxes and radio buttons */
+
+QCheckBox, QRadioButton {
+    spacing: 10px;
+}
+
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 18px;
+    height: 18px;
+    background: #ffffff;
+    border: 1px solid #74838a;
+}
+
+QCheckBox::indicator {
+    border-radius: 6px;
+}
+
+QRadioButton::indicator {
+    border-radius: 10px;
+}
+
+QCheckBox::indicator:focus, QRadioButton::indicator:focus {
+    border: 2px solid #0b6e69;
+}
+
+QCheckBox::indicator:checked {
+    background: #0b6e69;
+    border-color: #0b6e69;
+    image: url(/etc/calamares/branding/nexus/images/check.svg);
+}
+
+QRadioButton::indicator:checked {
+    background: #0b6e69;
+    border-color: #0b6e69;
+    image: url(/etc/calamares/branding/nexus/images/radio.svg);
+}
+
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
+    background: #e8ecee;
+    border-color: #d5dcdf;
+}
+
+/* Progress */
+
+QProgressBar {
+    color: #12191c;
+    background: #dde6e8;
+    border: none;
+    border-radius: 6px;
+    min-height: 12px;
+    max-height: 12px;
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0, stop: 0 #0b6e69, stop: 1 #1b8f88);
+    border-radius: 6px;
+}
+
+/* Tall enough for the passphrase fields that its check box reveals. */
+EncryptWidget {
+    min-height: 40px;
+}

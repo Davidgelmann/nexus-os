@@ -26,6 +26,9 @@ Window {
     color: "transparent"
     flags: Qt.FramelessWindowHint
 
+    // The compositor closes the window when its screen goes away.
+    onClosing: open = false
+
     LayerShell.Window.scope: root.scope
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
@@ -37,6 +40,13 @@ Window {
             duration: Theme.durationNormal
             easing.type: Easing.OutCubic
         }
+    }
+
+    // While it closes, clicks already belong to the windows below: an empty
+    // region that limits input leaves nothing for this window.
+    SurfaceRegion {
+        blur: false
+        input: !root.open
     }
 
     MouseArea {

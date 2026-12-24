@@ -42,8 +42,8 @@ is the switch on that step. Without the option the program always opens.
 ## Dependencies
 
 `Nexus.UI`, `Nexus.ShellKit`, `Nexus.AppKit`, `Nexus.System` and KService.
-`nexus-settings` and the installer (`nexus-installer.desktop`, planned for
-Phase 5) are optional.
+`nexus-settings` and the installer (`nexus-installer.desktop`) are
+optional.
 
 ## Build and test
 

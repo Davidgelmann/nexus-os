@@ -5,6 +5,7 @@
 
 #include <QCommandLineParser>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QTimer>
@@ -58,6 +59,8 @@ int nexus::runShellComponent(int argc, char *argv[], const ComponentInfo &info)
     QGuiApplication::setApplicationName(program);
     QGuiApplication::setApplicationVersion(QStringLiteral(NEXUS_VERSION));
     QGuiApplication::setDesktopFileName("io.github.davidgelmann.Nexus"_L1 + info.name);
+    // Without KDE's settings Qt knows no theme with application icons.
+    QIcon::setFallbackThemeName(u"breeze"_s);
     // Closing a popup must not end the component.
     QGuiApplication::setQuitOnLastWindowClosed(false);
 

@@ -5,13 +5,15 @@
 #include <QQmlEngine>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 
 /// Per-user settings that all shell components share. Each component is its
 /// own process, so changes made by another one are picked up from the files:
 ///
 /// - `$XDG_CONFIG_HOME/nexus-os/nexus-shell.conf` holds the appearance. The
 ///   settings window writes it, this class only reads it.
-/// - `$XDG_CONFIG_HOME/nexus-os/desktop.conf` holds dock and panel settings.
+/// - `$XDG_CONFIG_HOME/nexus-os/desktop.conf` holds the dock, background and
+///   notification settings.
 ///
 /// Values read from disk are validated.
 class ShellSettings : public QObject
@@ -30,6 +32,9 @@ class ShellSettings : public QObject
     Q_PROPERTY(bool dockAutoHide READ dockAutoHide WRITE setDockAutoHide NOTIFY dockAutoHideChanged)
     Q_PROPERTY(int dockIconSize READ dockIconSize WRITE setDockIconSize NOTIFY dockIconSizeChanged)
     Q_PROPERTY(bool doNotDisturb READ doNotDisturb WRITE setDoNotDisturb NOTIFY doNotDisturbChanged)
+    /// The user's own desktop picture, a readable file on this computer. Empty
+    /// shows the NEXUS wallpaper. Anything else is rejected.
+    Q_PROPERTY(QUrl backgroundPicture READ backgroundPicture WRITE setBackgroundPicture NOTIFY backgroundPictureChanged)
 
 public:
     static constexpr int MinimumIconSize = 32;
@@ -46,11 +51,13 @@ public:
     [[nodiscard]] bool dockAutoHide() const { return m_values.dockAutoHide; }
     [[nodiscard]] int dockIconSize() const { return m_values.dockIconSize; }
     [[nodiscard]] bool doNotDisturb() const { return m_values.doNotDisturb; }
+    [[nodiscard]] QUrl backgroundPicture() const { return m_values.backgroundPicture; }
 
     void setPinnedApps(const QStringList &apps);
     void setDockAutoHide(bool autoHide);
     void setDockIconSize(int size);
     void setDoNotDisturb(bool enabled);
+    void setBackgroundPicture(const QUrl &picture);
 
     Q_INVOKABLE [[nodiscard]] bool isPinned(const QString &app) const { return m_values.pinnedApps.contains(app); }
     Q_INVOKABLE void setPinned(const QString &app, bool pinned);
@@ -61,6 +68,7 @@ Q_SIGNALS:
     void dockAutoHideChanged();
     void dockIconSizeChanged();
     void doNotDisturbChanged();
+    void backgroundPictureChanged();
 
 private:
     struct Values {
@@ -71,6 +79,7 @@ private:
         bool dockAutoHide = false;
         int dockIconSize = 48;
         bool doNotDisturb = false;
+        QUrl backgroundPicture;
     };
 
     [[nodiscard]] Values read() const;

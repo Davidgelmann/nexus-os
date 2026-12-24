@@ -1,4 +1,61 @@
+set_source_files_properties(qml/Metrics.qml qml/SystemState.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 nexus_add_shell_component(NAME panel MODULE Panel
+    SOURCES
+        src/activewindow.cpp
+        src/activewindow.h
+        src/calendarmonth.cpp
+        src/calendarmonth.h
+        src/dbusmenu.cpp
+        src/dbusmenu.h
+        src/dbusvalue.cpp
+        src/dbusvalue.h
+        src/globalshortcut.cpp
+        src/globalshortcut.h
+        src/minuteclock.cpp
+        src/minuteclock.h
+        src/sessionactions.cpp
+        src/sessionactions.h
+        src/statusnotifieritem.cpp
+        src/statusnotifieritem.h
+        src/statusnotifierwatcher.cpp
+        src/statusnotifierwatcher.h
+        src/trayicon.cpp
+        src/trayicon.h
+        src/traymodel.cpp
+        src/traymodel.h
+        src/virtualdesktops.cpp
+        src/virtualdesktops.h
     QML_FILES
+        qml/BatteryGlyph.qml
+        qml/CalendarPopup.qml
+        qml/DesktopIndicator.qml
+        qml/Glyph.qml
+        qml/IconButton.qml
         qml/Main.qml
+        qml/MenuEntry.qml
+        qml/MenuPopup.qml
+        qml/Metrics.qml
+        qml/NotificationButton.qml
+        qml/PanelButton.qml
+        qml/PanelPopup.qml
+        qml/PanelPopups.qml
+        qml/PanelTooltip.qml
+        qml/PanelWindow.qml
+        qml/QuickSettings.qml
+        qml/QuickSlider.qml
+        qml/QuickTile.qml
+        qml/SessionBar.qml
+        qml/SnapshotButton.qml
+        qml/StatusButton.qml
+        qml/SystemState.qml
+        qml/TextButton.qml
+        qml/TrayArea.qml
+    LIBRARIES
+        KF6::GlobalAccel
+        KF6::WindowSystem
+        PW::LibTaskManager
+        Qt6::DBus
+        nexus-system
 )
+nexus_link_qml_plugins(nexus-panel nexus-systemplugin)

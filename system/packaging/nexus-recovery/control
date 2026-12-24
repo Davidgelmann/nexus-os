@@ -4,7 +4,7 @@ Architecture: amd64
 Maintainer: NEXUS OS developers <Davidgelmann@users.noreply.github.com>
 Installed-Size: @SIZE@
 Depends: @SHLIBS@, btrfs-progs, dbus, grub-common, polkitd
-Recommends: dracut
+Recommends: dracut | initramfs-tools
 Section: admin
 Priority: optional
 Homepage: https://github.com/davidgelmann/nexus-os

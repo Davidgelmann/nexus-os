@@ -48,6 +48,8 @@ The files in `data/` belong in these places:
 | `io.github.davidgelmann.NexusRecovery1.conf` | `/usr/share/dbus-1/system.d/` |
 | `io.github.davidgelmann.NexusRecovery1.policy` | `/usr/share/polkit-1/actions/` |
 | `nexus-recovery.service`, `nexus-recovery-update.service` | `/usr/lib/systemd/system/` |
+| `initramfs-hook` | `/usr/share/initramfs-tools/hooks/nexus-recovery`, mode 755 |
+| `initramfs-script` | `/usr/share/initramfs-tools/scripts/local-bottom/nexus-recovery`, mode 755 |
 | `80nexus-recovery` | `/etc/apt/apt.conf.d/` |
 | `15_nexus-recovery` | `/etc/grub.d/`, mode 755, then `update-grub` once |
 | `recovery.conf` | `/etc/nexus/` |
@@ -69,7 +71,7 @@ ones.
 ## Dependencies
 
 At run time: `btrfs-progs`, `polkitd`, `dbus`, systemd, GRUB 2 (`grub-common`)
-and `dracut`. The kernel must support exchanging names on Btrfs, which every
+and `dracut` or `initramfs-tools`. The kernel must support exchanging names on Btrfs, which every
 Ubuntu 26.04 kernel does.
 
 ## Build and test
@@ -105,5 +107,7 @@ update and repairs it from the GRUB menu.
 - `before-restore` snapshots stay until somebody deletes them.
 - Between the request and the restart, APT refuses to change packages.
 - A started snapshot keeps its changes in memory and loses them at the restart.
-  This needs `dracut`. With `initramfs-tools` the snapshot starts read-only.
+  Its own initial RAM disk must support this: `dracut` always does,
+  `initramfs-tools` does if it ran after this package was installed. Otherwise the
+  snapshot starts read-only.
 - Snapshots are on the same disk. They are not a backup.

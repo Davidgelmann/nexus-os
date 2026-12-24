@@ -53,7 +53,7 @@ commit gives the same files.
 | `nexus-recovery` | Snapshots and restore on the system bus, the APT hook, the GRUB menu |
 
 An image has to install both, with recommended packages. These bring drivers,
-Wi-Fi, automatic security updates and `dracut`. `nexus-recovery` calls
+Wi-Fi, automatic security updates and `dracut` or `initramfs-tools`. `nexus-recovery` calls
 `update-grub` when it is installed on a running system. In an image build or in
 the installer's chroot it does not, because the boot loader is set up later.
 
@@ -79,6 +79,9 @@ tests/system/service-packages.sh
 | `tools/build-system.sh` | Builds and tests the Rust services |
 | `system/build-package.sh` | Builds the packages of the services |
 | `tools/build-iso.sh` | Runs `iso/build.sh` in the container |
+| `installer/build-package.sh` | Builds the `nexus-installer` package |
+| `installer/calamares-package/build.sh` | Builds the patched Calamares packages, in a container only |
+| `tests/system/installer/run.sh` | Installs in virtual machines and starts the result |
 | `tools/validate-build.sh` | Runs all checks, or one with `--only NAME` |
 
 All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
@@ -100,6 +103,7 @@ All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
 | `structure` | Required files, executable scripts, line endings |
 | `shell-lint`, `shell-format` | `shellcheck`, `shfmt` |
 | `cpp-format`, `qml-format` | `clang-format`, `qmlformat` |
+| `installer` | Python `unittest`, `installer/build-package.sh` |
 | `desktop-entry` | `desktop-file-validate` |
 | `scripts` | Script tests with `bats` |
 | `build` | Compile with warnings as errors, unit tests |

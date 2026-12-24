@@ -2,9 +2,12 @@
 bats
 clang-format
 clang-tidy
+cryptsetup-bin
 dbus-daemon
 desktop-file-utils
 kwin-wayland
+python3-jsonschema
+python3-yaml
 shellcheck
 shfmt
 # The Wayland tests start the shell in a real KWin session with icons and

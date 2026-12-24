@@ -23,6 +23,7 @@ qt_add_qml_module(nexus-shellkit
         src/surfaceregion.h
     QML_FILES
         qml/NexusIcon.qml
+        qml/NexusMark.qml
         qml/OverlayWindow.qml
         qml/ShellSurface.qml
         qml/ThemeSync.qml

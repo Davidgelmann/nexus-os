@@ -31,6 +31,10 @@ desktop, an automated test confirms it, and two builds are identical.
 - Panel, dock, launcher and notifications on layer-shell
 - Session management, themes and shared settings
 
+All of these are built and tested in a nested KWin session without a GPU. Still
+open: a test with a screen reader, blur on real graphics, and a login from the
+login screen of the image.
+
 **Exit:** daily tasks work without `plasmashell`, with keyboard and screen reader.
 
 ## Phase 4: Applications
@@ -41,7 +45,13 @@ desktop, an automated test confirms it, and two builds are identical.
 
 ## Phase 5: Installer
 
-- Calamares with NEXUS branding, partitioning and encryption options
+- [x] Calamares with NEXUS branding, partitioning and encryption options
+- [x] Compatibility with Ubuntu 26.04 checked, see
+  [decision 0004](decisions/0004-installer.md)
+- [x] Erase-disk install starts, UEFI and BIOS
+- [x] Dual-boot install beside Linux starts both systems. Windows is untested
+- [x] Encrypted install starts
+- [ ] The same tests pass with the NEXUS live image instead of the test image
 
 **Exit:** erase-disk, dual-boot and encrypted installs work in virtual
 machines and boot afterwards. Physical tests start only after that.

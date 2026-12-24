@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Placeholder welcome picture: glass panes over soft colour. Original work. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+  <defs>
+    <radialGradient id="teal"><stop offset="0" stop-color="#56cfc4" stop-opacity="0.75"/><stop offset="1" stop-color="#56cfc4" stop-opacity="0"/></radialGradient>
+    <radialGradient id="blue"><stop offset="0" stop-color="#7fb4e6" stop-opacity="0.6"/><stop offset="1" stop-color="#7fb4e6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b8f88"/><stop offset="1" stop-color="#074744"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="230" cy="150" rx="210" ry="145" fill="url(#teal)"/>
+  <ellipse cx="430" cy="160" rx="200" ry="135" fill="url(#blue)"/>
+  <g stroke="#ffffff" stroke-width="2">
+    <rect x="120" y="70" width="250" height="160" rx="20" fill="url(#pane)"/>
+    <rect x="270" y="95" width="250" height="160" rx="20" fill="url(#pane)"/>
+  </g>
+  <g fill="#0b6e69" fill-opacity="0.22">
+    <rect x="142" y="92" width="80" height="10" rx="5"/><rect x="142" y="112" width="110" height="10" rx="5"/>
+    <rect x="410" y="205" width="88" height="10" rx="5"/><rect x="380" y="225" width="118" height="10" rx="5"/>
+  </g>
+  <rect x="265" y="95" width="110" height="110" rx="30" fill="url(#glass)" stroke="#ffffff" stroke-opacity="0.6" stroke-width="3"/>
+  <path d="M300 129 L340 172" fill="none" stroke="#9fe6df" stroke-width="12" stroke-linecap="round"/>
+  <path d="M300 129 V172 M340 129 V172" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+</svg>
