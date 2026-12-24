@@ -26,9 +26,13 @@ def split_entries(text, deb822):
     return text.splitlines()
 
 
-def is_active(entry):
+def active_lines(entry):
     lines = [line.strip() for line in entry.splitlines()]
-    lines = [line for line in lines if line and not line.startswith("#")]
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def is_active(entry):
+    lines = active_lines(entry)
     return bool(lines) and not any(
         re.fullmatch(r"enabled:\s*(no|false|0)", line, re.IGNORECASE) for line in lines
     )
@@ -40,7 +44,9 @@ def filter_sources(text, deb822):
     kept = [
         entry
         for entry in entries
-        if not (is_active(entry) and BUILD_SOURCE.search(entry))
+        if not (
+            is_active(entry) and BUILD_SOURCE.search("\n".join(active_lines(entry)))
+        )
     ]
     if len(kept) == len(entries):
         return text, False
@@ -52,7 +58,10 @@ def filter_sources(text, deb822):
 def uses_host(text, deb822, url):
     host = url.split("://", 1)[1].split("/", 1)[0]
     return any(
-        is_active(entry) and re.search(r"//" + re.escape(host) + r"[/\s]", entry + "\n")
+        is_active(entry)
+        and re.search(
+            r"//" + re.escape(host) + r"[/\s]", "\n".join(active_lines(entry)) + "\n"
+        )
         for entry in split_entries(text, deb822)
     )
 

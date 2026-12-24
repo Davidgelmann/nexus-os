@@ -53,16 +53,24 @@ is planned for Phase 6. If you choose ext4, that will not be available.
   installer cannot shrink an encrypted Windows partition.
 - Turn off Fast Startup, then shut Windows down fully.
 - Windows should stay in the start menu, together with NEXUS OS.
-  Test result: TODO-RESULT
+  This is tested with another Linux system, not with Windows itself.
+- Windows may show the wrong time afterwards, because NEXUS OS keeps the
+  computer's clock in UTC. `timedatectl set-local-rtc 1` in NEXUS OS fixes that.
 
 If Ubuntu or a system based on it is already installed, its entry in the
 firmware's boot menu is replaced. Start it from the NEXUS menu instead.
 
+When that other system updates GRUB later, it can take the entry back, and its
+menu may not list NEXUS OS. In that system, set `GRUB_DISABLE_OS_PROBER=false`
+in `/etc/default/grub` and run `sudo update-grub`. NEXUS OS is then in its menu.
+
 ## With encryption
 
-- The passphrase is asked before the start menu appears, **with a US
-  keyboard**. On a German keyboard, Y and Z are swapped and most symbols are in
-  other places. Use letters and digits, and avoid Y and Z.
+- The passphrase is asked before the start menu appears. Press the same keys as
+  in the installer, also on a German keyboard. The program that asks only knows
+  the US layout, so the installer stores a second passphrase for the same keys.
+- **Do not use characters that need AltGr**, such as @, € or {. They do not work
+  at that prompt.
 - Use a long passphrase, for example five or more random words. The encryption
   format that works with Secure Boot here, LUKS1, slows down guessing less than
   the newer LUKS2.

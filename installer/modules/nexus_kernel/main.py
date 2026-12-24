@@ -2,6 +2,9 @@
 
 A live image may store the kernel only next to the squashfs file. Without a
 kernel in /boot there would be no initramfs and no GRUB menu entry.
+
+Calamares copies files with "rsync --sparse". GRUB cannot read files with holes
+from Btrfs, so the kernels are also written again without them.
 """
 
 import os
@@ -40,6 +43,18 @@ def install_kernel(root, version, image):
     os.chmod(target, 0o600)
 
 
+def fill_holes(path):
+    """Replaces a file by a copy in which zeros take up space."""
+    copy = path + ".nexus-new"
+    # Reading and writing in blocks never creates holes. copyfile may.
+    with open(path, "rb") as source, open(copy, "wb") as target:
+        shutil.copyfileobj(source, target, 1024 * 1024)
+        target.flush()
+        os.fsync(target.fileno())
+    shutil.copystat(path, copy)
+    os.replace(copy, path)
+
+
 def run():
     root = libcalamares.globalstorage.value("rootMountPoint")
     if not root:
@@ -61,4 +76,6 @@ def run():
             "Kernel missing",
             "The installation image has no kernel file for: " + ", ".join(missing),
         )
+    for version in versions:
+        fill_holes(os.path.join(root, "boot", "vmlinuz-" + version))
     return None

@@ -1,13 +1,16 @@
 """Checks the installer's own job modules on temporary folders."""
 
+import hashlib
 import os
 import pathlib
+import shutil
+import subprocess
 import tempfile
 import unittest
 
 import yaml
 
-from calamares_stub import INSTALLER, load_job
+from calamares_stub import INSTALLER, Storage, load_job
 
 ARCHIVE = "http://archive.ubuntu.com/ubuntu/"
 SECURITY = "http://security.ubuntu.com/ubuntu/"
@@ -71,6 +74,61 @@ class Kernel(JobTest):
         self.assertIsNone(self.job().run())
         self.assertEqual(self.read("boot/vmlinuz-1.0"), "original")
 
+    def test_kernels_have_no_holes(self):
+        (self.root / "usr/lib/modules/1.0/kernel").mkdir(parents=True)
+        kernel = self.write("boot/vmlinuz-1.0")
+        with open(kernel, "wb") as file:
+            file.write(b"start")
+            file.truncate(4 * 1024 * 1024)
+        kernel.chmod(0o600)
+        before = kernel.read_bytes()
+        self.assertLess(kernel.stat().st_blocks * 512, len(before))
+        self.assertIsNone(self.job().run())
+        self.assertGreaterEqual(kernel.stat().st_blocks * 512, len(before))
+        self.assertEqual(kernel.read_bytes(), before)
+        self.assertEqual(self.mode("boot/vmlinuz-1.0"), 0o600)
+
+
+class Media(JobTest):
+    name = "nexus_media"
+
+    def check(self, checksum):
+        self.write("casper/filesystem.squashfs", "image")
+        if checksum:
+            self.write("md5sum.txt", checksum + "  ./casper/filesystem.squashfs\n")
+        return self.job(medium=str(self.root)).run()
+
+    def test_accepts_a_good_medium(self):
+        self.assertIsNone(self.check(hashlib.md5(b"image").hexdigest()))
+
+    def test_refuses_a_damaged_medium(self):
+        self.assertIn("not changed", self.check("0" * 32)[1])
+
+    def test_refuses_an_unreadable_medium(self):
+        self.assertIn("not changed", self.job(medium=str(self.root)).run()[1])
+
+    def test_accepts_a_medium_without_checksums(self):
+        self.assertIsNone(self.check(None))
+
+
+class Grub(JobTest):
+    name = "nexus_grub"
+
+    def names(self, setup):
+        script = setup + '. "$1"; echo "$GRUB_DISTRIBUTOR"'
+        path = self.root / "etc/default/grub.d/nexus.cfg"
+        return subprocess.run(
+            ["sh", "-c", script, "sh", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def test_menu_and_folder_names_differ(self):
+        self.assertIsNone(self.job().run())
+        self.assertEqual(self.names(""), "Ubuntu")
+        self.assertEqual(self.names("grub_mkconfig_dir=/etc/grub.d; "), "NEXUS OS")
+
 
 class Apt(JobTest):
     name = "nexus_apt"
@@ -118,6 +176,12 @@ class Apt(JobTest):
         self.assertIsNone(self.job().run())
         self.assertEqual(self.read(self.parts + "vendor.sources"), vendor)
         self.assertFalse((self.root / self.parts / "cdrom.sources").exists())
+
+    def test_comments_are_no_sources(self):
+        text = (
+            "# Not from snapshot.ubuntu.com\nTypes: deb\nURIs: https://example.com/\n"
+        )
+        self.assertEqual(self.job().filter_sources(text, True), (text, False))
 
     def test_disabled_archive_does_not_count(self):
         job = self.job()
@@ -175,6 +239,57 @@ class Luks(JobTest):
         self.write("crypto_keyfile.bin", "key")
         self.assertIn("cryptsetup-initramfs", self.job().run()[1])
 
+    def test_translates_to_the_same_keys(self):
+        typed = {(1, 0): "z", (1, 1): "Z", (2, 0): "y", (3, 0): "a"}
+        received = {(1, 0): "y", (1, 1): "Y", (2, 0): "z", (3, 0): "a"}
+        same_keys = self.job().same_keys
+        self.assertEqual(same_keys("Zay", typed, received), "Yaz")
+        self.assertIsNone(same_keys("a@", typed, received))
+
+    def test_german_layout(self):
+        job = self.job()
+        storage = Storage({"keyboardLayout": "de", "keyboardVariant": ""})
+        extra = job.grub_passphrase("Crazy-Horse 42!", storage)
+        self.assertEqual(extra, "Crayz/Horse 42!")
+
+    def test_us_layout_needs_no_second_passphrase(self):
+        job = self.job()
+        self.assertIsNone(job.grub_passphrase("crazy", job.libcalamares.globalstorage))
+
+    def test_only_partitions_of_the_new_system_count(self):
+        ours = {
+            "device": "/dev/a",
+            "mountPoint": "/",
+            "luksMapperName": "a",
+            "luksPassphrase": "p",
+        }
+        foreign = {**ours, "device": "/dev/b", "mountPoint": ""}
+        self.assertEqual(
+            self.job().encrypted_partitions([ours, foreign, {"device": "/dev/c"}]),
+            [("/dev/a", "p")],
+        )
+
+    @unittest.skipUnless(shutil.which("cryptsetup"), "needs cryptsetup")
+    def test_real_key_slots(self):
+        key = self.write("crypto_keyfile.bin", "key" * 100)
+        disk = self.root / "disk"
+        with open(disk, "wb") as file:
+            file.truncate(32 * 1024 * 1024)
+        job = self.job()
+        fast = ["--type", "luks1", "--pbkdf-force-iterations", "1000"]
+        try:
+            job.cryptsetup(["luksFormat", *fast, str(disk), "-"], b"crazy")
+        except subprocess.CalledProcessError as error:
+            self.skipTest(error.stderr.decode())
+        storage = Storage({"keyboardLayout": "de"})
+        with self.assertRaises(subprocess.CalledProcessError):
+            job.set_up_device(str(disk), "crazy", str(key), storage)
+        job.cryptsetup(["luksAddKey", "--key-file", "-", str(disk), str(key)], b"crazy")
+        job.set_up_device(str(disk), "crazy", str(key), storage)
+        # "crazy" on a German keyboard is "crayz" on a US one.
+        for passphrase in (b"crazy", b"crayz"):
+            job.cryptsetup(["open", "--test-passphrase", str(disk)], passphrase)
+
 
 class Cleanup(JobTest):
     name = "nexus_cleanup"
@@ -202,6 +317,10 @@ class Cleanup(JobTest):
 
 class Log(JobTest):
     name = "nexus_log"
+
+    def test_removes_password_hashes(self):
+        text = "usermod -p $y$j9T$abc./X$defGHI012 tester"
+        self.assertEqual(self.job().redact(text, set()), "usermod -p [removed] tester")
 
     def test_saves_the_log_without_secrets(self):
         job = self.job()

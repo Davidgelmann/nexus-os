@@ -4,7 +4,8 @@
 #
 # Usage: tests/system/installer/run.sh [OPTION]... [SCENARIO]...
 #
-#   --deb FILE    nexus-installer package to test in a small test image
+#   --deb FILE    package to test in a small test image, may be repeated for
+#                 nexus-installer and the patched calamares packages
 #   --iso FILE    test this NEXUS live image instead
 #   --work DIR    caches and results, default build/installer-tests
 #   --jobs N      virtual machines at the same time, default 2
@@ -27,9 +28,9 @@ set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../../tools/lib/common.sh"
 
-readonly ALL=(uefi-erase bios-erase uefi-encrypted secure-boot dual-boot cancel-before-confirm)
+readonly ALL=(uefi-erase bios-erase uefi-encrypted dual-boot cancel-before-confirm)
 work="$REPO_ROOT/build/installer-tests"
-deb=''
+debs=()
 iso=''
 jobs=2
 test_args=()
@@ -37,7 +38,7 @@ scenarios=()
 boot_only=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
-    --deb) deb="$(option_value "$@")" && shift 2 ;;
+    --deb) debs+=("$(option_value "$@")") && shift 2 ;;
     --iso) iso="$(option_value "$@")" && shift 2 ;;
     --work) work="$(option_value "$@")" && shift 2 ;;
     --jobs) jobs="$(option_value "$@")" && shift 2 ;;
@@ -54,8 +55,8 @@ while [[ $# -gt 0 ]]; do
 done
 [[ ${#scenarios[@]} -gt 0 ]] || scenarios=("${ALL[@]}")
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || die "$EXIT_USAGE" "--jobs needs a number"
-[[ -z "$deb" || -z "$iso" ]] || die "$EXIT_USAGE" "Use either --deb or --iso"
-for file in "$deb" "$iso"; do
+[[ ${#debs[@]} -eq 0 || -z "$iso" ]] || die "$EXIT_USAGE" "Use either --deb or --iso"
+for file in "${debs[@]}" "$iso"; do
     [[ -z "$file" || -f "$file" ]] || die "$EXIT_USAGE" "Not a file: $file"
 done
 work="$(realpath -m -- "$work")"
@@ -87,13 +88,16 @@ else
         mounts+=(-v "$(realpath -- "$iso"):/media-under-test.iso:ro")
         media+=(--iso /media-under-test.iso)
     else
-        if [[ -z "$deb" ]]; then
+        if [[ ${#debs[@]} -eq 0 ]]; then
+            # An older package must not be tested by mistake.
+            run rm -rf -- "$work/package"
             run installer/build-package.sh --output "$work/package"
-            packages=("$work"/package/nexus-installer_*.deb)
-            deb="${packages[0]}"
+            debs=("$work"/package/nexus-installer_*.deb)
         fi
-        mounts+=(-v "$(realpath -m -- "$deb"):/package-under-test.deb:ro")
-        media+=(--deb /package-under-test.deb)
+        for deb in "${debs[@]}"; do
+            mounts+=(-v "$(realpath -m -- "$deb"):/packages-under-test/${deb##*/}:ro")
+            media+=(--deb "/packages-under-test/${deb##*/}")
+        done
     fi
     # mmdebstrap mounts /proc inside the systems that it builds.
     run "$engine" run "${mounts[@]}" "${shared_args[@]}" "${run_args[@]}" \

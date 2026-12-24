@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: all
 Maintainer: NEXUS OS developers <Davidgelmann@users.noreply.github.com>
 Installed-Size: @SIZE@
-Depends: btrfs-progs, calamares (>= 3.3.14), console-setup, cracklib-runtime, cryptsetup, dosfstools, fonts-inter, pkexec, polkitd, qml6-module-qtquick, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, squashfs-tools
+Depends: btrfs-progs, calamares (>= 3.3.14), console-setup, cracklib-runtime, cryptsetup, dosfstools, fonts-inter, libxkbcommon0, pkexec, polkitd, qml6-module-qtquick, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, rsync, squashfs-tools
 Recommends: kdialog
 Conflicts: calamares-settings-ubuntu-flavor
 Section: admin

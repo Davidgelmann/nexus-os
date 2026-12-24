@@ -47,6 +47,9 @@ has not been tested.
 | `tools/container.sh` | Runs a command in the development container |
 | `tools/build-desktop.sh` | Configures, builds and tests the desktop code |
 | `tools/build-iso.sh` | Runs `iso/build.sh` in the container |
+| `installer/build-package.sh` | Builds the `nexus-installer` package |
+| `installer/calamares-package/build.sh` | Builds the patched Calamares packages, in a container only |
+| `tests/system/installer/run.sh` | Installs in virtual machines and starts the result |
 | `tools/validate-build.sh` | Runs all checks, or one with `--only NAME` |
 
 All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
@@ -68,6 +71,7 @@ All of them have `--help`. All but `validate-build.sh` have `--dry-run`.
 | `structure` | Required files, executable scripts, line endings |
 | `shell-lint`, `shell-format` | `shellcheck`, `shfmt` |
 | `cpp-format`, `qml-format` | `clang-format`, `qmlformat` |
+| `installer` | Python `unittest`, `installer/build-package.sh` |
 | `desktop-entry` | `desktop-file-validate` |
 | `scripts` | Script tests with `bats` |
 | `build` | Compile with warnings as errors, unit tests |

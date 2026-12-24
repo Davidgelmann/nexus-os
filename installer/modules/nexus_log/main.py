@@ -5,10 +5,13 @@ the log stays in the live session.
 """
 
 import os
+import re
 
 import libcalamares
 
 SESSION_LOG = "~/.cache/calamares/session.log"
+# Calamares logs the command that sets the hashed password.
+PASSWORD_HASH = re.compile(r"\$(?:y|gy|7|2[aby]|5|6|1)\$[./A-Za-z0-9$=,]+")
 
 
 def pretty_name():
@@ -26,7 +29,7 @@ def redact(text, secrets):
     # Longest first, so that a secret inside another one leaves nothing behind.
     for secret in sorted(secrets, key=len, reverse=True):
         text = text.replace(secret, "[removed]")
-    return text
+    return PASSWORD_HASH.sub("[removed]", text)
 
 
 def run():

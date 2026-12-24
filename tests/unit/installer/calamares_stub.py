@@ -26,7 +26,9 @@ def load_job(name, storage, configuration):
     )
     fake = types.ModuleType("libcalamares")
     fake.globalstorage = Storage(storage)
-    fake.job = types.SimpleNamespace(configuration=configuration)
+    fake.job = types.SimpleNamespace(
+        configuration=configuration, setprogress=lambda part: None
+    )
     fake.utils = utils
     sys.modules["libcalamares"] = fake
 

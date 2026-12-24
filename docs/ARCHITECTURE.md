@@ -59,7 +59,8 @@ This is the target. The prototype runs as the user and uses no D-Bus service.
 | NEXUS user services | User | System services over D-Bus |
 | NEXUS system helpers | Root or a dedicated user, started on demand | Checked by polkit for each action |
 
-No graphical program runs as root.
+No graphical program runs as root. The installer is the one exception: Calamares
+runs as root as a whole, only in the live session.
 
 ## What exists now
 

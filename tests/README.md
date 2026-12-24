@@ -15,10 +15,12 @@ and catch it when a change breaks them.
 | `integration/` | `nexus-shell` as a Wayland client of a headless KWin | `tools/validate-build.sh --only wayland` |
 | `integration/` | Glass shaders, drawn with OpenGL under a headless KWin | `tools/validate-build.sh --only glass` |
 | `iso/` | Two root filesystem builds with different host settings are byte-identical | `tools/container.sh --iso tests/iso/reproducible-rootfs.sh` |
-| `system/` | Empty. Virtual machine boot tests start in Phase 2 | |
+| `unit/installer/` | Installer settings and own modules, with real LUKS key slots in a file | `tools/validate-build.sh --only installer` |
+| `system/installer/` | Real installations in virtual machines: UEFI, BIOS, encrypted, dual boot, Secure Boot, cancel | `tests/system/installer/run.sh` |
 
 CTest runs the first two folders, `bats` runs `unit/tools/`. The rest are
-scripts. `tools/validate-build.sh` runs everything except `iso/`. CI runs both.
+scripts. `tools/validate-build.sh` runs everything except `iso/` and `system/`. CI does
+not run `system/`, because it takes one to two hours without KVM.
 
 `integration/glass-rendering.sh` also saves every page in both modes as
 `build/dev/screenshots/glass-*.png`. A frame count as its second argument
@@ -48,4 +50,5 @@ test needs access to `https://snapshot.ubuntu.com`.
   `GlassScene`.
 - The `iso/` test runs both builds on one computer with the same container
   image. It cannot find every difference between two computers.
-- Nothing tests booting or installing, because neither exists yet.
+- `system/installer/` uses a small Ubuntu test image unless it gets a NEXUS
+  image with `--iso`.

@@ -62,15 +62,18 @@ class Sequence(unittest.TestCase):
         self.assertEqual(own - used, set())
 
     def test_order_of_dependent_jobs(self):
+        self.assertEqual(self.executed[0], "nexus_media")
         self.before("partition", "mount")
         self.before("mount", "unpackfs")
         self.before("nexus_kernel", "initramfs")
         self.before("keyboard", "nexus_keyboard")
         self.before("luksbootkeyfile", "fstab")
         self.before("fstab", "initramfs")
+        self.before("luksbootkeyfile", "nexus_luks")
         self.before("nexus_luks", "initramfs")
         self.before("nexus_cleanup", "initramfs")
-        self.before("grubcfg", "bootloader")
+        self.before("grubcfg", "nexus_grub")
+        self.before("nexus_grub", "bootloader")
         self.assertEqual(self.executed[-1], "umount")
 
     def test_own_modules_describe_themselves(self):

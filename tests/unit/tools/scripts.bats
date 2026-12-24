@@ -19,7 +19,7 @@ mock() {
 }
 
 @test "every script prints help and rejects unknown options" {
-    for script in tools/dev-setup.sh tools/build-desktop.sh tools/container.sh tools/validate-build.sh iso/build.sh; do
+    for script in tools/dev-setup.sh tools/build-desktop.sh tools/container.sh tools/validate-build.sh iso/build.sh installer/build-package.sh installer/calamares-package/build.sh tests/system/installer/run.sh; do
         run "$ROOT/$script" --help
         [ "$status" -eq 0 ]
         [[ "$output" == *"Usage: $script"* ]]

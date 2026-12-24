@@ -21,7 +21,9 @@ RESULTS = os.environ["RESULTS"]
 ROLE_NAMES = {"button": "push button"}
 USER = "tester"
 PASSWORD = "Violet-Kayak-83-Lamp"
-PASSPHRASE = "correct horse 42"
+# Typed on a German keyboard in the installer, and later with the same keys in
+# GRUB. The letters y and z and the hyphen are elsewhere on a US keyboard.
+PASSPHRASE = "crazy horse-42"
 INSTALL_TIMEOUT = 60 * 60
 
 
@@ -91,7 +93,9 @@ def find(role, pattern=None, enabled=True, all_matches=False):
                 continue
             if enabled and not has(node, Atspi.StateType.ENABLED):
                 continue
-            text = f"{node.get_name() or ''}\n{node.get_description() or ''}".replace("&", "")
+            text = f"{node.get_name() or ''}\n{node.get_description() or ''}".replace(
+                "&", ""
+            )
             if pattern and not re.search(pattern, text, re.I | re.M):
                 continue
         except GLib.Error:
@@ -174,13 +178,41 @@ def page_text():
     return "\n".join(node.get_name() or "" for node in find("label", all_matches=True))
 
 
-def pass_simple_pages():
-    """Goes from the first page to the partition page and keeps the defaults."""
+def active_layout():
+    query = subprocess.run(
+        ["setxkbmap", "-query"], check=True, capture_output=True, text=True
+    )
+    match = re.search(r"^layout:\s*(\S+)", query.stdout, re.M)
+    return match.group(1) if match else ""
+
+
+def choose_german_keyboard():
+    """Moves down the list of layouts until the German one is active. Each step
+    changes the layout of the screen, so letters cannot be typed reliably."""
+    lists = find("list", all_matches=True)
+    if len(lists) < 2:
+        raise TestFailure("the keyboard page has no lists")
+    lists.sort(key=lambda node: node.get_extents(Atspi.CoordType.SCREEN).x)
+    click(lists[0])
+    for _ in range(60):
+        if active_layout() == "de":
+            log("chose the German keyboard")
+            return
+        xdotool("key", "Down")
+        time.sleep(1.5)
+    raise TestFailure(f"no German layout, the active one is {active_layout()}")
+
+
+def pass_simple_pages(scenario):
+    """Goes from the first page to the partition page. Keeps the defaults, apart
+    from a German keyboard for the encrypted system."""
     wait("push button", r"^Next", timeout=300)
     log("the installer is on the screen")
     for number in range(1, 8):
         if find("radio button", r"Erase disk|Manual partitioning", enabled=False):
             return
+        if scenario == "uefi-encrypted" and find("label", r"Keyboard model"):
+            choose_german_keyboard()
         next_page(f"page{number}")
     raise TestFailure("the partition page did not appear")
 
@@ -214,7 +246,9 @@ def choose_partitions(scenario):
         click_choice(wait("check box", r"Encrypt system"))
         time.sleep(2)
         dump("partition-encrypt")
-        fields = find("password text", all_matches=True) or find("text", all_matches=True)
+        fields = find("password text", all_matches=True) or find(
+            "text", all_matches=True
+        )
         if len(fields) < 2:
             raise TestFailure("no passphrase fields")
         for field in fields[:2]:
@@ -248,7 +282,9 @@ def fill_users():
     )
     if len(fields) < 5:
         raise TestFailure(f"expected 5 fields on the user page, found {len(fields)}")
-    for field, text in zip(fields, ("Test Person", USER, "nexus-vm", PASSWORD, PASSWORD)):
+    for field, text in zip(
+        fields, ("Test Person", USER, "nexus-vm", PASSWORD, PASSWORD)
+    ):
         type_into(field, text)
     next_page("users")
 
@@ -308,7 +344,7 @@ def cancel():
 def main():
     scenario = sys.argv[1]
     try:
-        pass_simple_pages()
+        pass_simple_pages(scenario)
         choose_partitions(scenario)
         fill_users()
         wait("push button", r"^Install$", timeout=120)

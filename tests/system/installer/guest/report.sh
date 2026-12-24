@@ -23,11 +23,14 @@ section efibootmgr && efibootmgr
 section user && id tester
 section hostname && cat /etc/hostname
 section shadow && awk -F: '{print $1, substr($2, 1, 3)}' /etc/shadow | grep -E '^(root|tester) '
-section packages && dpkg-query -W -f '${Package} ${Status}\n' nexus-installer calamares casper grub-pc grub-efi-amd64-signed shim-signed 2>/dev/null
+section packages && dpkg-query -W -f '${Package} ${Status}\n' nexus-installer calamares casper grub-pc-bin grub-efi-amd64-signed shim-signed 2>/dev/null
 section dpkg && dpkg --audit
 section apt && grep -rhE '^(deb|URIs|Suites|Components)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null
 section boot && stat -c '%a %U %s %n' /boot/vmlinuz-* /boot/initrd.img-* /crypto_keyfile.bin 2>/dev/null
 section grubmenu && grep -E '^(menuentry|submenu) ' /boot/grub/grub.cfg | cut -d "'" -f 2
+# What an update of the GRUB package does.
+section grubupdate && [ -d /sys/firmware/efi ] && [ -x /usr/lib/grub/grub-multi-install ] && dpkg-reconfigure -f noninteractive grub-efi-amd64-signed
+section efi && ls /boot/efi/EFI 2>/dev/null
 section machineid && cat /etc/machine-id
 section timezone && readlink /etc/localtime
 section data && [ -d /srv/data ] && cd /srv/data && sha256sum -c SHA256SUMS

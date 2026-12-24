@@ -1,0 +1,6 @@
+# Runs first after the confirmation, before anything is written to the disk.
+---
+type: "job"
+name: "nexus_media"
+interface: "python"
+script: "main.py"

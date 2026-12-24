@@ -20,11 +20,16 @@ a summary and confirmed it. Tests use virtual disks only.
 | `configuration/` | Settings for each Calamares module | `/etc/calamares/modules` |
 | `modules/` | Own modules, only where the packaged ones fall short | Calamares' module folder |
 | `branding/` | Name, colours, pictures and slideshow | `/etc/calamares/branding/nexus` |
+| `calamares-package/` | Builds Ubuntu's Calamares with one NEXUS patch | |
 | `launcher/` | Start command, menu entry and permission rule | `/usr` |
 
 `build-package.sh` makes the Debian package `nexus-installer` from these
 folders. The package belongs in the live image. The installer removes it from
 the installed system.
+
+The first step after the confirmation reads the whole image and compares it with
+`md5sum.txt` on the medium, so a damaged USB stick is found before the disk
+changes.
 
 The installer copies `/cdrom/casper/filesystem.squashfs` to the disk and then
 sets up mounts, users, language, start image and GRUB. No step needs a network.
@@ -53,15 +58,29 @@ does not create it.
 
 ```sh
 tools/container.sh installer/build-package.sh
+tools/container.sh --iso installer/calamares-package/build.sh
 ```
+
+Both write to `build/packages`. The second one needs about 8 minutes and
+network access. Without its packages the installer works with Ubuntu's
+Calamares, but can crash as described in decision 0004.
 
 ## Test
 
-Settings checks: TODO-RESULT, command to be added.
+```sh
+tools/container.sh tools/validate-build.sh --only installer
+tests/system/installer/run.sh --help
+```
 
-Installations in virtual machines are in
-[`tests/system/installer`](../tests/system/installer). They only use disk image
-files that they create themselves.
+The first command checks the settings against Calamares' schemas, tests the
+modules in `modules/` and builds the package.
+
+The second one installs in virtual machines, see
+[`tests/system/installer`](../tests/system/installer). It drives the real pages
+with mouse and keyboard, starts the installed disk alone and checks the result.
+It only uses disk image files that it creates itself.
+
+TODO-WHEN
 
 | Test | Result |
 | --- | --- |
@@ -73,10 +92,15 @@ files that they create themselves.
 
 ## Known limitations
 
-- With encryption, the passphrase prompt at start uses the US keyboard layout,
-  and LUKS1 protects weak passphrases less well than LUKS2.
+- With encryption, characters that need AltGr cannot be typed at the passphrase
+  prompt, and LUKS1 protects weak passphrases less well than LUKS2.
 - Installing beside Ubuntu, or a system based on it, replaces its entry in the
-  firmware's boot menu.
+  firmware's boot menu, and its next GRUB update can take the entry back.
+- The clock is set to UTC, which Windows does not expect.
+- The swap file has a fixed size of 512 MiB and does not allow hibernation.
+- The slideshow is in English only.
+- The virtual machine tests start Calamares directly. They do not cover the
+  launcher, its permission rule or typing in a Plasma Wayland session.
 - LVM and RAID are not offered or tested.
 - An ext4 installation, or one with a separate `/boot`, cannot use system
   snapshots.

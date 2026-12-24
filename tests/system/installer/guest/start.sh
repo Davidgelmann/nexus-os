@@ -33,6 +33,7 @@ lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL >"$RESULTS/lsblk-before.txt"
 export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 NO_AT_BRIDGE=0
 # There is no GPU, so the slideshow is drawn by the processor.
 export QT_QUICK_BACKEND=software QT_QPA_PLATFORM=xcb
+# shellcheck disable=SC2016 # expanded by the inner shell
 dbus-run-session -- bash -c '
     openbox &
     /usr/libexec/at-spi-bus-launcher --launch-immediately &

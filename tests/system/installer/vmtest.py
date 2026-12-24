@@ -25,7 +25,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OVMF = Path("/usr/share/OVMF")
-PASSPHRASE = "correct horse 42"
+# The keys of guest/driver.py's passphrase "crazy horse-42" on a German keyboard,
+# by their names on a US one. The machine only knows keys, not letters.
+PASSPHRASE_KEYS = [*"cra", "y", "z", "spc", *"horse", "slash", *"42"]
 GIB = 1024**3
 
 # firmware: bios, uefi or secure. disk: blank or other (another system on it).
@@ -33,7 +35,6 @@ SCENARIOS = {
     "uefi-erase": {"firmware": "uefi", "disk": "blank"},
     "bios-erase": {"firmware": "bios", "disk": "blank"},
     "uefi-encrypted": {"firmware": "uefi", "disk": "blank"},
-    "secure-boot": {"firmware": "secure", "disk": "blank"},
     "dual-boot": {"firmware": "uefi", "disk": "other"},
     "cancel-before-confirm": {"firmware": "uefi", "disk": "other"},
 }
@@ -98,7 +99,7 @@ class Machine:
         ]  # fmt: skip
         if firmware != "bios":
             code = "OVMF_CODE_4M.secboot.fd" if firmware == "secure" else "OVMF_CODE_4M.fd"
-            variables = folder / "firmware-variables.fd"
+            variables = folder / f"firmware-variables-{firmware}.fd"
             if not variables.exists():
                 source = "OVMF_VARS_4M.ms.fd" if firmware == "secure" else "OVMF_VARS_4M.fd"
                 shutil.copyfile(OVMF / source, variables)
@@ -232,9 +233,6 @@ def install(options, folder, name, config, disk):
         "-device", "virtserialport,chardev=results,name=nexus.results",
         *unit_credentials("", script, f"Environment=SCENARIO={name}\n"),
     ]  # fmt: skip
-    if config["firmware"] == "secure":
-        # The firmware only trusts shim, and shim trusts Ubuntu's kernel.
-        extra += ["-shim", str(options.work / "shimx64.efi")]
     machine = Machine(folder, "install", config["firmware"], disk, extra)
     machine.wait_for(r"TEST-START", 900)
     machine.wait_for_exit(5400)
@@ -263,7 +261,7 @@ def boot_and_report(folder, name, firmware, disk, passphrase=False, menu_entry=0
         machine.wait_for(r"Enter passphrase for", 180)
         time.sleep(2)
         machine.picture(f"{name}-passphrase")
-        machine.press(*("spc" if letter == " " else letter for letter in PASSPHRASE), "ret")
+        machine.press(*PASSPHRASE_KEYS, "ret")
     if menu_entry:
         # Any key stops the countdown of the menu, and "up" keeps the first entry.
         machine.wait_for(r"BdsDxe: starting Boot", 180)
@@ -313,6 +311,8 @@ def check_installed(name, config, report):
     checks.expect("fstab names subvol=@", re.search(r"subvol=/?@[ ,]", report["fstab"]), report["fstab"])
     if expected == "uefi":
         checks.expect("EFI partition at /boot/efi", "/boot/efi" in mounts, list(mounts))
+        folders = report["efi"].splitlines()
+        checks.expect("a GRUB update stays in EFI/ubuntu", "ubuntu" in folders and "nexus" not in folders, report["efi"])
     checks.expect("root is encrypted" if encrypted else "root is not encrypted",
                   ("/dev/mapper/" in root[1]) == encrypted, root)  # fmt: skip
     if encrypted:
@@ -320,8 +320,6 @@ def check_installed(name, config, report):
             mode, owner, _, path = line.split(maxsplit=3)
             if "vmlinuz" not in path:
                 checks.expect(f"{path} is private", owner == "root" and mode.endswith("00"), line)
-    if name == "secure-boot":
-        checks.expect("Secure Boot is on", "SecureBoot enabled" in report["secureboot"], report["secureboot"])
     checks.expect("user has sudo", "(sudo)" in report["user"], report["user"])
     checks.expect("host name is set", report["hostname"] == "nexus-vm", report["hostname"])
     checks.expect("root has no password", re.search(r"^root [*!]", report["shadow"], re.M), report["shadow"])
@@ -329,8 +327,10 @@ def check_installed(name, config, report):
     installed = [line.split()[0] for line in report["packages"].splitlines() if line.endswith("ok installed")]
     for package in ("nexus-installer", "calamares", "casper"):
         checks.expect(f"{package} is removed", package not in installed, installed)
-    for package in ("grub-pc", "grub-efi-amd64-signed", "shim-signed"):
+    for package in ("grub-pc-bin", "grub-efi-amd64-signed", "shim-signed"):
         checks.expect(f"{package} is kept", package in installed, installed)
+    titles = report["grubmenu"].splitlines()
+    checks.expect("the boot menu says NEXUS OS", titles and titles[0].startswith("NEXUS OS"), titles)
     checks.expect("package database is consistent", not report["dpkg"], report["dpkg"])
     checks.expect("APT uses the network archive", "archive.ubuntu.com" in report["apt"] and "cdrom" not in report["apt"],
                   report["apt"])  # fmt: skip
@@ -372,6 +372,14 @@ def run_scenario(options, name):
 
     report = boot_and_report(folder, "first-boot", config["firmware"], disk, passphrase=name == "uefi-encrypted")
     checks = check_installed(name, config, report)
+    if name == "uefi-erase":
+        # The first start ran a GRUB update at its end.
+        again = boot_and_report(folder, "second-boot", config["firmware"], disk)
+        checks.expect("starts again after a GRUB update", "/boot/efi" in again["mounts"], again["mounts"])
+        # Fresh firmware with Microsoft's keys and no boot entry, as if the disk
+        # had moved to another computer. It starts shim from the fallback path.
+        secure = boot_and_report(folder, "secure-boot", "secure", disk)
+        checks.expect("starts with Secure Boot on", "SecureBoot enabled" in secure["secureboot"], secure["secureboot"])
     if name == "dual-boot":
         entries = report["grubmenu"].splitlines()
         index = next((i for i, entry in enumerate(entries) if "Other Linux" in entry), None)
