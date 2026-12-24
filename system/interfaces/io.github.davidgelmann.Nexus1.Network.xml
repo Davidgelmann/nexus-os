@@ -26,7 +26,7 @@
     <property name="Devices" type="aa{sv}" access="read"/>
     <!-- Asks for a new scan. Results arrive in AccessPoints. -->
     <method name="ScanWifi"/>
-    <!-- Empty password: open network, or use the saved secret. Returns when the connection is active or fails. The password is never logged. -->
+    <!-- Empty password: open network, or use the saved secret. Returns when the connection is active or fails. The password is never logged. InvalidArgument: the password is missing, impossible or wrong, so ask again. -->
     <method name="ConnectWifi">
       <arg name="ssid" type="s" direction="in"/>
       <arg name="password" type="s" direction="in"/>

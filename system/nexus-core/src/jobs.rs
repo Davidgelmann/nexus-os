@@ -77,9 +77,18 @@ impl Jobs {
 
     /// Registers a job. Dropping it without [`Job::finish`] reports a failure.
     pub fn start(&self, kind: &str, cancellable: bool) -> Job {
+        self.register(&mut self.inner.running(), kind, cancellable)
+    }
+
+    fn register(
+        &self,
+        running: &mut BTreeMap<String, State>,
+        kind: &str,
+        cancellable: bool,
+    ) -> Job {
         let id = self.inner.next.fetch_add(1, Ordering::Relaxed).to_string();
         let cancel = CancellationToken::new();
-        self.inner.running().insert(
+        running.insert(
             id.clone(),
             State {
                 kind: kind.to_owned(),
@@ -101,10 +110,12 @@ impl Jobs {
 
     /// Like [`Jobs::start`], but fails while any other job runs.
     pub fn start_exclusive(&self, kind: &str, cancellable: bool) -> Result<Job> {
-        if let Some(state) = self.inner.running().values().next() {
+        // One lock for both steps, so that two callers cannot both start.
+        let mut running = self.inner.running();
+        if let Some(state) = running.values().next() {
             return Err(Error::Busy(format!("a {} job is running", state.kind)));
         }
-        Ok(self.start(kind, cancellable))
+        Ok(self.register(&mut running, kind, cancellable))
     }
 
     pub fn cancel(&self, job: &str) -> Result<()> {

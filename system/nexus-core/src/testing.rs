@@ -31,6 +31,8 @@ impl TestBuses {
     /// The connections for `start` of a service. Owns the NEXUS bus name.
     pub async fn context(&self) -> Context {
         let session = self.session.connect().await;
+        // Calls that arrive before the object server listens get no reply.
+        let _ = session.object_server();
         session.request_name(SERVICE).await.unwrap();
         Context {
             session,

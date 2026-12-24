@@ -23,15 +23,23 @@ impl Error {
     /// Turns an error of a system service into one that clients know, so that
     /// no error name outside the contract reaches them.
     pub fn from_service(error: zbus::Error) -> Self {
-        let zbus::Error::MethodError(name, detail, _) = &error else {
-            return Self::Failed(error.to_string());
+        use zbus::DBusError;
+        // zbus has its own variant for the standard names.
+        let (name, detail) = match &error {
+            zbus::Error::MethodError(name, detail, _) => (name.to_string(), detail.clone()),
+            zbus::Error::FDO(standard) => (
+                standard.name().to_string(),
+                standard.description().map(str::to_owned),
+            ),
+            _ => return Self::Failed(error.to_string()),
         };
-        let text = detail.clone().unwrap_or_else(|| name.to_string());
+        let text = detail.unwrap_or_else(|| name.clone());
         match name.as_str() {
             "org.freedesktop.DBus.Error.ServiceUnknown"
             | "org.freedesktop.DBus.Error.NameHasNoOwner"
             | "org.freedesktop.DBus.Error.NoReply"
-            | "org.freedesktop.DBus.Error.Disconnected" => Self::NotAvailable(text),
+            | "org.freedesktop.DBus.Error.Disconnected"
+            | "org.freedesktop.DBus.Error.TimedOut" => Self::NotAvailable(text),
             "org.freedesktop.DBus.Error.AccessDenied"
             | "org.freedesktop.DBus.Error.AuthFailed"
             | "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired" => {
@@ -85,6 +93,24 @@ mod tests {
             "io.github.davidgelmann.Nexus1.Error.Busy"
         );
         assert_eq!(error.message(), "one job is running");
+    }
+
+    #[test]
+    fn standard_errors_keep_their_meaning() {
+        use zbus::fdo;
+        let translate = |error: fdo::Error| Error::from_service(error.into());
+        assert_eq!(
+            translate(fdo::Error::ServiceUnknown("gone".into())),
+            Error::NotAvailable("gone".into())
+        );
+        assert_eq!(
+            translate(fdo::Error::AccessDenied("no".into())),
+            Error::NotAuthorized("no".into())
+        );
+        assert_eq!(
+            translate(fdo::Error::NoMemory("full".into())),
+            Error::Failed("full".into())
+        );
     }
 
     #[test]

@@ -7,11 +7,11 @@
     <property name="Available" type="b" access="read"/>
     <!-- name s, title s, url s, enabled b. -->
     <property name="Remotes" type="aa{sv}" access="read"/>
-    <!-- ref s, id s, name s, version s, summary s, icon s, installedBytes t, remote s, kind s (app or runtime). -->
+    <!-- ref s, id s, name s, version s, summary s, icon s, installedBytes t, remote s, kind s (app or runtime), endOfLife s (reason, or empty). icon is a file path or empty. -->
     <property name="Installed" type="aa{sv}" access="read"/>
     <!-- ref s, id s, name s, downloadBytes t. -->
     <property name="Updates" type="aa{sv}" access="read"/>
-    <!-- As in Updates. -->
+    <!-- As in Updates. kind: refresh, install, update or uninstall. -->
     <property name="Jobs" type="aa{sv}" access="read"/>
     <!-- Fetches catalogue data and looks for updates. -->
     <method name="Refresh">
@@ -19,7 +19,7 @@
     </method>
     <!-- Adds Flathub if it is missing. Flatpak asks for authorization. -->
     <method name="EnableFlathub"/>
-    <!-- id s, ref s, remote s, name s, summary s, icon s, installed b. Needs catalogue data from Refresh. -->
+    <!-- id s, ref s, remote s, name s, summary s, icon s, installed b. Needs catalogue data from Refresh. Empty text lists all applications. At most 500 results. -->
     <method name="Search">
       <arg name="text" type="s" direction="in"/>
       <arg name="limit" type="u" direction="in"/>
