@@ -1,6 +1,6 @@
 # Added to the base list to get a bootable live system without a desktop.
 # casper depends on initramfs-tools. dracut would conflict with it, see
-# docs/decisions/0003-iso-build.md.
+# docs/decisions/0005-live-boot.md.
 casper
 initramfs-tools
 linux-image-generic

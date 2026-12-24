@@ -202,8 +202,8 @@ manifest_hook='chroot "$1" dpkg-query -W >"$NEXUS_MANIFEST"'
 # mmdebstrap copies these two files from the build host, for network access
 # during the build. They would leak the builder's name and DNS servers and make
 # every machine produce another archive. Both stay absent: the installer or live
-# session names the machine, and the network service that Phase 2 adds writes
-# resolv.conf. mmdebstrap itself empties /etc/machine-id, so that systemd
+# session names the machine, and the live image links
+# resolv.conf to systemd-resolved. mmdebstrap itself empties /etc/machine-id, so that systemd
 # creates a new one on first boot.
 # shellcheck disable=SC2016 # expanded by the hook's shell
 host_files_hook='rm -f -- "$1/etc/hostname" "$1/etc/resolv.conf"'

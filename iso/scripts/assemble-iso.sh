@@ -30,8 +30,12 @@ mksquashfs - "$tree/casper/filesystem.squashfs" -tar -comp zstd -Xcompression-le
     -b 1M -root-mode 755 -root-uid 0 -root-gid 0 -root-time "$SOURCE_DATE_EPOCH" -no-progress -quiet <"$work/rootfs.tar"
 rm -f -- "$work/rootfs.tar"
 
-install -m 644 -- "$REPO_ROOT/iso/config/grub.cfg" "$tree/boot/grub/grub.cfg"
 mkdir -- "$tree/.disk"
+# Every different system gets its own UUID, and the same one always the same.
+medium_uuid="$(sha256sum -- "$tree/casper/filesystem.squashfs" |
+    sed -E 's/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/\1-\2-\3-\4-\5/')"
+printf '%s\n' "$medium_uuid" >"$tree/.disk/casper-uuid-generic"
+sed "s/@MEDIUM_UUID@/$medium_uuid/" -- "$REPO_ROOT/iso/config/grub.cfg" >"$tree/boot/grub/grub.cfg"
 printf 'NEXUS OS %s - %s (%s)\n' "$(<"$REPO_ROOT/VERSION")" "$ARCHITECTURE" "${SNAPSHOT:0:8}" >"$tree/.disk/info"
 
 # The EFI system partition. The same files are also in the ISO's own tree, for

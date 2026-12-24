@@ -1,0 +1,5 @@
+#!/bin/sh
+# Replaces the casper script of the same name, which starts using every Linux
+# swap partition that it finds. Trying NEXUS OS must not write to the disks of
+# the computer.
+exit 0
