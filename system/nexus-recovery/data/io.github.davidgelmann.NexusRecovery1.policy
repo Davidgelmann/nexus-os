@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Installed to /usr/share/polkit-1/actions. -->
+<policyconfig>
+  <vendor>NEXUS OS</vendor>
+  <vendor_url>https://github.com/davidgelmann/nexus-os</vendor_url>
+
+  <action id="io.github.davidgelmann.NexusRecovery1.create">
+    <description>Create a system snapshot</description>
+    <message>Authentication is required to create a system snapshot</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.github.davidgelmann.NexusRecovery1.delete">
+    <description>Delete a system snapshot</description>
+    <message>Authentication is required to permanently delete a system snapshot</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
+  <!-- Also for cancelling a restore. -->
+  <action id="io.github.davidgelmann.NexusRecovery1.restore">
+    <description>Restore the system from a snapshot</description>
+    <message>Authentication is required to change which system state starts next</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>
