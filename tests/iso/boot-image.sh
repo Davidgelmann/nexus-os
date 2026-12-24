@@ -7,7 +7,9 @@
 #   --iso FILE         image to boot, opened read-only
 #   --firmware NAME    bios (SeaBIOS) or uefi (OVMF)
 #   --secure-boot      with uefi: enforce Secure Boot with Microsoft's keys
-#   --output DIR       results, default build/boot-test/FIRMWARE
+#   --usb              attach the image as a USB stick instead of a CD
+#   --output DIR       results, default build/boot-test/FIRMWARE, with
+#                      -secure-boot and -usb added when used
 #   --timeout SECONDS  limit for the whole test, default 900 with KVM and 5400
 #                      with software emulation (TCG)
 #   --dry-run          print the QEMU command without running it
@@ -33,7 +35,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../../tools/lib/common.sh"
 
 here="$REPO_ROOT/tests/iso"
 firmware_dir="${NEXUS_OVMF_DIR:-/usr/share/OVMF}"
-iso='' firmware='' output='' timeout='' secure_boot=0
+iso='' firmware='' output='' timeout='' secure_boot=0 usb=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
     --iso)
@@ -53,6 +55,7 @@ while [[ $# -gt 0 ]]; do
         shift 2
         ;;
     --secure-boot) secure_boot=1 && shift ;;
+    --usb) usb=1 && shift ;;
     --dry-run) DRY_RUN=1 && shift ;;
     -h | --help) print_help "$0" && exit 0 ;;
     *) die "$EXIT_USAGE" "Unknown option: $1" ;;
@@ -67,7 +70,12 @@ done
 
 require_commands qemu-system-x86_64 python3 base64
 iso="$(realpath -- "$iso")"
-output="$(realpath -m -- "${output:-$REPO_ROOT/build/boot-test/$firmware}")"
+if [[ -z "$output" ]]; then
+    output="$REPO_ROOT/build/boot-test/$firmware"
+    [[ "$secure_boot" == 0 ]] || output+=-secure-boot
+    [[ "$usb" == 0 ]] || output+=-usb
+fi
+output="$(realpath -m -- "$output")"
 require_disk_space "$output" 200
 
 # The device file can exist without being usable, so QEMU itself has to agree.
@@ -164,6 +172,17 @@ if [[ "$firmware" == uefi ]]; then
     )
 fi
 
+medium=(
+    -drive "if=none,id=image,media=cdrom,format=raw,readonly=on,file=$(escaped "$iso")"
+    -device "ide-cd,drive=image,bootindex=1"
+)
+if [[ "$usb" == 1 ]]; then
+    medium=(
+        -drive "if=none,id=image,format=raw,readonly=on,file=$(escaped "$iso")"
+        -device "usb-storage,drive=image,bootindex=1,removable=on"
+    )
+fi
+
 qemu=(
     qemu-system-x86_64
     -name nexus-boot-test
@@ -171,10 +190,8 @@ qemu=(
     -machine "$machine" -cpu "$cpu"
     -smp "$processors" -m 4096
     "${firmware_args[@]}"
-    -drive "if=none,id=image,media=cdrom,format=raw,readonly=on,file=$(escaped "$iso")"
-    -device "ide-cd,drive=image,bootindex=1"
     -device "virtio-vga,xres=1280,yres=800"
-    -device qemu-xhci -device usb-kbd -device usb-tablet
+    -device qemu-xhci "${medium[@]}" -device usb-kbd -device usb-tablet
     -netdev "user,id=network,restrict=on" -device "virtio-net-pci,netdev=network,romfile="
     -audiodev "none,id=sound" -device intel-hda -device "hda-duplex,audiodev=sound"
     -rtc base=utc

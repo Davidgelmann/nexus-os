@@ -79,7 +79,8 @@ check_qml-format() {
 
 check_desktop-entry() {
     need desktop-file-validate
-    find_files -name '*.desktop' | xargs -0 -r desktop-file-validate
+    # SDDM themes describe themselves in a file of this name, in another format.
+    find_files -name '*.desktop' -not -path '*/sddm/metadata.desktop' | xargs -0 -r desktop-file-validate
 }
 
 check_scripts() { need bats && bats tests/unit/tools; }

@@ -87,6 +87,16 @@ jobs:
         run: tests/iso/boot-image.sh --iso "$ISO" --firmware uefi
         env:
           ISO: ${{ steps.build.outputs.iso }}
+      - name: Boot from USB with BIOS firmware
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tests/iso/boot-image.sh --iso "$ISO" --firmware bios --usb
+        env:
+          ISO: ${{ steps.build.outputs.iso }}
+      - name: Boot from USB with Secure Boot
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tests/iso/boot-image.sh --iso "$ISO" --firmware uefi --secure-boot --usb
+        env:
+          ISO: ${{ steps.build.outputs.iso }}
       - name: Keep logs, reports and screenshots
         # Never the image: whether it may be passed on is not settled, and
         # anyone can download the files of a public repository's runs.

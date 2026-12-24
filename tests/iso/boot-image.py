@@ -250,6 +250,7 @@ def summarise_system(sections):
         "desktop_processes": desktop_history(out("samples"), session.get("User")),
         "user_services": key_value_blocks(out("user-restarts")),
         "user_failed_units": [line.split()[0] for line in lines(out("user-failed-units"))],
+        "panels": int(out("panels").strip() or 0),
         "crashes": lines(out("crashes")),
         "os_release": os_release,
         "hostname": out("hostname").strip(),
@@ -274,8 +275,12 @@ def summarise_system(sections):
 # --- Verdict -----------------------------------------------------------------
 
 
-def judge(system, screen, firmware, secure_boot=False):
-    """Returns (checks, findings). One failed check fails the test."""
+def judge(system, screen, firmware, secure_boot=False, emulated=False):
+    """Returns (checks, findings). One failed check fails the test.
+
+    Plasma gives its services 40 to 90 seconds to start. An emulated CPU can be
+    too slow for that, so failed user units are only a finding there.
+    """
     checks, findings = [], []
 
     def check(name, passed, detail):
@@ -308,16 +313,28 @@ def judge(system, screen, firmware, secure_boot=False):
     for name in ("kwin_wayland", "plasmashell"):
         history = system["desktop_processes"][name]
         seen = sorted({pid for sample in history for pid in sample})
-        restarts = services.get(f"plasma-{name}.service", {}).get("NRestarts", "0")
+        service = services.get(f"plasma-{name}.service", {})
+        restarts = service.get("NRestarts", "unknown")
         first = next((i for i, sample in enumerate(history) if sample), None)
         gaps = first is not None and any(not sample for sample in history[first:])
         if not history or not history[-1]:
             detail = "not running" + (f", earlier process IDs {seen}" if seen else "")
             passed = False
         else:
-            passed = len(seen) == 1 and not gaps and restarts in ("", "0")
-            detail = f"process IDs {seen} in {len(history) - first} samples, {restarts or 0} restarts"
+            passed = len(seen) == 1 and not gaps and restarts == "0" and service.get("ActiveState") == "active"
+            detail = f"process IDs {seen} in {len(history) - first} samples, {restarts} restarts"
         check(name, passed, detail)
+
+    check("panel", system["panels"] > 0, f"Plasma has {system['panels']} panels")
+    check("stable desktop", system["report_reason"].startswith("desktop up"), system["report_reason"] or "no answer")
+    failed = system["user_failed_units"]
+    if failed and emulated:
+        findings.append("failed user units: " + ", ".join(failed))
+    else:
+        check("user units", not failed, "failed: " + ", ".join(failed) if failed else "none failed")
+    crashes = system["crashes"]
+    check("crashes", not crashes, f"{len(crashes)} records, first: {crashes[0]}" if crashes else "none")
+    check("NEXUS OS", system["os_release"].get("ID") == EXPECTED_OS_ID, f"ID={system['os_release'].get('ID')}")
 
     if screen:
         detail = "{width}x{height}, {colours} colours, {share:.1%} of it is {main_colour}".format(
@@ -329,14 +346,8 @@ def judge(system, screen, firmware, secure_boot=False):
     else:
         check("screen", False, "no screenshot")
 
-    if system["os_release"].get("ID") != EXPECTED_OS_ID:
-        findings.append(f"os-release has ID={system['os_release'].get('ID')}, not {EXPECTED_OS_ID}")
     if session and session.get("Name") != EXPECTED_USER:
         findings.append(f"the session user is {session.get('Name')}, not {EXPECTED_USER}")
-    if system["user_failed_units"]:
-        findings.append("failed user units: " + ", ".join(system["user_failed_units"]))
-    if system["crashes"]:
-        findings.append(f"{len(system['crashes'])} crash records, first: {system['crashes'][0]}")
     if not any("driver=" in line for line in system["graphics"]):
         findings.append("no graphics driver is bound")
     if not any(interface["dhcp"] for interface in system["network"]):
@@ -528,7 +539,9 @@ def watch(options, process, result, started):
     picture = screen.final(output / "desktop.png", 5, pause)
     system = summarise_system(parse_sections(report))
     result["system"], result["screen"] = system, picture
-    result["checks"], result["findings"] = judge(system, picture, options.firmware, options.secure_boot)
+    result["checks"], result["findings"] = judge(
+        system, picture, options.firmware, options.secure_boot, emulated=options.accelerator != "kvm"
+    )
     try:
         qmp.command("quit")
     except (ConnectionError, OSError):

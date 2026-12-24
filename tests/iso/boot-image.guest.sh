@@ -9,8 +9,8 @@
 #   DEADLINE  Unix time after which to report whatever there is
 #   SETTLE    seconds to keep watching the desktop once it is up
 #
-# It waits until systemd has finished starting and KWin and Plasma are running,
-# then sends the report. It only reads state and judges nothing. The host does.
+# It waits until systemd has finished starting, KWin and Plasma are running and
+# Plasma has a panel, then sends the report. It only reads state and judges nothing. The host does.
 #
 # Report format: "@nexus status TEXT" lines while waiting, then a base64 block
 # between "@nexus begin" and "@nexus end SHA256". Decoded, it has one part for
@@ -93,6 +93,13 @@ as_user() {
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$user/bus" "$@"
 }
 
+# Prints the number of panels that Plasma has set up.
+panel_count() {
+    as_user busctl --user --json=short call org.kde.plasmashell /PlasmaShell \
+        org.kde.PlasmaShell evaluateScript s 'print(panels().length)' |
+        sed -n 's/.*"data":\["\([0-9]*\)[^0-9]*"\].*/\1/p'
+}
+
 failed_unit_details() {
     local unit
     limited systemctl list-units --failed --all --plain --no-legend | while read -r unit _; do
@@ -159,14 +166,18 @@ while :; do
         ! grep -q "^kwin_wayland .* $user\$" <<<"$processes" || kwin=yes
         ! grep -q "^plasmashell .* $user\$" <<<"$processes" || plasma=yes
     fi
-    status="system=${state:-unknown} session_user=${user:-none} kwin_wayland=$kwin plasmashell=$plasma"
+    panels=0
+    if [[ "$plasma" == yes ]]; then
+        panels="$(panel_count 2>/dev/null)"
+    fi
+    status="system=${state:-unknown} session_user=${user:-none} kwin_wayland=$kwin plasmashell=$plasma panels=${panels:=0}"
     if [[ "$status" != "$last_status" ]]; then
         say "status uptime=$now $status"
         last_status="$status"
     fi
 
     # Other states mean that systemd is still starting units.
-    if [[ "$kwin $plasma $state" =~ ^yes\ yes\ (running|degraded)$ ]]; then
+    if [[ "$kwin $plasma $state" =~ ^yes\ yes\ (running|degraded)$ && "$panels" != 0 ]]; then
         [[ -n "$ready_since" ]] || ready_since="$SECONDS"
         if ((SECONDS - ready_since >= settle)); then
             reason="desktop up for $settle seconds"
@@ -194,6 +205,7 @@ section display-manager limited systemctl show display-manager.service -p Id -p 
 section user-state as_user systemctl --user is-system-running
 section user-failed-units as_user systemctl --user list-units --failed --all --plain --no-legend
 section user-restarts as_user systemctl --user show plasma-kwin_wayland.service plasma-plasmashell.service -p Id -p ActiveState -p NRestarts
+section panels panel_count
 section kwin-support as_user busctl --user --json=short call org.kde.KWin /KWin org.kde.KWin supportInformation
 section crashes crash_records
 section os-release cat /etc/os-release

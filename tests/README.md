@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Show that the desktop code, the scripts and the root filesystem build work,
-and catch it when a change breaks them.
+Show that the desktop code, the scripts and the images work, and catch it when
+a change breaks them.
 
 ## Architecture
 
@@ -15,10 +15,14 @@ and catch it when a change breaks them.
 | `integration/` | `nexus-shell` as a Wayland client of a headless KWin | `tools/validate-build.sh --only wayland` |
 | `integration/` | Glass shaders, drawn with OpenGL under a headless KWin | `tools/validate-build.sh --only glass` |
 | `iso/` | Two root filesystem builds with different host settings are byte-identical | `tools/container.sh --iso tests/iso/reproducible-rootfs.sh` |
-| `system/` | Empty. Virtual machine boot tests start in Phase 2 | |
+| `iso/` | The same for the bootable image, plus its boot records | `tools/container.sh --iso tests/iso/reproducible-image.sh` |
+| `iso/` | The image boots in QEMU to a Plasma Wayland desktop | `tests/iso/boot-image.sh --iso FILE --firmware bios` |
+| `system/` | Empty | |
 
 CTest runs the first two folders, `bats` runs `unit/tools/`. The rest are
-scripts. `tools/validate-build.sh` runs everything except `iso/`. CI runs both.
+scripts. `tools/validate-build.sh` runs everything except `iso/`. CI runs that,
+`reproducible-rootfs.sh`, and `boot-image.sh` with BIOS and UEFI. It does not run
+`reproducible-image.sh`.
 
 `integration/glass-rendering.sh` also saves every page in both modes as
 `build/dev/screenshots/glass-*.png`. A frame count as its second argument
@@ -29,12 +33,61 @@ records the page changes in `build/dev/screenshots/frames`, one frame every
 tests/integration/glass-rendering.sh build/dev/tests/integration/tst_glassrendering 24
 ```
 
+## Boot test
+
+`iso/boot-image.sh` starts an image in QEMU through the firmware and the image's
+own boot menu, waits for the desktop and judges what it finds. The virtual
+machine has 4 GB of memory, up to 4 CPU cores and no disk. Its network has DHCP
+but no way out.
+
+| Option | Effect |
+| --- | --- |
+| `--iso FILE` | Image to boot, opened read-only. Required |
+| `--firmware bios` or `uefi` | SeaBIOS or OVMF. Required |
+| `--secure-boot` | With `uefi`: enforces Secure Boot with Microsoft's keys |
+| `--output DIR` | Results, default `build/boot-test/FIRMWARE`. A run with `--secure-boot` replaces the `uefi` results unless this is set |
+| `--timeout SECONDS` | Limit for the whole test, default 900 with KVM and 5400 without |
+| `--dry-run` | Prints the QEMU command |
+
+`NEXUS_OVMF_DIR` names another folder for the UEFI firmware. The default is
+`/usr/share/OVMF`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Every check passed |
+| 1 | The guest reported, and a check failed |
+| 2, 3, 5 | Wrong arguments, missing command or firmware, not enough disk space |
+| 7 | No usable report in time, or the guest restarted |
+| 8 | QEMU failed |
+
+**Checks.** The right firmware and, if asked for, Secure Boot. systemd finished
+starting without a failed unit. An active Wayland session. `kwin_wayland` and
+`plasmashell` run and never restarted. The final screen is neither blank nor a
+text console. Other facts, such as missing sound or kernel errors, are listed as
+findings and do not fail the test.
+
+**Evidence.** The image contains no test code, and its boot entry is not
+changed. QEMU passes the collector `iso/boot-image.guest.sh` and two systemd
+units to the guest as systemd credentials in the SMBIOS tables. The collector
+only reads state and sends a report with a checksum over the second serial port.
+`iso/boot-image.py` on the host judges it and takes screenshots through QEMU. The
+first serial port carries the guest's journal.
+
+Start with `summary.txt` and `desktop.png` in the results. When the guest never
+reported, `screens/` shows how far it came. `result.json` has the same facts for
+scripts, `serial.log` the journal.
+
+`unit/tools/boot-image.bats` and `test_boot_image.py` test the script and its
+verdicts without a virtual machine.
+
 ## Dependencies
 
-The packages in [`tools/packages`](../tools/packages), which the development
-container has, except the `vm` list for later boot tests. The commands above without `tools/container.sh` work on Ubuntu
-26.04. On other systems, put `tools/container.sh` in front of them. The `iso/`
-test needs access to `https://snapshot.ubuntu.com`.
+The packages in [`tools/packages`](../tools/packages). The development container
+has all of them except the `vm` list, because the boot test runs on the host,
+where KVM is. The commands above without `tools/container.sh` work on Ubuntu
+26.04. On other systems, put `tools/container.sh` in front of them, except for
+the boot test. The builds in `iso/` need access to `https://snapshot.ubuntu.com`,
+and `reproducible-image.sh` needs about 25 GiB of disk space.
 
 ## Known limitations
 
@@ -46,6 +99,13 @@ test needs access to `https://snapshot.ubuntu.com`.
   renderer, which shows no glass.
 - Nothing tests the blur that the compositor adds behind glass without a
   `GlassScene`.
-- The `iso/` test runs both builds on one computer with the same container
-  image. It cannot find every difference between two computers.
-- Nothing tests booting or installing, because neither exists yet.
+- The reproducibility tests run both builds on one computer with the same
+  container image. They cannot find every difference between two computers.
+- The boot test attaches the image as a CD. Nothing tests starting from a USB
+  stick, the other boot menu entries or real hardware.
+- CI does not run the boot test with `--secure-boot`.
+- The boot test's virtual machine has no 3D acceleration. Mesa draws the desktop
+  on the processor.
+- Without KVM, QEMU emulates a CPU without AVX, because emulated AVX makes
+  Mesa's software renderer crash.
+- Nothing tests installing, because there is no installer yet.
