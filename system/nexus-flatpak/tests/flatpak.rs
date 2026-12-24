@@ -622,7 +622,7 @@ fn enables_flathub() {
         assert_eq!(remotes[0]["enabled"], true.into());
 
         world.flatpak(&["remote-delete", "flathub"]);
-        world.add_remote("flathub", "https://example.org/repo/");
+        world.add_remote("flathub", "https://example.invalid/repo/");
         assert_eq!(error_name(flatpak.enable_flathub().await), "Failed");
     });
 }
