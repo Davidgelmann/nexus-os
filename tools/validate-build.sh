@@ -18,7 +18,7 @@ set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
-readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts installer build qml-lint cpp-lint wayland glass rust-format rust-lint rust-tests)
+readonly ALL_CHECKS=(structure shell-lint shell-format cpp-format qml-format desktop-entry scripts installer build qml-lint cpp-lint wayland glass session rust-format rust-lint rust-tests)
 
 selected=()
 skipped=()
@@ -122,6 +122,14 @@ check_glass() {
     need kwin_wayland dbus-run-session
     ensure_build
     tests/integration/glass-rendering.sh build/dev/tests/integration/tst_glassrendering
+}
+
+# Each test has its own session, so two can run at once.
+check_session() {
+    need kwin_wayland dbus-run-session Xvfb xdotool import foot
+    ensure_build
+    printf 'tests/integration/%s.sh\0' smoke background panel dock launcher notifications |
+        xargs -0 -n 1 -P 2 tests/integration/session.sh
 }
 
 # run_cargo ARGUMENT...: in the workspace of the services.

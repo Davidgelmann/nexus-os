@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS
+Comment=The NEXUS desktop on KWin and Plasma services
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session
+TryExec=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session
+DesktopNames=NEXUS;KDE

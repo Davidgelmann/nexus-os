@@ -1,0 +1,22 @@
+#!/bin/sh
+# Starts the NEXUS session: KWin and the Plasma services, with the NEXUS
+# components in place of plasmashell. Run by the login screen.
+#
+# Everything here is an XDG_ variable on purpose. startplasma passes its
+# environment to systemd before it starts any unit, and it removes old XDG_
+# variables from there at the next login. A later Plasma session can therefore
+# never see a leftover from this one, even after a crash.
+set -eu
+
+# The systemd units of NEXUS check this name.
+export XDG_SESSION_DESKTOP=NEXUS
+# Defaults for this session. The user's own settings still win.
+export XDG_CONFIG_DIRS="@NEXUS_SESSION_CONFIG_FULL_DIR@:${XDG_CONFIG_DIRS:-/etc/xdg}"
+
+if ! systemctl --user cat nexus-shell.target >/dev/null 2>&1; then
+    echo "nexus-session: systemd does not know nexus-shell.target, so there would be no panel. Not starting." >&2
+    exit 1
+fi
+
+# The same start as in Plasma's own session file.
+exec "@NEXUS_PLASMA_DBUS_RUNNER@" "@NEXUS_STARTPLASMA@"

@@ -4,15 +4,17 @@ NEXUS OS is a Linux distribution in early development. It is based on Ubuntu
 26.04 LTS and will use KDE Plasma, KWin and Wayland. The goal is a complete
 desktop operating system with its own interface, installer and image.
 
-**There is nothing to install yet.** Phase 1, the foundation, contains:
+**There is nothing to install yet.** The repository contains:
 
-- a Qt 6/QML design module and a desktop prototype that runs in a window
+- the NEXUS desktop shell: panel, dock, launcher, notifications and background
+  as Qt 6/QML programs on KWin, with a login session
+- a Qt 6/QML design module with a liquid glass look
 - scripts to check, build and test the project
 - a build for an Ubuntu base root filesystem, which cannot boot yet
 
 A bootable image is the goal of Phase 2. See the [roadmap](docs/ROADMAP.md).
 
-![The prototype in dark mode](docs/images/prototype-dark.png)
+![The desktop in dark mode](docs/images/desktop-dark.png)
 
 ## Quick start
 

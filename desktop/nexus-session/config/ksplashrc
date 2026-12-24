@@ -1,0 +1,4 @@
+# Plasma's splash screen waits for plasmashell and would cover the desktop for
+# 30 seconds. "$i" is needed because Plasma writes this key at every login.
+[KSplash]
+Engine[$i]=none
