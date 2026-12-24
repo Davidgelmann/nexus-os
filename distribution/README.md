@@ -13,12 +13,13 @@ installed systems receive later changes through APT.
 | --- | --- |
 | `nexus-branding` | System name, logo, wallpaper, Plymouth and GRUB themes |
 | `nexus-desktop-defaults` | Global themes NEXUS Dark and NEXUS Light, colour schemes, fonts, splash screen, login screen, network management |
+| `nexus-apps` | Files, Terminal, Settings, Control Center, Welcome, Store and Update Center from `apps/` |
 | `nexus-shell` | The panel, dock, launcher, notifications, background and NEXUS session from `desktop/` |
 | `nexus-desktop` | No files. Depends on the others and on the packages in [`packages/nexus-desktop/packages.txt`](packages/nexus-desktop/packages.txt) |
 
 | Folder | Content |
 | --- | --- |
-| `build-packages.sh` | Builds all four packages |
+| `build-packages.sh` | Builds all packages |
 | `packages/NAME/` | `control`, maintainer scripts, and the lists `install` and `links` of what goes where |
 | `defaults/` | Plasma, KWin and SDDM settings |
 | `system-config/` | `os-release` and the other files that name the system, network and automatic security updates |

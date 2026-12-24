@@ -21,7 +21,8 @@ set -euo pipefail
 # shellcheck source=tools/lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../tools/lib/common.sh"
 
-readonly PACKAGES=(nexus-branding nexus-desktop-defaults nexus-shell nexus-desktop)
+# nexus-shell comes after nexus-apps, because it gets the files that are left.
+readonly PACKAGES=(nexus-branding nexus-desktop-defaults nexus-apps nexus-shell nexus-desktop)
 
 output=""
 while [[ $# -gt 0 ]]; do
@@ -110,32 +111,72 @@ extra_nexus-desktop() {
     sed -i "s/@PACKAGE_LIST@/$list/" -- "$1/DEBIAN/control"
 }
 
-# Compiles the shell and records the libraries that it links to. QML modules
-# are loaded at run time, so the control file lists those.
-extra_nexus-shell() {
-    local root="$1" build="$work_dir/shell-build" map libraries programs
-    # Neither the source nor the build path may end up in the program.
+# Compiles the shell and the applications once, into $work_dir/compiled.
+compile_programs() {
+    local build="$work_dir/build" map
+    [[ ! -d "$work_dir/compiled" ]] || return 0
+    # Neither the source nor the build path may end up in the programs.
     map="-ffile-prefix-map=$REPO_ROOT=/usr/src/nexus-os -ffile-prefix-map=$build=/usr/src/nexus-os/build"
     if ! {
         cmake -S "$REPO_ROOT" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_CXX_FLAGS="$map" \
+            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_SYSCONFDIR=/etc -DCMAKE_CXX_FLAGS="$map" \
             -DCMAKE_SKIP_RPATH=ON -DBUILD_TESTING=OFF &&
             cmake --build "$build" &&
-            DESTDIR="$root" cmake --install "$build"
-    } >"$work_dir/shell.log" 2>&1; then
-        tail -n 40 -- "$work_dir/shell.log" >&2
-        die "$EXIT_FAILURE" "Compiling nexus-shell failed."
+            DESTDIR="$work_dir/compiled" cmake --install "$build"
+    } >"$work_dir/compile.log" 2>&1; then
+        tail -n 40 -- "$work_dir/compile.log" >&2
+        die "$EXIT_FAILURE" "Compiling the shell and the applications failed."
     fi
+}
+
+# finish_programs PACKAGE ROOT: strips the programs and records the libraries
+# that they link to. QML modules are loaded at run time, so the control file
+# lists those.
+finish_programs() {
+    local package="$1" root="$2" libraries programs
     # The session's start program is a script.
     mapfile -t programs < <(grep -lU $'^\x7fELF' -- "$root"/usr/bin/*)
-    [[ ${#programs[@]} -gt 0 ]] || die "$EXIT_FAILURE" "nexus-shell has no programs."
+    [[ ${#programs[@]} -gt 0 ]] || die "$EXIT_FAILURE" "$package has no programs."
     strip --strip-unneeded --remove-section=.comment --remove-section=.note -- "${programs[@]}"
 
     # dpkg-shlibdeps insists on a source package layout around it.
     mkdir -p -- "$work_dir/shlibs/debian"
-    printf 'Source: nexus-shell\n\nPackage: nexus-shell\nArchitecture: amd64\n' >"$work_dir/shlibs/debian/control"
+    printf 'Source: %s\n\nPackage: %s\nArchitecture: amd64\n' "$package" "$package" >"$work_dir/shlibs/debian/control"
     libraries="$(cd -- "$work_dir/shlibs" && dpkg-shlibdeps -O "${programs[@]}")"
     sed -i "s/@SHLIBS@/${libraries#shlibs:Depends=}/" -- "$root/DEBIAN/control"
+}
+
+# Takes the files of each folder in apps/ that makes a program.
+extra_nexus-apps() {
+    local root="$1" folder name file
+    compile_programs
+    for folder in "$REPO_ROOT"/apps/nexus-*/; do
+        name="$(basename -- "$folder")"
+        [[ "$name" != nexus-appkit ]] || continue
+        # Every application has a desktop file, named in its folder.
+        [[ -f "$work_dir/compiled/usr/bin/$name" ]] || die "$EXIT_FAILURE" "$name was not built."
+        for file in "$folder"io.github.davidgelmann.*.desktop; do
+            file="usr/share/applications/${file##*/}"
+            [[ -f "$work_dir/compiled/$file" ]] || die "$EXIT_FAILURE" "$name has no desktop file."
+            install -D -m 644 -- "$work_dir/compiled/$file" "$root/$file"
+        done
+        install -D -m 755 -- "$work_dir/compiled/usr/bin/$name" "$root/usr/bin/$name"
+    done
+    install -d -- "$root/etc/xdg"
+    cp -r -- "$work_dir/compiled/etc/xdg/autostart" "$root/etc/xdg/"
+    finish_programs nexus-apps "$root"
+}
+
+# Everything that is not in nexus-apps.
+extra_nexus-shell() {
+    local root="$1" file
+    compile_programs
+    cp -r -- "$work_dir/compiled/." "$root/"
+    while IFS= read -r -d '' file; do
+        rm -f -- "$root/$file"
+    done < <(cd -- "$work_dir/nexus-apps" && find usr/bin usr/share/applications etc/xdg -type f -print0)
+    find "$root/etc" -type d -empty -delete
+    finish_programs nexus-shell "$root"
 }
 
 build_package() {

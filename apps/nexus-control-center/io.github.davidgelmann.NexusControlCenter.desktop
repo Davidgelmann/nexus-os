@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Control Center
+Comment=See the state of this computer and look after it
+Exec=nexus-control-center
+Icon=computer
+Categories=Qt;System;Monitor;

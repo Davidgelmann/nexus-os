@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Use the command line
+Exec=nexus-terminal
+Icon=utilities-terminal
+Categories=Qt;System;TerminalEmulator;

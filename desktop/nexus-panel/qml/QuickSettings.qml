@@ -141,7 +141,7 @@ PanelPopup {
                     // The settings window owns this setting.
                     onClicked: {
                         root.open = false;
-                        AppLauncher.launch("io.github.davidgelmann.NexusShell");
+                        AppLauncher.launch("io.github.davidgelmann.NexusSettings");
                     }
                 }
             }

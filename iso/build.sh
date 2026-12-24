@@ -132,9 +132,20 @@ image)
 esac
 packages="$(for list in "${lists[@]}"; do read_list "$list"; done | paste -sd,)"
 
+# The snapshot server is slow at times. The lists always come from it, but the
+# packages come from Ubuntu's normal archive while it still has them. APT checks
+# each one against the lists, so both give the same files.
+mirrors="$(mktemp)"
+trap 'rm -f -- "$mirrors"' EXIT
+printf '%s\t%s\n' "http://archive.ubuntu.com/ubuntu" "type:deb priority:1" \
+    "$mirror" "priority:2" >"$mirrors"
+# APT reads the file as the user _apt.
+chmod 644 -- "$mirrors"
+
+log_info "Package lists: $mirror"
 sources=()
 for suite in "$UBUNTU_CODENAME" "$UBUNTU_CODENAME-updates" "$UBUNTU_CODENAME-security"; do
-    sources+=("deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] $mirror $suite ${COMPONENTS//,/ }")
+    sources+=("deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] mirror+file:$mirrors $suite ${COMPONENTS//,/ }")
 done
 
 # publish FILE...: adds checksums and moves the results out of $partial.
@@ -158,7 +169,7 @@ if [[ "$stage" == image ]]; then
     work='<temporary folder>'
     if [[ "$DRY_RUN" != 1 ]]; then
         work="$(mktemp -d)"
-        trap 'rm -rf -- "$work"' EXIT
+        trap 'rm -rf -- "$work" "$mirrors"' EXIT
         # APT reads the package repository as the user _apt.
         chmod 755 -- "$work"
     fi
@@ -229,6 +240,11 @@ manifest_hook='chroot "$1" dpkg-query -W >"$NEXUS_MANIFEST"'
 # shellcheck disable=SC2016 # expanded by the hook's shell
 host_files_hook='rm -f -- "$1/etc/hostname" "$1/etc/resolv.conf"'
 
+# The archive's name is that of the snapshot, not of the temporary list.
+export NEXUS_MIRROR="$mirror"
+# shellcheck disable=SC2016 # expanded by the hook's shell
+sources_hook='sed -i "s|mirror+file:[^ ]*|$NEXUS_MIRROR|" "$1/etc/apt/sources.list"'
+
 log_info "Building $name from the $SNAPSHOT snapshot"
 run mmdebstrap \
     --mode=root \
@@ -237,6 +253,7 @@ run mmdebstrap \
     --include="$packages" \
     --customize-hook="$manifest_hook" \
     --customize-hook="$host_files_hook" \
+    --customize-hook="$sources_hook" \
     "$UBUNTU_CODENAME" "$partial/$name.tar" "${sources[@]}" ||
     die "$EXIT_FAILURE" "mmdebstrap failed. Partial files are in $partial."
 

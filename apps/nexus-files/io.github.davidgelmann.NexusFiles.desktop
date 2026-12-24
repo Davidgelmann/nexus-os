@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File Manager
+Comment=Browse and organise your files
+Exec=nexus-files %u
+Icon=system-file-manager
+Categories=Qt;System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=folder;directory;trash;documents;
+StartupNotify=true

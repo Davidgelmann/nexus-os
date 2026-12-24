@@ -14,6 +14,9 @@ QtObject {
     required property color onAccent
     required property color accentSubtle
     required property color focus
+    // Errors and actions that delete something.
+    required property color danger
+    required property color onDanger
 
     // Glass. The tint's alpha decides how much of the backdrop shows through,
     // so it also decides whether text on glass stays readable.

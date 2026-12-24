@@ -4,7 +4,7 @@ Architecture: all
 Maintainer: NEXUS OS contributors <noreply@github.com>
 Section: metapackages
 Priority: optional
-Depends: nexus-branding (>= @VERSION@), nexus-desktop-defaults (>= @VERSION@), nexus-shell (>= @VERSION@), @PACKAGE_LIST@
+Depends: nexus-apps (>= @VERSION@), nexus-branding (>= @VERSION@), nexus-desktop-defaults (>= @VERSION@), nexus-shell (>= @VERSION@), @PACKAGE_LIST@
 Homepage: https://github.com/Davidgelmann/nexus-os
 Description: NEXUS OS desktop
  Installs the complete desktop: KDE Plasma on Wayland with the NEXUS defaults,

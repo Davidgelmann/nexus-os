@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written for the tests, in the form that Flatpak stores. The texts are not the real ones. -->
+<components version="0.16" origin="flathub">
+  <component type="desktop-application">
+    <id>org.kde.kate</id>
+    <name>Kate</name>
+    <summary>Text editor for documents and code</summary>
+    <icon type="stock">kate</icon>
+    <project_license>GPL-2.0-or-later</project_license>
+    <categories><category>Utility</category><category>TextEditor</category></categories>
+    <launchable type="desktop-id">org.kde.kate.desktop</launchable>
+    <releases>
+      <release version="25.08.3" date="2025-11-06"/>
+      <release version="99.0" date="2099-01-01" type="development"/>
+    </releases>
+    <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.10">app/org.kde.kate/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.krita</id>
+    <name>Krita</name>
+    <summary>Paint and draw illustrations</summary>
+    <icon type="stock">kolourpaint</icon>
+    <project_license>GPL-2.0-or-later</project_license>
+    <categories><category>Graphics</category></categories>
+    <launchable type="desktop-id">org.kde.krita.desktop</launchable>
+    <releases>
+      <release version="5.2.14" date="2025-10-20"/>
+      <release version="99.0" date="2099-01-01" type="development"/>
+    </releases>
+    <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.10">app/org.kde.krita/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.digikam</id>
+    <name>digiKam</name>
+    <summary>Organise a large photo collection</summary>
+    <icon type="stock">digikam</icon>
+    <project_license>GPL-2.0-or-later</project_license>
+    <categories><category>Graphics</category><category>Photography</category></categories>
+    <launchable type="desktop-id">org.kde.digikam.desktop</launchable>
+    <releases>
+      <release version="8.8.0" date="2025-10-18"/>
+      <release version="99.0" date="2099-01-01" type="development"/>
+    </releases>
+    <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.10">app/org.kde.digikam/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.elisa</id>
+    <name>Elisa</name>
+    <summary>Play your music</summary>
+    <icon type="stock">org.kde.elisa</icon>
+    <project_license>GPL-2.0-or-later</project_license>
+    <categories><category>AudioVideo</category><category>Audio</category><category>Player</category></categories>
+    <launchable type="desktop-id">org.kde.elisa.desktop</launchable>
+    <releases>
+      <release version="25.08.2" date="2025-10-09"/>
+      <release version="99.0" date="2099-01-01" type="development"/>
+    </releases>
+    <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.10">app/org.kde.elisa/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.labplot2</id>
+    <name>LabPlot</name>
+    <summary>Plot and analyse measurements</summary>
+    <icon type="stock">org.kde.labplot2</icon>
+    <project_license>GPL-2.0-or-later</project_license>
+    <categories><category>Science</category><category>Education</category></categories>
+    <launchable type="desktop-id">org.kde.labplot2.desktop</launchable>
+    <releases>
+      <release version="2.12.1" date="2025-07-28"/>
+      <release version="99.0" date="2099-01-01" type="development"/>
+    </releases>
+    <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.10">app/org.kde.labplot2/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.falkon</id>
+    <name>Falkon</name>
+    <summary>Browse the web</summary>
+    <icon type="stock">org.kde.falkon</icon>
+    <project_license>GPL-2.0-or-later</project_license>
+    <categories><category>Network</category><category>WebBrowser</category></categories>
+    <launchable type="desktop-id">org.kde.falkon.desktop</launchable>
+    <releases>
+      <release version="25.08.0" date="2025-08-14"/>
+      <release version="99.0" date="2099-01-01" type="development"/>
+    </releases>
+    <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.10">app/org.kde.falkon/x86_64/stable</bundle>
+  </component>
+</components>

@@ -45,7 +45,7 @@ read -r -a extra_run_args <<<"${NEXUS_CONTAINER_RUN_ARGS:-}"
 
 cd -- "$REPO_ROOT"
 # The tag follows the definition, so a changed package list gives a new image.
-definition="$(cat tools/container/Containerfile tools/packages/{desktop,checks,iso,system}.txt | sha256sum)"
+definition="$(cat tools/container/Containerfile tools/packages/{desktop,apps,checks,iso,system}.txt | sha256sum)"
 image="nexus-os-dev:${definition:0:12}"
 if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
     log_info "Building $image. This downloads about 550 MB once."

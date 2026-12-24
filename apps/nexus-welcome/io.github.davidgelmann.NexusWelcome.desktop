@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Comment=Get to know NEXUS OS
+Exec=nexus-welcome
+Icon=help-about
+Categories=Qt;Utility;

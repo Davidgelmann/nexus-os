@@ -38,7 +38,8 @@ The `image` stage builds the NEXUS packages with
 ## Dependencies
 
 [`tools/packages/iso.txt`](../tools/packages/iso.txt), root rights in a
-container, and access to `https://snapshot.ubuntu.com`. The desktop image also
+container, and access to `https://snapshot.ubuntu.com` and
+`http://archive.ubuntu.com`. The desktop image also
 needs [`tools/packages/desktop.txt`](../tools/packages/desktop.txt), because it
 compiles `nexus-shell`.
 

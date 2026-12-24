@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written for the tests. The texts are not the real ones. -->
+<components version="1.0" origin="ubuntu-test">
+  <component type="desktop-application">
+    <id>org.kde.kate</id>
+    <pkgname>kate</pkgname>
+    <name>Kate</name>
+    <summary>Text editor for documents and code</summary>
+    <icon type="stock">kate</icon>
+    <categories>
+      <category>Qt</category>
+      <category>Utility</category>
+      <category>TextEditor</category>
+      <category>Development</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kate.desktop</launchable>
+    <project_license>LGPL-2.0-or-later</project_license>
+    <developer id="kde.org"><name>KDE</name></developer>
+    <url type="homepage">https://kate-editor.example/about</url>
+    <description>
+      <p>Kate opens many files at once and keeps them in <em>tabs</em> and split views. It colours the syntax of more than 300 languages.</p>
+      <p>What it can do:</p>
+      <ul>
+        <li>Find and replace in whole folders</li>
+        <li>Run a terminal next to the text</li>
+        <li>Work with language servers for hints and navigation</li>
+      </ul>
+    </description>
+    <screenshots>
+      <screenshot type="default">
+        <caption>Editing with a file list</caption>
+        <image type="source" width="1200" height="750">https://pictures.example/kate-1.png</image>
+        <image type="thumbnail" width="624" height="390">https://pictures.example/kate-1.png</image>
+      </screenshot>
+      <screenshot>
+        <image type="source" width="900" height="750">https://pictures.example/kate-2.png</image>
+      </screenshot>
+      <screenshot>
+        <image type="source" width="900" height="750">http://pictures.example/not-secure.png</image>
+      </screenshot>
+    </screenshots>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.kdenlive.desktop</id>
+    <pkgname>kdenlive</pkgname>
+    <name>Kdenlive</name>
+    <summary>Edit videos with many tracks</summary>
+    <icon type="stock">org.kde.kdenlive</icon>
+    <categories>
+      <category>AudioVideo</category>
+      <category>AudioVideoEditing</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kdenlive.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.krita</id>
+    <pkgname>krita</pkgname>
+    <name>Krita</name>
+    <summary>Paint and draw illustrations</summary>
+    <icon type="stock">kolourpaint</icon>
+    <categories>
+      <category>Graphics</category>
+      <category>2DGraphics</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.krita.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.gwenview</id>
+    <pkgname>gwenview</pkgname>
+    <name>Gwenview</name>
+    <summary>Look at pictures and make small changes</summary>
+    <icon type="stock">org.kde.gwenview</icon>
+    <categories>
+      <category>Graphics</category>
+      <category>Viewer</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.gwenview.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.kpat</id>
+    <pkgname>kpat</pkgname>
+    <name>KPatience</name>
+    <summary>A collection of card games</summary>
+    <icon type="stock">org.kde.kpat</icon>
+    <categories>
+      <category>Game</category>
+      <category>CardGame</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kpat.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.kblocks</id>
+    <pkgname>kblocks</pkgname>
+    <name>KBlocks</name>
+    <summary>Falling blocks game</summary>
+    <icon type="stock">org.kde.kblocks</icon>
+    <categories>
+      <category>Game</category>
+      <category>BlocksGame</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kblocks.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.katomic</id>
+    <pkgname>katomic</pkgname>
+    <name>KAtomic</name>
+    <summary>Build molecules in a puzzle</summary>
+    <icon type="stock">org.kde.katomic</icon>
+    <categories>
+      <category>Game</category>
+      <category>LogicGame</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.katomic.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.kalzium</id>
+    <pkgname>kalzium</pkgname>
+    <name>Kalzium</name>
+    <summary>Periodic table of the elements</summary>
+    <icon type="stock">org.kde.kalzium</icon>
+    <categories>
+      <category>Education</category>
+      <category>Science</category>
+      <category>Chemistry</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kalzium.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.kstars</id>
+    <pkgname>kstars</pkgname>
+    <name>KStars</name>
+    <summary>Explore the night sky</summary>
+    <icon type="stock">org.kde.kstars</icon>
+    <categories>
+      <category>Education</category>
+      <category>Science</category>
+      <category>Astronomy</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kstars.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.okular</id>
+    <pkgname>okular</pkgname>
+    <name>Okular</name>
+    <summary>Read PDF files and other documents</summary>
+    <icon type="stock">org.kde.okular</icon>
+    <categories>
+      <category>Office</category>
+      <category>Viewer</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.okular.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.konversation</id>
+    <pkgname>konversation</pkgname>
+    <name>Konversation</name>
+    <summary>Chat on IRC</summary>
+    <icon type="stock">org.kde.konversation</icon>
+    <categories>
+      <category>Network</category>
+      <category>IRCClient</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.konversation.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.falkon</id>
+    <pkgname>falkon</pkgname>
+    <name>Falkon</name>
+    <summary>Browse the web</summary>
+    <icon type="stock">org.kde.falkon</icon>
+    <categories>
+      <category>Network</category>
+      <category>WebBrowser</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.falkon.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.kdevelop</id>
+    <pkgname>kdevelop</pkgname>
+    <name>KDevelop</name>
+    <summary>Development environment for many languages</summary>
+    <icon type="stock">org.kde.kdevelop</icon>
+    <categories>
+      <category>Development</category>
+      <category>IDE</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.kdevelop.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.kde.dolphin</id>
+    <pkgname>dolphin</pkgname>
+    <name>Dolphin</name>
+    <summary>Manage your files</summary>
+    <icon type="stock">system-file-manager</icon>
+    <categories>
+      <category>System</category>
+      <category>FileManager</category>
+    </categories>
+    <launchable type="desktop-id">org.kde.dolphin.desktop</launchable>
+  </component>
+  <component type="desktop-application">
+    <id>org.example.NoPackage</id>
+    <name>Without a package</name>
+    <summary>Nobody can install this</summary>
+  </component>
+  <component type="font">
+    <id>org.example.Font</id>
+    <pkgname>fonts-example</pkgname>
+    <name>Example font</name>
+    <summary>Not an application</summary>
+  </component>
+</components>

@@ -14,5 +14,5 @@ Checks: >
   readability-braces-around-statements,
   readability-container-size-empty
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*/desktop/.*/src/.*'
+HeaderFilterRegex: '.*/(desktop|apps)/.*/src/.*'
 ...

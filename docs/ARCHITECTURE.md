@@ -9,7 +9,7 @@ milestone gives a working system.
 ## Layers
 
 ```
- NEXUS applications        apps/           Qt 6/QML          Phase 4
+ NEXUS applications        apps/           Qt 6/QML          working, in the live image
  NEXUS shell               desktop/        Qt 6/QML          the live image starts it
  KDE Plasma, KWin          Ubuntu packages Wayland session   in the live image
  NEXUS services            system/         Rust, D-Bus       working, in the live image
@@ -49,9 +49,10 @@ Read from the Ubuntu archive on 23 December 2026:
          KWin, NEXUS shell  Wayland session, Plasma's services without plasmashell
 ```
 
-NEXUS parts enter the image as seven Debian packages, so that installed systems
+NEXUS parts enter the image as eight Debian packages, so that installed systems
 can get later changes through APT. [distribution/README.md](../distribution/README.md),
-[system](../system/README.md) and [installer](../installer/README.md) describe them, [iso/README.md](../iso/README.md) the image, and
+[system](../system/README.md) and [installer](../installer/README.md) describe them,
+[iso/README.md](../iso/README.md) the image, and
 [decision 0005](decisions/0005-live-boot.md) the choices behind it.
 
 ## Replacing Plasma step by step
@@ -70,8 +71,8 @@ systemd user units restart them. See
 
 ## Processes and rights
 
-The services and the shell exist. The panel uses the services, which are not in
-the image yet. The prototype window does not use them.
+The services, the shell and the applications exist. The panel and the
+applications use the services. The prototype window does not.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |

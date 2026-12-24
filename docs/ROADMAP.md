@@ -49,7 +49,10 @@ in to this session, and the boot test checks that every part runs.
 
 ## Phase 4: Applications
 
-- Files, Terminal, Settings, Control Center, Welcome, Store, Update Center
+- [x] Files, Terminal, Settings, Control Center, Welcome, Store and Update
+      Center, tested with mock services and in a nested KWin session
+- [ ] The applications are part of an image and work with the real services
+- [ ] A test with a screen reader
 
 **Exit:** each application replaces its KDE counterpart for common tasks.
 
