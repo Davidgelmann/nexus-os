@@ -1,0 +1,43 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Whether this computer is ready for Steam and Proton, and what is missing. -->
+<node>
+  <interface name="io.github.davidgelmann.Nexus1.Gaming">
+    <!-- False until the first check is done, and without dpkg. -->
+    <property name="Available" type="b" access="read"/>
+    <!-- installed b, source s (empty, package, flatpak), desktopId s (to start it, without ".desktop"). -->
+    <property name="Steam" type="a{sv}" access="read"/>
+    <!-- One entry for each graphics processor. id s (as in Hardware), vendor s, model s, driver s (kernel driver), driverVersion s, vulkan s (highest version, such as 1.4.335; empty: no Vulkan), software b (drawn by the processor). -->
+    <property name="Graphics" type="aa{sv}" access="read"/>
+    <!-- In the order to show. id s (graphics-driver, vulkan, vulkan-32bit, architecture-32bit, steam, controllers, gamemode, overlay, ntsync, memory-maps), state s (good, advice, problem, unknown), message s (one English sentence), action s (empty, install, install-driver, update, restart). -->
+    <property name="Checks" type="aa{sv}" access="read"/>
+    <!-- id s, kind s (install), cancellable b, fraction d (0..1, or -1 while unknown), stage s. -->
+    <property name="Jobs" type="aa{sv}" access="read"/>
+    <!-- Runs all checks again. Can take several seconds. -->
+    <method name="Refresh"/>
+    <!-- The packages that Install would add now. An entry can name its architecture, such as "libnvidia-gl-580:i386". -->
+    <method name="ListMissing">
+      <arg name="packages" type="as" direction="out"/>
+    </method>
+    <!-- Installs what ListMissing names, from the Ubuntu archive. Takes no names, so a caller cannot choose others. PackageKit asks for authorization. -->
+    <method name="Install">
+      <arg name="job" type="s" direction="out"/>
+    </method>
+    <method name="CancelJob">
+      <arg name="job" type="s" direction="in"/>
+    </method>
+    <!-- fraction is 0..1, or -1 while unknown. -->
+    <signal name="JobProgress">
+      <arg name="job" type="s"/>
+      <arg name="fraction" type="d"/>
+      <arg name="stage" type="s"/>
+    </signal>
+    <!-- error is empty on success, otherwise a D-Bus error name. -->
+    <signal name="JobFinished">
+      <arg name="job" type="s"/>
+      <arg name="success" type="b"/>
+      <arg name="error" type="s"/>
+      <arg name="message" type="s"/>
+    </signal>
+  </interface>
+</node>
