@@ -613,20 +613,20 @@ void DockModel::moveTo(const QString &key, int slot)
 
 void DockModel::finishMove(bool keep)
 {
-    if (!m_move) {
+    const std::optional<Move> move = std::exchange(m_move, std::nullopt);
+    if (!move) {
         return;
     }
-    const Move move = *std::exchange(m_move, std::nullopt);
     const QStringList pins = m_shownPins;
-    if (!keep || pins == move.pins) {
+    if (!keep || pins == move->pins) {
         if (!keep) {
-            m_shownPins = move.pins;
-            m_runningOrder = move.running;
+            m_shownPins = move->pins;
+            m_runningOrder = move->running;
         }
         sync();
         return;
     }
-    Q_EMIT pinnedAppsEdited(nexus::mergePinnedApps(m_storedPins, move.pins, pins));
+    Q_EMIT pinnedAppsEdited(nexus::mergePinnedApps(m_storedPins, move->pins, pins));
 }
 
 void DockModel::publishGeometry(const QString &key, QQuickItem *icon)
