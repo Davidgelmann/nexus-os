@@ -1,0 +1,17 @@
+=======================================================
+    vkmark 2025.01
+=======================================================
+    Vendor ID:      0x10005
+    Device ID:      0x0
+    Device Name:    llvmpipe (LLVM 22.1.2, 256 bits)
+    Driver Version: 109060100
+    Device UUID:    32362e322e342d317562756e7475317e
+=======================================================
+[vertex] duration=1: FPS: 80 FrameTime: 12.500 ms
+[texture] anisotropy=16:duration=1: FPS: 41 FrameTime: 24.390 ms
+[shading] shading=phong:duration=1: FPS: 44 FrameTime: 22.727 ms
+[effect2d] background-resolution=1920x1080:kernel=blur:duration=1: FPS: 11 FrameTime: 90.909 ms
+[desktop] background-resolution=1920x1080:duration=1: FPS: 28 FrameTime: 35.714 ms
+=======================================================
+                                   vkmark Score: 40
+=======================================================

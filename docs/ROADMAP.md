@@ -83,7 +83,14 @@ machines and boot afterwards. Physical tests start only after that.
 
 ## Phase 7: Gaming
 
-- Steam, Proton, GPU drivers, performance tests
+- [x] Sources of Steam and graphics drivers decided, see
+      [decision 0008](decisions/0008-gaming.md)
+- [x] [Instructions, a list of games and a test sheet](GAMING.md) written. The
+      list has results of others, none from NEXUS OS
+@@RM@@
+- [ ] The [gaming steps](HARDWARE_TESTS.md#10-games) were worked through on
+      computers with AMD, Intel and NVIDIA graphics
+- [ ] Results of our own for the list of games
 
 **Exit:** documented results for a list of games. Proton does not run every
 Windows game: anti-cheat, drivers and hardware all matter.

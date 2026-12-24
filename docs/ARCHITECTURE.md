@@ -32,6 +32,7 @@ Read from the Ubuntu archive on 23 December 2026:
 | Plasma and KWin | 6.6.7 |
 | Qt | 6.10.2 |
 | Mesa | 26.2.4 |
+| NVIDIA driver, not in the image | 580.196, 595.112, 620.73 |
 | Flatpak | 1.16.6 |
 | Calamares | 3.3.14 |
 | `casper` | 26.04.2 |
@@ -91,6 +92,22 @@ that runs as root is `nexus-recoveryd`, for system snapshots
 ([decision 0006](decisions/0006-recovery.md)). The D-Bus contracts are in
 [`system/interfaces`](../system/interfaces/README.md).
 
+## Games
+
+```
+ Steam, from Ubuntu's archive    installed by the person, updates itself
+   nexus-game                    launch option: GameMode, MangoHud, choice of graphics
+     Proton or a Linux game      Steam's containers
+       Vulkan, 64-bit and 32-bit Mesa in the image, NVIDIA through ubuntu-drivers
+         Kernel                  Ubuntu's own, with ntsync loaded
+```
+
+`Nexus1.Gaming`, one more interface of `nexus-services`, checks these layers and
+installs what is missing through PackageKit. It takes no package names from its
+caller. `nexus-game` is a plain command without rights of its own: a missing tool
+never stops the game. The image has the `i386` architecture enabled but no
+`i386` package. See [decision 0008](decisions/0008-gaming.md).
+
 ## What exists now
 
 - `Nexus.UI`, the shared QML design module
@@ -102,6 +119,7 @@ that runs as root is `nexus-recoveryd`, for system snapshots
 - a test that boots the ISO in QEMU with BIOS and UEFI
 - the system services, their two Debian packages, and `Nexus.System`, the QML
   module that shows them
+- the checks and tools for games, not yet tried on real graphics
 - the development container, scripts, checks, tests and CI
 
 Everything else in this document is a plan.

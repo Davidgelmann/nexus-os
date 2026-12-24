@@ -498,6 +498,7 @@ dependencies = [
 name = "nexus-core"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -516,6 +517,7 @@ dependencies = [
  "nexus-bluetooth",
  "nexus-core",
  "nexus-flatpak",
+ "nexus-gaming",
  "nexus-hardware",
  "nexus-network",
  "nexus-power",
@@ -546,6 +548,19 @@ dependencies = [
 [[package]]
 name = "nexus-game"
 version = "0.1.0"
+
+[[package]]
+name = "nexus-gaming"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "nexus-core",
+ "nexus-hardware",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "zbus",
+]
 
 [[package]]
 name = "nexus-hardware"

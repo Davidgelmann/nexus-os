@@ -81,7 +81,7 @@ Column {
 
 | Member | Meaning |
 | --- | --- |
-| `service` | `Hardware`, `Power`, `Network`, `Bluetooth`, `Audio`, `Updates`, `Flatpak` or `Recovery` |
+| `service` | `Hardware`, `Power`, `Network`, `Bluetooth`, `Audio`, `Updates`, `Flatpak`, `Gaming` or `Recovery` |
 | `ready` | The service runs and all properties are loaded |
 | `values` | One entry for each D-Bus property, read-only. Empty values (`false`, `0`, `""`, `[]`, `{}`) while not ready. Copy a list before sorting it |
 | `set(name, value, callback)` | Changes a property. `callback(error)` is optional |

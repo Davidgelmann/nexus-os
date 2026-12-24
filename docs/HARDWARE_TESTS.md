@@ -8,14 +8,20 @@ person with a real computer. **Nobody has worked through it yet.**
 
 - Use a spare computer, or one with a complete backup. Some steps change drivers
   and packages, suspend the computer or restart it.
-- There is no NEXUS OS image yet. Install Kubuntu or Ubuntu 26.04, then build the
-  packages (see [BUILDING.md](BUILDING.md)) and install them:
+- There is no NEXUS OS image to download, but you can
+  [build one](BUILDING.md#the-bootable-image). Read
+  [INSTALLATION.md](INSTALLATION.md#rules-for-testing) before you start it on a
+  real computer. The live session is enough for sections 1 to 6, except for
+  drivers and restarts. Everything else needs an installed system.
+- Without the image, install Kubuntu or Ubuntu 26.04, then build the packages
+  (see [BUILDING.md](BUILDING.md)) and install them:
 
   ```sh
   sudo apt install ./build/packages/nexus-services_*.deb ./build/packages/nexus-recovery_*.deb
   ```
 
-  Log out and in again.
+  Log out and in again. The defaults of NEXUS OS for games are then missing, so
+  say in the result sheet which way you chose.
 - Work in a terminal of the graphical session, not over SSH, so that password
   windows can appear.
 - The snapshot tests need the disk layout of the NEXUS OS installer. Skip them on
@@ -188,6 +194,46 @@ rcall() { busctl --system --timeout=600 call $R /io/github/davidgelmann/NexusRec
       restart: the system works again.
 - [ ] The same on a computer with BIOS, with an encrypted disk, and with Secure
       Boot.
+
+## 10. Games
+
+[GAMING.md](GAMING.md) explains the terms. Do section 2 first, because games need
+the right graphics driver. Steam needs an installed system and an account.
+
+Checks and installation:
+
+- [ ] `call Gaming Refresh`, then `get Gaming Available` is true and `get Gaming
+      Checks` lists ten checks. Open the Gaming page in the Control Center: it
+      says the same.
+- [ ] `get Gaming Graphics`: every graphics chip is there with its driver. Compare
+      `vulkan` with `vulkaninfo --summary`. `software` is false.
+- [ ] NVIDIA before the driver is installed: the check `graphics-driver` says
+      `advice` and `install-driver`. After the driver and a restart it is `good`.
+- [ ] `ls -l /dev/ntsync` shows the device, and the check `ntsync` is `good`.
+- [ ] `dpkg --print-foreign-architectures` says `i386`.
+- [ ] `call Gaming ListMissing`, then `call Gaming Install`. A password window
+      appears, `watch_` shows progress, and the job ends with success. No package
+      was removed: look at the end of `/var/log/apt/history.log`.
+- [ ] `call Gaming ListMissing` is empty now, and `get Gaming Steam` says
+      `package`. NVIDIA only: `dpkg-query -W 'libnvidia-gl-*'` shows the same
+      version for `amd64` and `i386`.
+- [ ] Refuse the password window once: the job ends with an error, and
+      nothing was installed.
+- [ ] Update the NVIDIA driver without a restart: a check asks for the restart.
+
+Steam:
+
+- [ ] Steam starts from the Gaming page, downloads itself and shows the login.
+- [ ] A Linux game starts, with sound.
+- [ ] A Windows game with 64 bits starts with Proton.
+- [ ] A 32-bit Windows game starts, for example an old one with Direct3D 9.
+- [ ] While a Windows game runs, `sudo lsof /dev/ntsync` lists it.
+- [ ] A controller works with a cable and with Bluetooth.
+- [ ] Suspend and wake with a game open: it continues.
+- [ ] With Secure Boot on, everything above still works.
+
+@@NG@@
+Fill in a [test sheet](GAMING.md#nexus-test-sheet) for each game.
 
 ## Coverage wanted
 

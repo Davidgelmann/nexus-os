@@ -26,6 +26,18 @@ inline QVariantMap driver(const char *package, bool recommended, bool free)
             {u"installed"_s, false}};
 }
 
+inline QVariantMap graphicsCard(const char *vendor, const char *model, const char *driver, const char *driverVersion,
+                                const char *vulkan, bool software)
+{
+    return {{u"id"_s, QString::fromLatin1(model)},
+            {u"vendor"_s, QString::fromLatin1(vendor)},
+            {u"model"_s, QString::fromLatin1(model)},
+            {u"driver"_s, QString::fromLatin1(driver)},
+            {u"driverVersion"_s, QString::fromLatin1(driverVersion)},
+            {u"vulkan"_s, QString::fromLatin1(vulkan)},
+            {u"software"_s, software}};
+}
+
 /// The real window against stand-ins for the services.
 class ControlCenterTest : public QObject
 {
@@ -121,6 +133,25 @@ protected:
             device("other", "AMD", "Host bridge", "", "pci"),
         };
         m_hardware.drivers = {driver("nvidia-driver-580", true, false), driver("nvidia-driver-580-open", false, true)};
+        m_gaming.steam = {{u"installed"_s, false}, {u"source"_s, QString()}, {u"desktopId"_s, QString()}};
+        m_gaming.graphics = {
+            graphicsCard("NVIDIA", "GeForce RTX 4060", "nvidia", "580.126.09", "1.4.312", false),
+            graphicsCard("AMD", "Radeon 780M Graphics", "amdgpu", "Mesa 26.2.4", "1.4.335", false),
+        };
+        m_gaming.checks = {
+            MockGaming::check(u"graphics-driver"_s, u"good"_s),
+            MockGaming::check(u"vulkan"_s, u"good"_s),
+            MockGaming::check(u"vulkan-32bit"_s, u"problem"_s, u"install"_s),
+            MockGaming::check(u"architecture-32bit"_s, u"good"_s),
+            MockGaming::check(u"steam"_s, u"problem"_s, u"install"_s),
+            MockGaming::check(u"controllers"_s, u"advice"_s, u"install"_s),
+            MockGaming::check(u"gamemode"_s, u"advice"_s, u"install"_s),
+            MockGaming::check(u"overlay"_s, u"advice"_s, u"install"_s),
+            MockGaming::check(u"ntsync"_s, u"unknown"_s),
+            MockGaming::check(u"memory-maps"_s, u"good"_s),
+        };
+        m_gaming.missing = {u"steam-installer"_s,        u"steam-devices"_s, u"gamemode"_s, u"mangohud"_s,
+                            u"libnvidia-gl-580:i386"_s, u"mesa-vulkan-drivers:i386"_s};
         m_updates.updates = {{{u"id"_s, u"a"_s}}, {{u"id"_s, u"b"_s}}, {{u"id"_s, u"c"_s}}};
         m_updates.rebootRequired = true;
         m_recovery.snapshots = {
@@ -128,6 +159,7 @@ protected:
             MockRecovery::snapshot(u"s1"_s, u"manual"_s, u"Fresh installation"_s, 1788000000),
         };
         QVERIFY(m_bus.publish(m_nexus, u"/io/github/davidgelmann/Nexus1/Hardware"_s, &m_hardware));
+        QVERIFY(m_bus.publish(m_nexus, u"/io/github/davidgelmann/Nexus1/Gaming"_s, &m_gaming));
         QVERIFY(m_bus.publish(m_nexus, u"/io/github/davidgelmann/Nexus1/Updates"_s, &m_updates));
         QVERIFY(m_bus.publish(m_nexus, u"/io/github/davidgelmann/NexusRecovery1"_s, &m_recovery));
         QVERIFY(m_bus.publish(m_nexus, u"/org/freedesktop/UDisks2"_s, &m_disks));
@@ -142,6 +174,8 @@ protected:
     QDBusConnection m_nexus = m_bus.connection(u"nexus"_s);
     MockHardware m_hardware{m_nexus, u"/io/github/davidgelmann/Nexus1/Hardware"_s,
                             u"io.github.davidgelmann.Nexus1.Hardware"_s};
+    MockGaming m_gaming{m_nexus, u"/io/github/davidgelmann/Nexus1/Gaming"_s,
+                        u"io.github.davidgelmann.Nexus1.Gaming"_s};
     MockUpdates m_updates{m_nexus, u"/io/github/davidgelmann/Nexus1/Updates"_s,
                           u"io.github.davidgelmann.Nexus1.Updates"_s};
     MockRecovery m_recovery{m_nexus, u"/io/github/davidgelmann/NexusRecovery1"_s,

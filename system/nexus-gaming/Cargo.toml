@@ -1,0 +1,24 @@
+[package]
+name = "nexus-gaming"
+description = "Whether this computer is ready for Steam and Proton"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nexus-core.workspace = true
+nexus-hardware = { path = "../nexus-hardware" }
+tokio.workspace = true
+tracing.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+nexus-core = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

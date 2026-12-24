@@ -48,9 +48,23 @@ The boot test uses 4 GB of memory.
 | --- | --- | --- |
 | CPU | 64-bit x86, 2 cores | 4 cores |
 | Memory | 4 GB | 8 GB, 16 GB for games |
-| Storage | 25 GB | 60 GB SSD |
-| Graphics | OpenGL 3.3 | Vulkan 1.3 for Proton |
+| Storage | 25 GB | 60 GB SSD, and room for games: one large game can take 100 GB |
+| Graphics | OpenGL 3.3 | For Windows games: Vulkan 1.3, better 1.4 |
 | Firmware | UEFI or BIOS | UEFI with Secure Boot |
+
+### Graphics for games
+
+| Graphics | Driver | What you do |
+| --- | --- | --- |
+| AMD, Intel | In the image | Nothing |
+| NVIDIA GTX 16, RTX 20 and newer | NVIDIA, open kernel modules | Install it once after the installation |
+| NVIDIA GTX 750 to GTX 10 | NVIDIA 580, the last one for these cards | The same |
+| Older NVIDIA | Nouveau, in the image | Desktop only, not suited to Windows games |
+
+The image has no NVIDIA driver. Until you install it, the desktop can be slow. If the
+screen stays black, start with "safe graphics".
+[GAMING.md](GAMING.md#set-up) has the steps, and
+[decision 0008](decisions/0008-gaming.md) the reasons.
 
 ## What the installer will do
 

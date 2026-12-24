@@ -1,0 +1,15 @@
+// GameMode asks polkit before it changes the processor's governor or the split
+// lock mitigation. Ubuntu allows that to the group "gamemode" only, which is
+// empty, and refuses everybody else without a question. This allows both to the
+// person who sits at the computer.
+//
+// Members of the group could also change the clocks of the graphics card, switch
+// processor cores off and raise priorities. That stays with the group.
+polkit.addRule(function (action, subject) {
+    if ((action.id == "com.feralinteractive.GameMode.governor-helper" ||
+         action.id == "com.feralinteractive.GameMode.procsys-helper") &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

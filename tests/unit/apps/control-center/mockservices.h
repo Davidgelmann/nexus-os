@@ -108,6 +108,110 @@ Q_SIGNALS:
     void JobFinished(const QString &job, bool success, const QString &error, const QString &message);
 };
 
+class MockGaming : public MockService
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "io.github.davidgelmann.Nexus1.Gaming")
+    Q_PROPERTY(bool Available MEMBER available)
+    Q_PROPERTY(QVariantMap Steam MEMBER steam)
+    Q_PROPERTY(MockList Graphics MEMBER graphics)
+    Q_PROPERTY(MockList Checks MEMBER checks)
+    Q_PROPERTY(MockList Jobs MEMBER jobs)
+
+public:
+    using MockService::MockService;
+
+    bool available = true;
+    QVariantMap steam;
+    MockList graphics;
+    MockList checks;
+    MockList jobs;
+    QStringList missing;
+    int refreshes = 0;
+    int installs = 0;
+    /// Every job has a name of its own.
+    int jobCount = 0;
+
+    static QVariantMap check(const QString &id, const QString &state, const QString &action = {},
+                             const QString &message = QStringLiteral("A sentence of the service."))
+    {
+        return {{QStringLiteral("id"), id},
+                {QStringLiteral("state"), state},
+                {QStringLiteral("message"), message},
+                {QStringLiteral("action"), action}};
+    }
+
+    void setAvailable(bool value)
+    {
+        available = value;
+        announce(QStringLiteral("Available"), available);
+    }
+
+    void setSteam(bool installed, const QString &desktopId)
+    {
+        steam = {{QStringLiteral("installed"), installed},
+                 {QStringLiteral("source"), installed ? QStringLiteral("package") : QString()},
+                 {QStringLiteral("desktopId"), desktopId}};
+        announce(QStringLiteral("Steam"), steam);
+    }
+
+    void setChecks(const MockList &value)
+    {
+        checks = value;
+        announce(QStringLiteral("Checks"), QVariant::fromValue(checks));
+    }
+
+    QString startJob()
+    {
+        const QString id = QStringLiteral("gaming%1").arg(++jobCount);
+        setJob(id, true);
+        return id;
+    }
+
+    void setJob(const QString &id, bool cancellable)
+    {
+        jobs = {{{QStringLiteral("id"), id},
+                 {QStringLiteral("kind"), QStringLiteral("install")},
+                 {QStringLiteral("cancellable"), cancellable},
+                 {QStringLiteral("fraction"), 0.4},
+                 {QStringLiteral("stage"), QStringLiteral("Downloading packages")}}};
+        announce(QStringLiteral("Jobs"), QVariant::fromValue(jobs));
+        Q_EMIT JobProgress(id, 0.4, QStringLiteral("Downloading packages"));
+    }
+
+    /// The signal leaves before the list is empty, as a page must expect.
+    void finish(const QString &error)
+    {
+        const QString id = jobs.first()[QStringLiteral("id")].toString();
+        Q_EMIT JobFinished(id, error.isEmpty(), error, error.isEmpty() ? QString() : QStringLiteral("details"));
+        jobs.clear();
+        announce(QStringLiteral("Jobs"), QVariant::fromValue(jobs));
+    }
+
+public Q_SLOTS:
+    void Refresh()
+    {
+        ++refreshes;
+        fail();
+    }
+    QStringList ListMissing() { return fail() ? QStringList() : missing; }
+    QString Install()
+    {
+        ++installs;
+        return fail() ? QString() : startJob();
+    }
+    void CancelJob(const QString &job)
+    {
+        if (!fail() && !jobs.isEmpty() && jobs.first()[QStringLiteral("id")] == job) {
+            finish(QStringLiteral("io.github.davidgelmann.Nexus1.Error.Cancelled"));
+        }
+    }
+
+Q_SIGNALS:
+    void JobProgress(const QString &job, double fraction, const QString &stage);
+    void JobFinished(const QString &job, bool success, const QString &error, const QString &message);
+};
+
 class MockUpdates : public MockService
 {
     Q_OBJECT

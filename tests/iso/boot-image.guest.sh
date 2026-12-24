@@ -234,6 +234,8 @@ section storage limited lsblk --json --bytes --output NAME,TYPE,SIZE,FSTYPE,LABE
 section mounts limited findmnt --json --output TARGET,SOURCE,FSTYPE
 section pci limited lspci -k
 section modules cat /proc/modules
+section architectures limited dpkg --print-foreign-architectures
+section ntsync limited stat -c '%F %a' /dev/ntsync
 section kernel-errors limited journalctl -q -b -k -p err -o short-monotonic --no-pager
 section journal-errors limited journalctl -q -b -p err -n 200 -o short-monotonic --no-pager
 section processes limited ps -eo pid,ppid,user,stat,rss,etimes,comm

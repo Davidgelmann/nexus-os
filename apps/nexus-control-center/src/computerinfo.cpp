@@ -2,6 +2,7 @@
 
 #include "systemsample.h"
 
+#include <QFileInfo>
 #include <QStringList>
 #include <QSysInfo>
 
@@ -52,4 +53,10 @@ QString ComputerInfo::system()
 QString ComputerInfo::kernel()
 {
     return QSysInfo::kernelVersion();
+}
+
+bool ComputerInfo::isLive()
+{
+    // Casper, which starts the live image, leaves this folder.
+    return QFileInfo(u"/run/casper"_s).isDir();
 }

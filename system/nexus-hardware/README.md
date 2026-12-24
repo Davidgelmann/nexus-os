@@ -15,7 +15,6 @@ Shows what is in this computer and installs extra drivers. It offers
 | `devices.rs` | PCI and USB devices, and what the kernel made of them, from `/sys` |
 | `names.rs` | Names from the `pci.ids` database |
 | `drivers.rs` | Runs `ubuntu-drivers` and reads its output |
-| `packagekit.rs` | Installs packages in a PackageKit transaction |
 
 - `start` reads the files at once. systemd-hostnamed and `systemd-detect-virt`
   follow in the background. Without them the values from `/sys` stay.
@@ -32,6 +31,7 @@ Shows what is in this computer and installs extra drivers. It offers
   `InvalidArgument` if not.
 - If only DKMS modules exist and Secure Boot is on, the job fails with an
   explanation. The kernel would not load such modules without a new key.
+- `nexus-core` runs the PackageKit transaction, also for `nexus-gaming`.
 - PackageKit gets the flag "only trusted", which rejects unsigned packages, and
   the hint `interactive=true`. Without the hint it never asks for a password.
 - PackageKit's apt backend reports some failures as success. So the packages

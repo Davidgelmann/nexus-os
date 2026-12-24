@@ -42,6 +42,7 @@ async fn run() -> Result<()> {
         nexus_audio,
         nexus_bluetooth,
         nexus_flatpak,
+        nexus_gaming,
         nexus_hardware,
         nexus_network,
         nexus_power,

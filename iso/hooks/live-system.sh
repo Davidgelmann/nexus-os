@@ -25,6 +25,11 @@ while IFS= read -r -d '' file; do
     install -D -m "$mode" -- "$REPO_ROOT/iso/includes/$file" "$root/$file"
 done < <(cd -- "$REPO_ROOT/iso/includes" && find . -type f -printf '%P\0' | sort -z)
 
+# Steam and many games are 32-bit programs. This is the last step that could
+# install packages, so none of them comes from i386. The installer copies this
+# system, so installed ones have the architecture too.
+chroot "$root" dpkg --add-architecture i386
+
 # Drop the snapshot, which only the build uses, and everything downloaded from it.
 rm -f -- "$root/etc/apt/sources.list"
 rm -rf -- "$root"/var/lib/apt/lists/* "$root"/var/cache/apt/{*.bin,archives/*.deb}

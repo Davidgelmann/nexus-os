@@ -1,9 +1,8 @@
 //! Hardware inventory and extra drivers.
 
-mod devices;
+pub mod devices;
 mod drivers;
 mod names;
-mod packagekit;
 mod service;
 mod summary;
 

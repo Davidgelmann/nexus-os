@@ -1,4 +1,4 @@
-foreach(test tst_controlcenterpictures tst_controlcenterwindow)
+foreach(test tst_controlcentergaming tst_controlcenterpictures tst_controlcenterwindow)
     nexus_add_app_test(${test} control-center
         SOURCES controlcentertest.h mockdisks.h mockservices.h
         LIBRARIES Qt6::DBus

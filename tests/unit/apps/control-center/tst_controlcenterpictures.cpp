@@ -52,6 +52,7 @@ private Q_SLOTS:
         for (const auto &[page, sign] : {std::pair{"overview", u"3 updates are waiting."_s},
                                          {"storage", u"Samsung SSD 990 PRO"_s},
                                          {"hardware", u"NVIDIA GeForce RTX 4060"_s},
+                                         {"gaming", u"A few things are missing"_s},
                                          {"recovery", u"Fresh installation"_s}}) {
             open(page);
             QTRY_VERIFY(apptest::findByText(m_window, sign) != nullptr);
@@ -84,7 +85,7 @@ private Q_SLOTS:
         constexpr int dark = 2;
         for (const auto &[value, mode] : {std::pair{light, u"light"_s}, {dark, u"dark"_s}}) {
             theme->setProperty("mode", value);
-            for (const char *page : {"overview", "performance", "processes", "storage", "hardware", "recovery"}) {
+            for (const char *page : {"overview", "performance", "processes", "storage", "hardware", "gaming", "recovery"}) {
                 open(page);
                 QTest::qWait(100);
                 QVERIFY(apptest::savePicture(m_window, QStringLiteral(SCREENSHOT_DIR),

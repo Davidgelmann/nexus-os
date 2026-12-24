@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use nexus_core::jobs::{Event, Job, Jobs, finished_arguments};
-use nexus_core::{Context, Dict, Error, Result, bus};
+use nexus_core::packagekit::{self, is_package_name};
+use nexus_core::{Context, Dict, Error, Result, bus, process};
 use tokio::sync::mpsc::UnboundedReceiver;
 use zbus::Connection;
 use zbus::object_server::SignalEmitter;
 
 use crate::devices::{self, Device};
 use crate::drivers::{self, Driver};
-use crate::packagekit;
 use crate::summary::{HostnameProxy, Summary};
 
 /// Changes that come this close together cause one update.
@@ -120,7 +120,7 @@ async fn read_files(sources: Sources) -> Result<Inventory> {
 async fn virtualization(tool: &Path) -> String {
     let arguments: [&str; 0] = [];
     // It prints "none" and fails on real hardware.
-    match drivers::output(tool, &arguments).await {
+    match process::output(tool, &arguments, drivers::TIMEOUT).await {
         Ok(output) => match String::from_utf8_lossy(&output.stdout).trim() {
             "none" => String::new(),
             name => name.to_owned(),
@@ -273,9 +273,15 @@ impl Hardware {
             drivers::kernel_modules(&sources.ubuntu_drivers, &sources.sys, &package).await?
         };
         let packages: Vec<_> = modules.into_iter().chain([package]).collect();
-        packagekit::install(&self.shared.system, &packages, |fraction, stage| {
-            job.progress(fraction, stage);
-        })
+        let cancel = job.cancel_token();
+        packagekit::install(
+            &self.shared.system,
+            &packages,
+            &cancel,
+            |fraction, stage| {
+                job.progress(fraction, stage);
+            },
+        )
         .await
     }
 }
@@ -311,7 +317,7 @@ impl Hardware {
         package: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<String> {
-        if !drivers::is_package_name(&package) {
+        if !is_package_name(&package) {
             return Err(Error::InvalidArgument("this is no package name".into()));
         }
         // The answer has to come at once. If the tool has not run yet or runs

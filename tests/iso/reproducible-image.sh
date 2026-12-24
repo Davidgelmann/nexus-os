@@ -79,6 +79,12 @@ for value in "$marker" "$work_dir"; do
         problem "the image contains the build host's value $value"
     fi
 done
+[[ "$(<"$system/var/lib/dpkg/arch")" == $'amd64\ni386' ]] || problem "i386 is not enabled"
+# The manifest names the architecture only of packages that can have several.
+if grep -q ':i386' "$work_dir/unpacked/iso/casper/filesystem.manifest" ||
+    grep -qx 'Architecture: i386' "$system/var/lib/dpkg/status"; then
+    problem "the image contains i386 packages"
+fi
 if grep -rqE 'snapshot\.ubuntu\.com|trusted=yes' "$system/etc/apt"; then
     problem "the image still uses the APT sources of the build"
 fi

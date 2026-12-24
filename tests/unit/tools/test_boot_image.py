@@ -91,6 +91,8 @@ def healthy():
         "storage": json.dumps(
             {"blockdevices": [{"name": "sda", "type": "disk", "size": 9, "children": [{"name": "sda1"}]}]}
         ),
+        "architectures": "i386",
+        "ntsync": "character special file 666",
         "kernel-errors": "",
     }
 
@@ -208,10 +210,15 @@ class Verdict(unittest.TestCase):
             "crashes": {"crashes": "journal nexus-panel[9]: segfault at 0"},
             "NEXUS OS": {"os-release": "ID=ubuntu"},
             "user units": {"user-failed-units": "x.service loaded failed failed X"},
+            "i386 enabled": {"architectures": ""},
+            "ntsync loaded": {"ntsync": ""},
         }
         for name, change in cases.items():
             with self.subTest(name):
                 self.assertEqual(verdict(change)[0], {name})
+
+    def test_ntsync_that_only_root_can_open(self):
+        self.assertEqual(verdict({"ntsync": "character special file 600"})[0], {"ntsync loaded"})
 
     def test_unknown_restarts(self):
         self.assertEqual(verdict({"user-restarts": ""})[0], set(boot.DESKTOP))

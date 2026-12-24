@@ -159,6 +159,8 @@ NexusPage {
 
     Connections {
         target: AppLauncher
+        // Other pages start programs too.
+        enabled: root.visible
 
         // Installed, but it does not start.
         function onFailed(message: string): void {

@@ -61,7 +61,7 @@ async fn offers_every_interface_of_the_contract() {
         assert_contract(&client, SERVICE, &format!("{ROOT_PATH}/{object}"), &xml).await;
         checked += 1;
     }
-    assert!(checked >= 7, "only {checked} interfaces were found");
+    assert!(checked >= 8, "only {checked} interfaces were found");
 }
 
 #[tokio::test]

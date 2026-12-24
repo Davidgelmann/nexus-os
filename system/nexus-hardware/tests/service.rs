@@ -12,9 +12,10 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use nexus_core::testing::packagekit::{FakePackageKit, Install};
 use nexus_core::testing::{Process, TestBuses, assert_contract, eventually, wait_for_name};
 use nexus_core::{Context, Dict};
-use support::{FakeHostname, FakePackageKit, Install, Tree};
+use support::{FakeHostname, Tree};
 
 const SERVICE: &str = nexus_core::bus::SERVICE;
 const PATH: &str = "/io/github/davidgelmann/Nexus1/Hardware";

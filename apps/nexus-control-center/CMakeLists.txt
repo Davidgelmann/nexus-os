@@ -1,7 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Concurrent DBus)
 find_package(KF6 REQUIRED COMPONENTS KIO)
 
-set_source_files_properties(qml/Format.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Format.qml qml/GamingChecks.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 nexus_add_application(NAME control-center MODULE ControlCenter
     SOURCES
@@ -31,7 +31,10 @@ nexus_add_application(NAME control-center MODULE ControlCenter
         src/systemsample.h
     QML_FILES
         qml/CardHeader.qml
+        qml/CopyField.qml
         qml/Format.qml
+        qml/GamingChecks.qml
+        qml/GamingPage.qml
         qml/HardwarePage.qml
         qml/HistoryPlot.qml
         qml/InfoRow.qml

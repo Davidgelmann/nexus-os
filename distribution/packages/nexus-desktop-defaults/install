@@ -16,3 +16,5 @@ distribution/system-config/netplan.yaml usr/lib/netplan/00-nexus-network-manager
 branding/wallpapers/preview-dark.png usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/previews/preview.png
 branding/wallpapers/preview-light.png usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/contents/previews/preview.png
 distribution/system-config/unattended-upgrades.conf etc/apt/apt.conf.d/52nexus-unattended-upgrades
+distribution/system-config/modules-load.conf usr/lib/modules-load.d/nexus-gaming.conf
+distribution/system-config/gamemode.rules usr/share/polkit-1/rules.d/nexus-gamemode.rules

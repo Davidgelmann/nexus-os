@@ -4,16 +4,14 @@
 //! apt knows. It needs no root rights for the two commands used here.
 
 use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::path::Path;
-use std::process::{Output, Stdio};
 use std::time::Duration;
 
-use nexus_core::{Dict, Error, Result, dict};
-use tokio::process::Command;
+use nexus_core::packagekit::is_package_name;
+use nexus_core::{Dict, Error, Result, dict, process};
 
 /// The tool reads the lists of all packages, which takes seconds on a slow disk.
-const TIMEOUT: Duration = Duration::from_secs(120);
+pub const TIMEOUT: Duration = Duration::from_secs(120);
 
 /// A package that makes a device work, or work better.
 #[derive(Clone, Debug, PartialEq)]
@@ -128,7 +126,7 @@ async fn installed(packages: &[&str]) -> Result<HashSet<String>> {
     let mut arguments = vec!["-W", "-f", "${Package} ${db:Status-Status}\n", "--"];
     arguments.extend(packages);
     // It fails when it does not know one of them, but prints the others.
-    let output = output(Path::new("dpkg-query"), &arguments).await?;
+    let output = process::output(Path::new("dpkg-query"), &arguments, TIMEOUT).await?;
     Ok(String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(|line| line.strip_suffix(" installed"))
@@ -181,18 +179,8 @@ fn secure_boot(sys: &Path) -> bool {
     std::fs::read(variable).is_ok_and(|bytes| bytes.get(4) == Some(&1))
 }
 
-/// Whether Debian policy allows this name. It also keeps out options and the
-/// separators of PackageKit's package IDs.
-pub fn is_package_name(name: &str) -> bool {
-    let allowed =
-        |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"+-.".contains(byte);
-    (2..=128).contains(&name.len())
-        && name.as_bytes()[0].is_ascii_alphanumeric()
-        && name.as_bytes().iter().all(allowed)
-}
-
 async fn run(tool: &Path, arguments: &[&str]) -> Result<String> {
-    let output = output(tool, arguments).await?;
+    let output = process::output(tool, arguments, TIMEOUT).await?;
     let errors = String::from_utf8_lossy(&output.stderr);
     if !errors.trim().is_empty() {
         tracing::debug!(tool = %tool.display(), output = errors.trim(), "messages of a tool");
@@ -206,25 +194,6 @@ async fn run(tool: &Path, arguments: &[&str]) -> Result<String> {
         )));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-/// Runs a program without a shell and without input.
-pub async fn output(program: &Path, arguments: &[impl AsRef<OsStr>]) -> Result<Output> {
-    let name = program.display();
-    let output = Command::new(program)
-        .args(arguments)
-        .env("LC_ALL", "C.UTF-8")
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output();
-    match tokio::time::timeout(TIMEOUT, output).await {
-        Err(_) => Err(Error::Failed(format!("{name} took too long"))),
-        Ok(Err(error)) if error.kind() == std::io::ErrorKind::NotFound => {
-            Err(Error::NotAvailable(format!("{name} is not installed")))
-        }
-        Ok(Err(error)) => Err(Error::Failed(format!("cannot run {name}: {error}"))),
-        Ok(Ok(output)) => Ok(output),
-    }
 }
 
 #[cfg(test)]
@@ -283,15 +252,5 @@ mod tests {
         assert_eq!(parse_modules(list, "broadcom-sta-dkms"), Some(None));
         assert_eq!(parse_modules(list, "nvidia-driver-58"), None);
         assert_eq!(parse_modules("", "nvidia-driver-580"), None);
-    }
-
-    #[test]
-    fn checks_package_names() {
-        for good in ["nvidia-driver-580", "g++-15", "libc6"] {
-            assert!(is_package_name(good), "{good}");
-        }
-        for bad in ["", "a", "-y", "a;1;amd64;", "../x", "Name", "a b", "ä1"] {
-            assert!(!is_package_name(bad), "{bad}");
-        }
     }
 }

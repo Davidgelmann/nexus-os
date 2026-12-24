@@ -260,7 +260,7 @@ pub fn text_or_empty(path: &Path) -> String {
 }
 
 /// A number written as `0x8086`, as PCI does.
-fn hex(directory: &Path, file: &str) -> Option<u32> {
+pub fn hex(directory: &Path, file: &str) -> Option<u32> {
     u32::from_str_radix(text(&directory.join(file))?.strip_prefix("0x")?, 16).ok()
 }
 

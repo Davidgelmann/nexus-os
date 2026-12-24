@@ -29,6 +29,8 @@ EXIT_QEMU_FAILED = 8
 # The contract with iso/build.sh. A difference is a finding, not a failure.
 EXPECTED_USER = "nexus"
 EXPECTED_OS_ID = "nexus"
+# Games run as a normal user, so everybody must be able to open it.
+NTSYNC_DEVICE = "character special file 666"
 # The programs of the NEXUS session and the user services that run them.
 DESKTOP = {
     "kwin_wayland": "plasma-kwin_wayland.service",
@@ -274,6 +276,8 @@ def summarise_system(sections):
         "sound_cards": parse_sound_cards(out("sound-cards")),
         "input_devices": parse_input_devices(out("input")),
         "storage": flatten_storage(json_or(out("storage"), {}).get("blockdevices", [])),
+        "foreign_architectures": lines(out("architectures")),
+        "ntsync": out("ntsync").strip(),
         "kernel_errors": lines(out("kernel-errors")),
         "journal_errors": lines(out("journal-errors")),
     }
@@ -343,6 +347,10 @@ def judge(system, screen, firmware, secure_boot=False, emulated=False):
     crashes = system["crashes"]
     check("crashes", not crashes, f"{len(crashes)} records, first: {crashes[0]}" if crashes else "none")
     check("NEXUS OS", system["os_release"].get("ID") == EXPECTED_OS_ID, f"ID={system['os_release'].get('ID')}")
+
+    foreign = system["foreign_architectures"]
+    check("i386 enabled", foreign == ["i386"], ", ".join(foreign) or "no foreign architecture")
+    check("ntsync loaded", system["ntsync"] == NTSYNC_DEVICE, system["ntsync"] or "no /dev/ntsync")
 
     if screen:
         detail = "{width}x{height}, {colours} colours, {share:.1%} of it is {main_colour}".format(

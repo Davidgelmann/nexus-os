@@ -44,6 +44,8 @@ tests, described in [tests/README.md](tests/README.md).
 | [Roadmap](docs/ROADMAP.md) | Eight phases with exit criteria |
 | [Building](docs/BUILDING.md) | Setup, the ISO, virtual machines and troubleshooting |
 | [Installation](docs/INSTALLATION.md) | The live session and the rules for testing |
+| [Gaming](docs/GAMING.md) | Steam, Proton, a list of games and the test sheet |
+| [Hardware tests](docs/HARDWARE_TESTS.md) | Steps for testing on a real computer |
 | [Design system](docs/DESIGN_SYSTEM.md) | Colours, type, spacing and controls |
 | [Decisions](docs/decisions) | Why the main technologies were chosen |
 | [Contributing](CONTRIBUTING.md) | Workflow and code rules |

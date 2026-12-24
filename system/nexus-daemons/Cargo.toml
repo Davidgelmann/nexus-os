@@ -20,6 +20,7 @@ nexus-audio = { path = "../nexus-audio" }
 nexus-bluetooth = { path = "../nexus-bluetooth" }
 nexus-core.workspace = true
 nexus-flatpak = { path = "../nexus-flatpak" }
+nexus-gaming = { path = "../nexus-gaming" }
 nexus-hardware = { path = "../nexus-hardware" }
 nexus-network = { path = "../nexus-network" }
 nexus-power = { path = "../nexus-power" }

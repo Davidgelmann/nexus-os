@@ -15,6 +15,8 @@ class ComputerInfo : public QObject
     Q_PROPERTY(QString model READ model CONSTANT)
     Q_PROPERTY(QString system READ system CONSTANT)
     Q_PROPERTY(QString kernel READ kernel CONSTANT)
+    /// Whether the system runs from the installation medium.
+    Q_PROPERTY(bool live READ isLive CONSTANT)
 
 public:
     using QObject::QObject;
@@ -23,6 +25,7 @@ public:
     [[nodiscard]] static QString model();
     [[nodiscard]] static QString system();
     [[nodiscard]] static QString kernel();
+    [[nodiscard]] static bool isLive();
 };
 
 /// Joins maker and model from the firmware. Placeholders that makers forget to

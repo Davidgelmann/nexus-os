@@ -16,6 +16,7 @@ workspace = true
 testing = ["dep:zbus_xml", "dep:tempfile"]
 
 [dependencies]
+futures-util.workspace = true
 tempfile = { workspace = true, optional = true }
 tokio.workspace = true
 tokio-util.workspace = true

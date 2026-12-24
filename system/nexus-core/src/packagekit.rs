@@ -4,13 +4,15 @@
 //! with `Finished`. The numbers here are positions in the enumerations of
 //! PackageKit's `pk-enum.h`. Flags and filters are bit fields of `1 << position`.
 
+use std::num::NonZeroUsize;
+
 use futures_util::StreamExt;
-use nexus_core::{Dict, Error, Result};
+use tokio_util::sync::CancellationToken;
 use zbus::fdo::DBusProxy;
 use zbus::names::{OwnedUniqueName, UniqueName};
 use zbus::{Connection, MatchRule, Message, MessageStream, OwnedObjectPath};
 
-use crate::drivers::is_package_name;
+use crate::{Dict, Error, Result};
 
 const NAME: &str = "org.freedesktop.PackageKit";
 const TRANSACTION: &str = "org.freedesktop.PackageKit.Transaction";
@@ -18,6 +20,11 @@ const TRANSACTION: &str = "org.freedesktop.PackageKit.Transaction";
 /// Rejects packages without a valid signature, also for administrators.
 /// PackageKit then asks for the "install signed package" authorization.
 const ONLY_TRUSTED: u64 = 1 << 1;
+/// Signals that may wait while the service is busy.
+const QUEUE: Option<NonZeroUsize> = NonZeroUsize::new(1024);
+
+/// All packages, also those for other processor architectures.
+const FILTER_NONE: u64 = 1 << 1;
 /// Leaves out packages for other processor architectures.
 const FILTER_ARCH: u64 = 1 << 18;
 
@@ -42,11 +49,12 @@ trait Transaction {
     fn resolve(&self, filter: u64, packages: &[String]) -> zbus::Result<()>;
     #[zbus(allow_interactive_auth)]
     fn install_packages(&self, flags: u64, package_ids: &[String]) -> zbus::Result<()>;
+    fn cancel(&self) -> zbus::Result<()>;
 }
 
 /// What a transaction does.
 enum Action<'a> {
-    Resolve(&'a [String]),
+    Resolve { filter: u64, names: &'a [String] },
     Install(&'a [String]),
 }
 
@@ -57,23 +65,47 @@ struct Found {
     id: String,
 }
 
+/// Whether Debian policy allows this name. It also keeps out options and the
+/// separators of PackageKit's package IDs.
+pub fn is_package_name(name: &str) -> bool {
+    let allowed =
+        |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"+-.".contains(byte);
+    (2..=128).contains(&name.len())
+        && name.as_bytes()[0].is_ascii_alphanumeric()
+        && name.as_bytes().iter().all(allowed)
+}
+
+/// Splits `name:architecture`. Without an architecture it is that of the system.
+fn split(package: &str) -> (&str, Option<&str>) {
+    match package.split_once(':') {
+        Some((name, architecture)) => (name, Some(architecture)),
+        None => (package, None),
+    }
+}
+
 /// Installs the packages with everything they depend on, in one transaction.
-/// Packages that are installed already stay as they are.
+/// Packages that are installed already stay as they are. A name can carry its
+/// architecture, such as `libvulkan1:i386`. After a cancellation this waits
+/// until PackageKit allows it: stopping dpkg halfway would leave a broken
+/// system.
 pub async fn install(
     system: &Connection,
     packages: &[String],
+    cancel: &CancellationToken,
     mut progress: impl FnMut(f64, &str),
 ) -> Result<()> {
     progress(-1.0, "preparing");
-    let found = run(system, Action::Resolve(packages), &mut |_, _| {}).await?;
-    let ids = select(packages, &found)?;
+    let ids = missing(system, packages, cancel).await?;
     if ids.is_empty() {
         return Ok(());
     }
-    run(system, Action::Install(&ids), &mut progress).await?;
+    run(system, Action::Install(&ids), cancel, &mut progress).await?;
     // The apt backend reports some of its failures as success, so look again.
-    let found = run(system, Action::Resolve(packages), &mut |_, _| {}).await?;
-    if select(packages, &found)?.is_empty() {
+    // The packages are there now, so a cancellation comes too late.
+    if missing(system, packages, &CancellationToken::new())
+        .await?
+        .is_empty()
+    {
         Ok(())
     } else {
         Err(Error::Failed(
@@ -83,14 +115,47 @@ pub async fn install(
 }
 
 /// The IDs of the packages that still have to be installed.
+async fn missing(
+    system: &Connection,
+    packages: &[String],
+    cancel: &CancellationToken,
+) -> Result<Vec<String>> {
+    // The filter would also leave out what names a foreign architecture, and
+    // without it a plain name finds the packages of every architecture.
+    let (foreign, native): (Vec<_>, Vec<_>) = packages
+        .iter()
+        .cloned()
+        .partition(|package| split(package).1.is_some());
+    let mut ids = Vec::new();
+    for (filter, names) in [(FILTER_ARCH, &native), (FILTER_NONE, &foreign)] {
+        if names.is_empty() {
+            continue;
+        }
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let action = Action::Resolve { filter, names };
+        let found = run(system, action, cancel, &mut |_, _| {}).await?;
+        ids.extend(select(names, &found)?);
+    }
+    if cancel.is_cancelled() {
+        return Err(cancelled());
+    }
+    Ok(ids)
+}
+
 fn select(packages: &[String], found: &[Found]) -> Result<Vec<String>> {
     let mut ids = Vec::new();
     for package in packages {
-        // An ID is `name;version;architecture;origin`.
+        let (name, architecture) = split(package);
         let with = |info| {
-            found
-                .iter()
-                .find(|found| found.info == info && found.id.split(';').next() == Some(package))
+            found.iter().find(|found| {
+                // An ID is `name;version;architecture;origin`.
+                let mut parts = found.id.split(';');
+                found.info == info
+                    && parts.next() == Some(name)
+                    && architecture.is_none_or(|wanted| parts.nth(1) == Some(wanted))
+            })
         };
         if with(INFO_INSTALLED).is_some() {
             continue;
@@ -106,6 +171,7 @@ fn select(packages: &[String], found: &[Found]) -> Result<Vec<String>> {
 async fn run(
     system: &Connection,
     action: Action<'_>,
+    cancel: &CancellationToken,
     progress: &mut impl FnMut(f64, &str),
 ) -> Result<Vec<Found>> {
     let path = PackageKitProxy::new(system)
@@ -128,7 +194,7 @@ async fn run(
         .path(path.clone())
         .build()
         .map_err(internal)?;
-    let mut signals = MessageStream::for_match_rule(rule, system, None)
+    let mut signals = MessageStream::for_match_rule(rule, system, QUEUE)
         .await
         .map_err(from_packagekit)?;
     let mut gone = bus
@@ -141,7 +207,21 @@ async fn run(
     tokio::pin!(call);
     let mut started = false;
     let mut state = State::default();
+    let mut cancel_accepted = false;
+    // Cancelling was refused, and nothing has changed since.
+    let mut refused = false;
     loop {
+        if started && cancel.is_cancelled() && !cancel_accepted && !refused && state.cancellable() {
+            match transaction.cancel().await {
+                Ok(()) => cancel_accepted = true,
+                // It ends just now, or PackageKit does something that it must
+                // not stop. Ask again when it reports a change.
+                Err(error) => {
+                    tracing::debug!(%error, "PackageKit did not cancel");
+                    refused = true;
+                }
+            }
+        }
         tokio::select! {
             // Signals can come before the reply, so both are read at once.
             result = &mut call, if !started => {
@@ -150,11 +230,14 @@ async fn run(
             }
             signal = signals.next() => {
                 let message = signal.ok_or_else(vanished)?.map_err(from_packagekit)?;
+                let before = (state.status, state.busy);
                 if let Some(result) = state.handle(&message, progress) {
                     return result.map(|()| state.found);
                 }
+                refused &= before == (state.status, state.busy);
             }
             _ = gone.next() => return Err(vanished()),
+            () = cancel.cancelled(), if !cancel.is_cancelled() => {}
         }
     }
 }
@@ -186,7 +269,7 @@ async fn start(transaction: &TransactionProxy<'_>, action: &Action<'_>) -> zbus:
     }
     transaction.set_hints(&hints).await?;
     match action {
-        Action::Resolve(names) => transaction.resolve(FILTER_ARCH, names).await,
+        Action::Resolve { filter, names } => transaction.resolve(*filter, names).await,
         Action::Install(ids) => transaction.install_packages(ONLY_TRUSTED, ids).await,
     }
 }
@@ -204,9 +287,19 @@ struct State {
     error: Option<(u32, String)>,
     fraction: Option<f64>,
     stage: Option<&'static str>,
+    status: u32,
+    /// PackageKit does something that it must not stop.
+    busy: bool,
 }
 
 impl State {
+    /// Whether `Cancel` is safe now. PackageKit 1.3.4 aborts if polkit answers
+    /// after a cancellation, so the first status after a possible password
+    /// dialog has to be there. nexus-update does the same.
+    fn cancellable(&self) -> bool {
+        !self.busy && !matches!(self.status, 0 | 31) // unknown, waiting-for-auth
+    }
+
     /// Takes in one signal. Returns the result once the transaction ended.
     fn handle(
         &mut self,
@@ -248,8 +341,15 @@ impl State {
                     // 101 stands for "unknown".
                     self.fraction = (percentage <= 100).then(|| f64::from(percentage) / 100.0);
                 }
-                if let Some(stage) = number("Status").and_then(stage) {
-                    self.stage = Some(stage);
+                if let Some(status) = number("Status") {
+                    self.status = status;
+                    self.stage = stage(status).or(self.stage);
+                }
+                if let Some(allowed) = changed
+                    .get("AllowCancel")
+                    .and_then(|value| bool::try_from(value).ok())
+                {
+                    self.busy = !allowed;
                 }
                 if let Some(stage) = self.stage {
                     progress(self.fraction.unwrap_or(-1.0), stage);
@@ -289,9 +389,8 @@ impl State {
             (_, 26 | 65 | 67) | (EXIT_CANCELLED_PRIORITY, _) => {
                 Error::Busy(text("another program is changing packages right now"))
             }
-            (EXIT_CANCELLED, _) | (_, 17) => {
-                Error::Cancelled(text("the installation was cancelled"))
-            }
+            // The text only lists the interrupted downloads.
+            (EXIT_CANCELLED, _) | (_, 17) => cancelled(),
             (_, 8) => Error::NotFound(text("the package is not available")),
             (_, 48) => Error::NotAuthorized(text("the request was not authorized")),
             _ => Error::Failed(text(&format!("PackageKit stopped with exit code {exit}"))),
@@ -310,6 +409,10 @@ fn stage(status: u32) -> Option<&'static str> {
         2..=5 | 13..=15 | 27 => "preparing",
         _ => return None,
     })
+}
+
+fn cancelled() -> Error {
+    Error::Cancelled("the installation was cancelled".into())
 }
 
 fn vanished() -> Error {
@@ -361,6 +464,35 @@ mod tests {
     }
 
     #[test]
+    fn selects_the_architecture() {
+        let packages = ["one:i386", "two:i386"].map(str::to_owned);
+        let found = [
+            found(INFO_INSTALLED, "one;1;amd64;installed:ubuntu"),
+            found(INFO_AVAILABLE, "one;1;amd64;ubuntu"),
+            found(INFO_AVAILABLE, "one;1;i386;ubuntu"),
+            found(INFO_INSTALLED, "two;1;i386;installed:ubuntu"),
+        ];
+        assert_eq!(select(&packages, &found).unwrap(), ["one;1;i386;ubuntu"]);
+        assert!(matches!(
+            select(&packages, &found[..2]),
+            Err(Error::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn cancels_only_when_it_is_safe() {
+        let state = |status, busy| State {
+            status,
+            busy,
+            ..State::default()
+        };
+        assert!(!State::default().cancellable(), "nothing is known yet");
+        assert!(!state(31, false).cancellable(), "a password dialog is open");
+        assert!(!state(9, true).cancellable());
+        assert!(state(8, false).cancellable());
+    }
+
+    #[test]
     fn maps_results() {
         let end = |exit, error: Option<(u32, &str)>| {
             State {
@@ -389,5 +521,25 @@ mod tests {
             Err(Error::Cancelled(_))
         ));
         assert!(matches!(end(0, None), Err(Error::Failed(_))));
+    }
+
+    #[test]
+    fn checks_package_names() {
+        for good in ["nvidia-driver-580", "g++-15", "libc6"] {
+            assert!(is_package_name(good), "{good}");
+        }
+        for bad in [
+            "",
+            "a",
+            "-y",
+            "a1:i386",
+            "a;1;amd64;",
+            "../x",
+            "Name",
+            "a b",
+            "ä1",
+        ] {
+            assert!(!is_package_name(bad), "{bad}");
+        }
     }
 }

@@ -40,6 +40,11 @@ SidebarWindow {
             symbol: "computer-symbolic"
         },
         {
+            id: "gaming",
+            label: qsTr("Gaming"),
+            symbol: "input-gamepad-symbolic"
+        },
+        {
             id: "recovery",
             label: qsTr("Recovery"),
             symbol: "backup-symbolic"
@@ -61,6 +66,10 @@ SidebarWindow {
 
     readonly property NexusService hardwareService: NexusService {
         service: "Hardware"
+    }
+
+    readonly property NexusService gamingService: NexusService {
+        service: "Gaming"
     }
 
     readonly property NexusService recoveryService: NexusService {
@@ -95,6 +104,12 @@ SidebarWindow {
     HardwarePage {
         objectName: "hardwarePage"
         hardware: root.hardwareService
+    }
+
+    GamingPage {
+        objectName: "gamingPage"
+        gaming: root.gamingService
+        onPageRequested: page => root.showPage(page)
     }
 
     RecoveryPage {

@@ -113,8 +113,8 @@ private Q_SLOTS:
     {
         const QStringList services = InterfaceDescription::services();
         QCOMPARE(services, QStringList({QStringLiteral("Audio"), QStringLiteral("Bluetooth"), QStringLiteral("Flatpak"),
-                                        QStringLiteral("Hardware"), QStringLiteral("Network"), QStringLiteral("Power"),
-                                        QStringLiteral("Updates"), QStringLiteral("Recovery")}));
+                                        QStringLiteral("Gaming"), QStringLiteral("Hardware"), QStringLiteral("Network"),
+                                        QStringLiteral("Power"), QStringLiteral("Updates"), QStringLiteral("Recovery")}));
         for (const QString &service : services) {
             const auto description = InterfaceDescription::load(service);
             QVERIFY2(description.isValid(), qPrintable(service));

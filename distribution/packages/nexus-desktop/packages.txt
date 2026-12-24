@@ -94,6 +94,8 @@ libegl-mesa0
 libglx-mesa0
 mesa-vulkan-drivers
 va-driver-all
+# "vulkaninfo", which tells whether games can draw.
+vulkan-tools
 
 # Firmware. The kernel package linux-image-generic depends on linux-firmware too,
 # including its data centre and ARM parts, so choosing parts would not help.
