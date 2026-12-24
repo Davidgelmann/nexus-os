@@ -23,7 +23,9 @@ Item {
             if (ready)
                 root.update();
         }
-        onNotified: (name, values) => root.source.receive(name, values)
+        // Not a handler with arguments: Qt 6.10 generates code for it that does
+        // not compile.
+        Component.onCompleted: notified.connect(root.source.notified)
     }
 
     // The service starts on first use. If it does not answer it is missing.

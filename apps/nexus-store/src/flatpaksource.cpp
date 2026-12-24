@@ -399,6 +399,11 @@ int FlatpakSource::jobFor(const QString &remoteId) const
     return -1;
 }
 
+void FlatpakSource::notified(const QString &name, const QJSValue &arguments)
+{
+    receive(name, arguments.toVariant().toList());
+}
+
 void FlatpakSource::receive(const QString &signal, const QVariantList &arguments)
 {
     if (const int job = jobFor(arguments.value(0).toString()); job >= 0) {

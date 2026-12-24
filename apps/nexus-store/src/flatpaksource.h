@@ -2,6 +2,7 @@
 
 #include "sourcebackend.h"
 
+#include <QJSValue>
 #include <QHash>
 #include <QQmlEngine>
 #include <QVariantMap>
@@ -44,6 +45,8 @@ public:
     Q_INVOKABLE void setService(bool answered, const QVariantMap &values);
     /// Answer to callRequested. `error` is the last part of the error's name.
     Q_INVOKABLE void reply(int call, const QVariant &result, const QString &error, const QString &message);
+    /// For NexusService.notified, which hands over a JavaScript array.
+    Q_INVOKABLE void notified(const QString &name, const QJSValue &arguments);
     Q_INVOKABLE void receive(const QString &signal, const QVariantList &arguments);
 
 Q_SIGNALS:

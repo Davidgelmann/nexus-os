@@ -1,6 +1,5 @@
 import QtQuick
 import Nexus.UI
-import Nexus.System
 
 // Slider for a value that a service owns. `edited` is only sent for what the
 // person does, at most every 50 ms and always for the last position. Values
@@ -9,7 +8,7 @@ import Nexus.System
 NexusSlider {
     id: root
 
-    required property NexusService service
+    required property ServiceClient service
     property real serviceValue: 0
 
     readonly property bool held: pressed || settling.running
@@ -75,7 +74,7 @@ NexusSlider {
     Connections {
         target: root.service
 
-        function onFailed(): void {
+        function onRefused(): void {
             settling.stop();
             root.follow();
         }

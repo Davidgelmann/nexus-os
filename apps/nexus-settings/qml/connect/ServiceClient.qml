@@ -9,6 +9,9 @@ NexusService {
     // Shown in a MessageBanner. Empty when nothing is wrong.
     property string error
 
+    // The service did not take a change made with write().
+    signal refused
+
     // The service answers and has the hardware or program it is made for.
     readonly property bool available: ready && values.Available === true
     // Not answering. Starting it on first use takes a moment, so a page says
@@ -71,8 +74,11 @@ NexusService {
 
     function write(property: string, value: var): void {
         error = "";
-        set(property, value);
+        set(property, value, problem => {
+            if (!problem)
+                return;
+            error = describe(qsTr("The change was not applied."), problem.name, problem.message);
+            refused();
+        });
     }
-
-    onFailed: (operation, name, message) => error = describe(qsTr("The change was not applied."), name, message)
 }

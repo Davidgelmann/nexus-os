@@ -2,6 +2,7 @@
 
 #include "jobtracker.h"
 
+#include <QJSValue>
 #include <QObject>
 #include <QQmlEngine>
 #include <QTimer>
@@ -58,6 +59,8 @@ public:
     [[nodiscard]] QString cancelledAction() const { return m_cancelledAction; }
     [[nodiscard]] QString problem() const { return m_problem; }
 
+    /// For NexusService.notified, which hands over a JavaScript array.
+    Q_INVOKABLE void notified(const QString &name, const QJSValue &arguments);
     Q_INVOKABLE void signalReceived(const QString &name, const QVariantList &arguments);
     /// `errorName` is empty if the call worked.
     Q_INVOKABLE void reply(int token, const QVariant &result, const QString &errorName, const QString &errorMessage);

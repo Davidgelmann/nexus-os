@@ -101,6 +101,11 @@ QString ServiceState::jobKind() const
     return job ? normalKind(job->kind) : QString();
 }
 
+void ServiceState::notified(const QString &name, const QJSValue &arguments)
+{
+    signalReceived(name, arguments.toVariant().toList());
+}
+
 void ServiceState::signalReceived(const QString &name, const QVariantList &arguments)
 {
     if (name == "JobProgress"_L1 && arguments.size() >= 3) {

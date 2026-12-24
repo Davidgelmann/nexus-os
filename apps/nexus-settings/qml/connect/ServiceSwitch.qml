@@ -1,13 +1,12 @@
 import QtQuick
 import Nexus.UI
-import Nexus.System
 
 // Switch for a value that a service owns. It moves at once when it is used and
 // goes back if the service does not take the change.
 NexusSwitch {
     id: root
 
-    required property NexusService service
+    required property ServiceClient service
     property bool serviceValue: false
 
     signal edited(bool on)
@@ -37,7 +36,7 @@ NexusSwitch {
     Connections {
         target: root.service
 
-        function onFailed(): void {
+        function onRefused(): void {
             root.follow();
         }
     }

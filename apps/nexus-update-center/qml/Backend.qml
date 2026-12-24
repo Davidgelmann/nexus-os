@@ -34,11 +34,13 @@ QtObject {
 
     readonly property NexusService updatesService: NexusService {
         service: "Updates"
-        onNotified: (name, args) => root.system.signalReceived(name, args)
+        // Not a handler with arguments: Qt 6.10 generates code for it that does
+        // not compile.
+        Component.onCompleted: notified.connect(root.system.notified)
     }
     readonly property NexusService flatpakService: NexusService {
         service: "Flatpak"
-        onNotified: (name, args) => root.apps.signalReceived(name, args)
+        Component.onCompleted: notified.connect(root.apps.notified)
     }
     readonly property NexusService recoveryService: NexusService {
         service: "Recovery"
