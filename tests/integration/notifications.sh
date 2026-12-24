@@ -33,7 +33,7 @@ status() {
 }
 status_has() { status | grep -qF -- "$1"; }
 # Layer surfaces have no title, so their geometry tells them apart.
-declare -A geometry=([toasts]="868|48|412|752" [history]="0|48|1280|752" [osd]="430|680|420|96")
+declare -A geometry=([toasts]="868|50|412|750" [history]="0|50|1280|750" [osd]="430|680|420|96")
 window() { windows | grep -F "nexus-notifications||${geometry[$1]}|"; }
 no_window() { ! window "$1"; }
 active() { windows | awk -F'|' '$8 == "true" { print $2 }'; }

@@ -39,6 +39,13 @@ Window {
         }
     }
 
+    // While it closes, clicks already belong to the windows below: an empty
+    // region that limits input leaves nothing for this window.
+    SurfaceRegion {
+        blur: false
+        input: !root.open
+    }
+
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons

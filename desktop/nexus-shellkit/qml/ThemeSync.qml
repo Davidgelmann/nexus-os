@@ -14,4 +14,9 @@ QtObject {
         property: "reducedMotion"
         value: ShellSettings.reducedMotion
     }
+    readonly property Binding transparencyBinding: Binding {
+        target: Theme
+        property: "reducedTransparency"
+        value: ShellSettings.reducedTransparency
+    }
 }

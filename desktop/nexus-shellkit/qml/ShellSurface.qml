@@ -7,21 +7,25 @@ Item {
     id: root
 
     property real radius: Theme.radiusLg
+    // Size of the shadow outside the shape. 0 has none.
+    property int elevation: 1
+    // A highlight follows the pointer.
+    property bool interactive: false
     // Limits clicks in this window to the surfaces that set it.
     property bool input: false
     default property alias content: body.data
 
-    Rectangle {
+    GlassSurface {
         anchors.fill: parent
         radius: root.radius
-        color: Theme.colors.surface
-        border.width: 1
-        border.color: Theme.colors.border
+        elevation: root.elevation
+        interactive: root.interactive
     }
 
     SurfaceRegion {
         anchors.fill: parent
         radius: root.radius
+        blur: !Theme.reducedTransparency
         input: root.input
     }
 
