@@ -16,7 +16,7 @@ are not skipped.
 **Exit:** all checks pass locally and in CI, and the prototype shows its first
 frame under KWin.
 
-## Phase 2: Bootable image (current)
+## Phase 2: Bootable image (finished)
 
 Written:
 
@@ -30,10 +30,11 @@ Exit criteria:
 
 - [x] The image boots with BIOS to a Plasma Wayland desktop
 - [x] The image boots with UEFI to a Plasma Wayland desktop
-- [ ] Two builds of the image are identical
+- [x] Two builds of the image are identical
 
 **Exit:** `tests/iso/boot-image.sh` passes with both kinds of firmware, and
-`tests/iso/reproducible-image.sh` passes. Results: TODO-LEAD.
+`tests/iso/reproducible-image.sh` passes.
+Both did on 24 December 2026, see [decision 0005](decisions/0005-live-boot.md#verification).
 
 ## Phase 3: NEXUS desktop
 

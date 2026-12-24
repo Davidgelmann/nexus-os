@@ -5,7 +5,7 @@ NEXUS OS is a Linux distribution in early development. It is based on Ubuntu
 desktop operating system with its own interface, installer and image.
 
 **There is nothing to install or download yet.** Phase 2, the bootable image, is
-in progress. The repository contains:
+finished. The repository contains:
 
 - a build for a live ISO with Plasma, NEXUS branding and defaults, and no installer
 - a test that boots the ISO in a virtual machine with BIOS and UEFI

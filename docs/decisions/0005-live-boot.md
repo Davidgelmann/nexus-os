@@ -78,7 +78,11 @@ about 70 seconds each ([CI run](https://github.com/Davidgelmann/nexus-os/actions
 - as a CD with BIOS and with UEFI
 - as a USB stick with BIOS, and with UEFI and Secure Boot enforced
 
-- Two identical builds, `tests/iso/reproducible-image.sh`: TODO-LEAD
+`tests/iso/reproducible-image.sh` passed on the same day on one machine: both
+builds of commit `0b7b4b4` have the SHA-256 `ee27cb45...740c412ce1`. Before that
+it had found the build host's DNS settings in a backup file of
+`systemd-resolved`, which the build now removes. Two different machines have not
+been compared.
 
 Real hardware has not been tested.
 
