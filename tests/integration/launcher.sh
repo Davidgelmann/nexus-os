@@ -269,3 +269,12 @@ wait_for 5 is_closed
 if grep -E 'TypeError|ReferenceError|Binding loop|Unable to assign|qml:' "$NEXUS_SESSION_OUTPUT/launcher.log"; then
     fail "the interface logged errors"
 fi
+
+# Last, because the settings write to the log of the launcher.
+echo "== settings"
+open_launcher
+sleep 0.6
+click 966 647
+settings_window() { windows | grep -q '|io.github.davidgelmann.NexusSettings|'; }
+wait_for 20 settings_window || fail "the button did not open the NEXUS settings"
+wait_for 5 is_closed || fail "the launcher stayed open over the settings"

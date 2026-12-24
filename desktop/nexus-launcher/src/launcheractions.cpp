@@ -22,16 +22,20 @@ QUrl LauncherActions::webSearchUrl(const QString &text)
     return url;
 }
 
-bool LauncherActions::hasSystemSettings() const
+QString LauncherActions::settingsApp() const
 {
-    return KService::serviceByStorageId(u"systemsettings"_s);
+    for (const QString &id : {u"io.github.davidgelmann.NexusSettings"_s, u"systemsettings"_s}) {
+        if (KService::serviceByStorageId(id)) {
+            return id;
+        }
+    }
+    return {};
 }
 
 void LauncherActions::openSystemSettings(const QString &module)
 {
     // Not a shell command: the module is one argument, whatever it contains.
-    auto *job =
-        new KIO::CommandLauncherJob(u"systemsettings"_s, module.isEmpty() ? QStringList() : QStringList{module});
+    auto *job = new KIO::CommandLauncherJob(u"systemsettings"_s, QStringList{module});
     job->setDesktopName(u"systemsettings"_s);
     connect(job, &KJob::result, this, [this, job] {
         if (job->error() != KJob::NoError) {

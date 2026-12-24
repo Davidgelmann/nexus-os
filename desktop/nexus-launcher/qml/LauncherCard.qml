@@ -16,7 +16,7 @@ FocusScope {
     // Desktop file ID of the application that is starting.
     property string launching
     property string message
-    property bool hasSystemSettings: false
+    property string settingsApp
 
     // Overshoots a little on the way in, which `progress` does not.
     property real settled: open ? 1 : 0
@@ -33,7 +33,7 @@ FocusScope {
         grid.reset();
         root.launching = "";
         root.message = "";
-        root.hasSystemSettings = LauncherActions.hasSystemSettings();
+        root.settingsApp = LauncherActions.settingsApp();
         field.forceActiveFocus();
     }
 
@@ -288,13 +288,10 @@ FocusScope {
                 }
 
                 QuietButton {
-                    objectName: "systemSettings"
-                    visible: root.hasSystemSettings
-                    text: qsTr("System settings")
-                    onClicked: {
-                        LauncherActions.openSystemSettings();
-                        root.closeRequested();
-                    }
+                    objectName: "settings"
+                    visible: root.settingsApp !== ""
+                    text: qsTr("Settings")
+                    onClicked: root.launch(root.settingsApp, "")
                 }
             }
         }
