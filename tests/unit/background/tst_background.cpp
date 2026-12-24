@@ -41,7 +41,7 @@ private Q_SLOTS:
     void showsPictures()
     {
         show("red.png");
-        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QTRY_VERIFY(shows(QColor(Qt::red)));
         const auto *current = picture();
         QVERIFY(current);
         // Decoded at the size of the screen, not of the file.
@@ -49,36 +49,36 @@ private Q_SLOTS:
         QCOMPARE(current->property("implicitWidth").toInt(), 200);
 
         show("50% #1 blue.png");
-        QTRY_COMPARE(pixel(), QColor(Qt::blue));
+        QTRY_VERIFY(shows(QColor(Qt::blue)));
         m_view->rootObject()->setProperty("source", QUrl());
-        QTRY_COMPARE(pixel(), m_wallpaper);
+        QTRY_VERIFY(shows(m_wallpaper));
         QTRY_VERIFY(!picture());
     }
 
     void fadesBetweenPictures()
     {
         show("red.png");
-        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QTRY_VERIFY(shows(QColor(Qt::red)));
         show("50% #1 blue.png");
         // Both pictures are visible for a moment, and never the wallpaper.
         QTRY_VERIFY(pixel().red() > 20 && pixel().blue() > 20);
-        QCOMPARE(pixel().green(), 0);
-        QTRY_COMPARE(pixel(), QColor(Qt::blue));
+        QVERIFY(pixel().green() <= 2);
+        QTRY_VERIFY(shows(QColor(Qt::blue)));
     }
 
     void brokenPictureGivesWallpaper()
     {
         const QSignalSpy failed(m_view->rootObject(), SIGNAL(failed()));
         show("red.png");
-        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QTRY_VERIFY(shows(QColor(Qt::red)));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression("broken.png"));
         show("broken.png");
         QTRY_COMPARE(failed.count(), 1);
-        QTRY_COMPARE(pixel(), m_wallpaper);
+        QTRY_VERIFY(shows(m_wallpaper));
         // It recovers with the next good picture.
         show("red.png");
         QTRY_VERIFY(m_view->rootObject()->property("settled").toBool());
-        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QTRY_VERIFY(shows(QColor(Qt::red)));
     }
 
     void lastOfQuickChangesWins()
@@ -90,11 +90,11 @@ private Q_SLOTS:
             QTest::qWait(i * 20);
         }
         QTRY_VERIFY(m_view->rootObject()->property("settled").toBool());
-        QTRY_COMPARE(pixel(), QColor(Qt::blue));
+        QTRY_VERIFY(shows(QColor(Qt::blue)));
         show("red.png");
         m_view->rootObject()->setProperty("source", QUrl());
         QTRY_VERIFY(m_view->rootObject()->property("settled").toBool());
-        QTRY_COMPARE(pixel(), m_wallpaper);
+        QTRY_VERIFY(shows(m_wallpaper));
     }
 
     // The picture is read again when the screen changes its size.
@@ -102,14 +102,14 @@ private Q_SLOTS:
     {
         QVERIFY(save(Qt::red, "gone.png"));
         show("gone.png");
-        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QTRY_VERIFY(shows(QColor(Qt::red)));
         QVERIFY(QFile::remove(m_work.filePath("gone.png")));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression("gone.png"));
         m_view->resize(300, 100);
         QTRY_VERIFY(!picture());
-        QTRY_COMPARE(pixel(), m_wallpaper);
+        QTRY_VERIFY(shows(m_wallpaper));
         show("red.png");
-        QTRY_COMPARE(pixel(), QColor(Qt::red));
+        QTRY_VERIFY(shows(QColor(Qt::red)));
     }
 
     // Filling the screen with a thin strip would need gigabytes of memory.
@@ -123,7 +123,7 @@ private Q_SLOTS:
         show("strip.png");
         QTRY_VERIFY(m_view->rootObject()->property("settled").toBool());
         QCOMPARE(failed.count(), 1);
-        QTRY_COMPARE(pixel(), m_wallpaper);
+        QTRY_VERIFY(shows(m_wallpaper));
     }
 
 private:
@@ -145,6 +145,14 @@ private:
     }
 
     /// Blending in software gives 1 instead of 0 on some processors.
+    // The software renderer rounds differently on some processors.
+    bool shows(const QColor &color)
+    {
+        const QColor seen = pixel();
+        return qAbs(seen.red() - color.red()) <= 2 && qAbs(seen.green() - color.green()) <= 2
+            && qAbs(seen.blue() - color.blue()) <= 2;
+    }
+
     [[nodiscard]] QColor pixel() const
     {
         const QColor color = m_view->grabWindow().pixelColor(100, 50);

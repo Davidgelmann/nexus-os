@@ -135,6 +135,9 @@ key Return
 expect popup ''
 wait_for 5 grep -q '^Menu Event 32 clicked' "$NEXUS_SESSION_OUTPUT/tray.log" || fail "The submenu entry was not triggered"
 
+# The closed menu may still cover the panel for a moment.
+sleep 0.6
+move "$((mail + 1))" 27
 x xdotool click 5
 wait_for 5 grep -q '^Item Scroll' "$NEXUS_SESSION_OUTPUT/tray.log" || fail "The tray item did not get the wheel"
 [[ "$(grep '^Item Scroll' "$NEXUS_SESSION_OUTPUT/tray.log")" == "Item Scroll -120 vertical" ]] || fail "Wrong wheel event"
