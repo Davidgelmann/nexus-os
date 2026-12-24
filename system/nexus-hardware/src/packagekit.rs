@@ -25,6 +25,7 @@ const INFO_INSTALLED: u32 = 1;
 const INFO_AVAILABLE: u32 = 2;
 const EXIT_SUCCESS: u32 = 1;
 const EXIT_CANCELLED: u32 = 3;
+const EXIT_CANCELLED_PRIORITY: u32 = 9;
 
 #[zbus::proxy(
     interface = "org.freedesktop.PackageKit",
@@ -268,24 +269,33 @@ impl State {
     }
 
     fn result(&mut self, exit: u32) -> Result<()> {
-        match (exit, self.error.take()) {
-            (EXIT_SUCCESS, _) => Ok(()),
-            (_, Some((code, text))) => match code {
-                8 => Err(Error::NotFound(text)),
-                // The package came in since it was looked up.
-                9 | 41 => Ok(()),
-                17 | 65 => Err(Error::Cancelled(text)),
-                26 | 67 => Err(Error::Busy(text)),
-                48 => Err(Error::NotAuthorized(text)),
-                _ => Err(Error::Failed(text)),
-            },
-            (EXIT_CANCELLED, None) => {
-                Err(Error::Cancelled("the installation was cancelled".into()))
+        let (code, text) = match (exit, self.error.take()) {
+            (EXIT_SUCCESS, _) => return Ok(()),
+            (_, error) => error.unwrap_or_default(),
+        };
+        let text = |fallback: &str| {
+            if text.is_empty() {
+                fallback.to_owned()
+            } else {
+                text.clone()
             }
-            (_, None) => Err(Error::Failed(format!(
-                "PackageKit stopped with exit code {exit}"
-            ))),
-        }
+        };
+        // nexus-update reads the numbers in the same way.
+        Err(match (exit, code) {
+            // The package came in since it was looked up.
+            (_, 9 | 41) => return Ok(()),
+            // cannot-get-lock, cancelled-priority, lock-required. PackageKit
+            // stopped the work for another program, not for the user.
+            (_, 26 | 65 | 67) | (EXIT_CANCELLED_PRIORITY, _) => {
+                Error::Busy(text("another program is changing packages right now"))
+            }
+            (EXIT_CANCELLED, _) | (_, 17) => {
+                Error::Cancelled(text("the installation was cancelled"))
+            }
+            (_, 8) => Error::NotFound(text("the package is not available")),
+            (_, 48) => Error::NotAuthorized(text("the request was not authorized")),
+            _ => Error::Failed(text(&format!("PackageKit stopped with exit code {exit}"))),
+        })
     }
 }
 
@@ -310,27 +320,15 @@ fn internal(error: impl Into<zbus::Error>) -> Error {
     Error::Failed(error.into().to_string())
 }
 
-/// Like [`Error::from_service`], which misses two kinds of errors: PackageKit
-/// has its own name for a refused authorization, and zbus puts the errors that
-/// D-Bus itself defines into `FDO` instead of `MethodError`.
+/// Like [`Error::from_service`]. PackageKit has its own name for a refused
+/// authorization.
 fn from_packagekit(error: zbus::Error) -> Error {
-    use zbus::fdo::Error as Fdo;
     match &error {
         zbus::Error::MethodError(name, text, _)
             if name.as_str().starts_with(NAME) && name.as_str().ends_with(".RefusedByPolicy") =>
         {
             Error::NotAuthorized(text.clone().unwrap_or_default())
         }
-        zbus::Error::FDO(standard) => match &**standard {
-            Fdo::ServiceUnknown(text)
-            | Fdo::NameHasNoOwner(text)
-            | Fdo::NoReply(text)
-            | Fdo::Disconnected(text) => Error::NotAvailable(text.clone()),
-            Fdo::AccessDenied(text)
-            | Fdo::AuthFailed(text)
-            | Fdo::InteractiveAuthorizationRequired(text) => Error::NotAuthorized(text.clone()),
-            _ => Error::from_service(error),
-        },
         _ => Error::from_service(error),
     }
 }
@@ -377,6 +375,14 @@ mod tests {
             Err(Error::NotAuthorized(_))
         ));
         assert!(matches!(end(2, Some((26, ""))), Err(Error::Busy(_))));
+        for exit in [2, EXIT_CANCELLED, EXIT_CANCELLED_PRIORITY] {
+            assert!(matches!(end(exit, Some((65, ""))), Err(Error::Busy(_))));
+        }
+        assert!(matches!(
+            end(EXIT_CANCELLED, Some((17, ""))),
+            Err(Error::Cancelled(_))
+        ));
+        assert_eq!(end(2, Some((9, ""))), Ok(()));
         assert!(matches!(end(2, Some((31, ""))), Err(Error::Failed(_))));
         assert!(matches!(
             end(EXIT_CANCELLED, None),

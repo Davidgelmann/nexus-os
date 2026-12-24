@@ -48,8 +48,11 @@ subvolumes, so a person can also use `btrfs` by hand.
 
 1. Write the metadata of the coming `before-restore` snapshot, with the UUID of
    the present `@`.
-2. Make a writable copy of the chosen snapshot in that place.
-3. Write all to the disk.
+2. Make a writable copy of the chosen snapshot in that place. A subvolume inside
+   `@` is not in a snapshot, and Btrfs shows a folder there that nobody can write
+   to. The copy gets normal empty folders instead.
+3. Mark the restore for the APT hook, check that no program holds the locks of
+   dpkg, and write all to the disk.
 4. Exchange the names of `@` and the copy (`renameat2` with `RENAME_EXCHANGE`).
    Btrfs does this in one transaction.
 5. Write all to the disk.
@@ -72,6 +75,9 @@ Between the request and the restart, the running system is not `@`. Two things
 could then write its new name into the boot loader. Both are stopped:
 
 - The APT hook refuses package changes and says why. They would be lost anyway.
+  It looks before and after its snapshot. APT takes the lock first and then runs
+  the hook, a restore sets the mark first and then checks the lock, so one of them
+  always sees the other.
 - `update-grub` fails and leaves the menu as it is.
 
 ### Snapshot before an update
@@ -84,7 +90,8 @@ several times within five minutes gets one snapshot.
 
 The newest five update snapshots stay, or one when less than 5 GiB is free.
 `/etc/nexus/recovery.conf` changes this. Snapshots that people made are never
-removed.
+removed. Neither is the snapshot just made, even if the clock was wrong. When the
+disk is full, all but one of the old update snapshots go before a second attempt.
 
 ### Starting a snapshot
 

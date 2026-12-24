@@ -25,6 +25,8 @@ and ends.
 | `snapshot` | IDs and the JSON file beside each snapshot |
 | `btrfs` | Calls the program `btrfs` with separate arguments |
 | `grub` | Writes the menu file beside the snapshots |
+| `dpkg` | Asks whether a package manager holds its locks |
+| `nested` | Replaces the places of nested subvolumes in a restored system |
 | `polkit`, `service` | Permission checks and the D-Bus object |
 
 On the disk:
@@ -52,6 +54,17 @@ The files in `data/` belong in these places:
 
 Permissions: `create`, `delete` and `restore` are separate polkit actions and
 each needs an administrator's password. `restore` also covers cancelling.
+
+While a package manager holds the locks of dpkg, `CreateSnapshot` and
+`RestoreSnapshot` fail with `Busy`. Only the snapshot before an update is made
+then, because APT waits for it.
+
+On a full disk, everything that can still work does. What cannot be written, such
+as the menu or the end of a restore, is logged and done by the next operation. For
+the snapshot before an update, the service first removes all but one of the old
+ones.
+
+`BootedSnapshot` names the snapshot that was started from the GRUB menu.
 
 ## Dependencies
 
@@ -82,7 +95,11 @@ update and repairs it from the GRUB menu.
   in `/etc`.
 - Subvolumes inside `@`, such as `/var/lib/machines`, are not in a snapshot.
   After a restore they are in the `before-restore` snapshot, and deleting that
-  one deletes them too.
+  one deletes them too. The restored system has empty folders in their place, with
+  the owner and mode of the subvolumes in the replaced system. If they are gone
+  there, the folders belong to root with mode 755. Access lists and the set-user
+  and set-group bits are not kept. Finding the places means reading all folders
+  of the system, which can take some seconds.
 - The EFI partition is not in a snapshot. The boot loader itself is therefore
   not restored. Do not run `grub-install` by hand while a restore waits.
 - `before-restore` snapshots stay until somebody deletes them.

@@ -4,15 +4,22 @@
 # The one exception is a restore that waits for the restart: the update would be
 # lost, and it could make the computer start the replaced system again.
 
-if [ -e /run/nexus-recovery/restore-pending ]; then
-    echo "A system snapshot will be restored at the next restart. Restart the computer or cancel the restore before you change packages." >&2
-    exit 1
-fi
+check_restore() {
+    if [ -e /run/nexus-recovery/restore-pending ]; then
+        echo "A system snapshot will be restored at the next restart. Restart the computer or cancel the restore before you change packages." >&2
+        exit 1
+    fi
+}
+check_restore
 
 # In a container or while an image is built there is no systemd to ask.
 [ -d /run/systemd/system ] || exit 0
 
-if ! systemctl start nexus-recovery-update.service; then
+made=yes
+systemctl start nexus-recovery-update.service || made=no
+# Somebody may have requested a restore since the first look.
+check_restore
+if [ "$made" = no ]; then
     echo "No system snapshot was made. The update continues. Details: journalctl -u nexus-recovery-update.service" >&2
 fi
 exit 0

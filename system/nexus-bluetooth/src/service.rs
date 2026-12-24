@@ -7,13 +7,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nexus_core::{Dict, Error, Result, dict};
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, MutexGuard, mpsc};
 use zbus::message::Header;
 use zbus::names::{InterfaceName, OwnedUniqueName};
 use zbus::object_server::SignalEmitter;
 use zbus::{fdo, interface};
 
-use crate::address::Address;
+use crate::address::{Address, Peer};
 use crate::bluez::{self, DeviceProxy, client_error};
 use crate::model::State;
 use crate::prompts::{Effect, Event};
@@ -24,8 +24,43 @@ const INTERFACE: &str = "io.github.davidgelmann.Nexus1.Bluetooth";
 /// A setter waits this long until BlueZ reports the new value.
 const SETTLE: Duration = Duration::from_secs(2);
 
+/// Lets the requests for one switch take turns, so that the last one wins.
+#[derive(Default)]
+struct Turns {
+    /// Sender and serial number of the last request that had its turn. The lock
+    /// serves its waiters in order.
+    last: Mutex<Option<(String, u32)>>,
+}
+
+impl Turns {
+    /// Waits for the requests before this one. `None` means that the same
+    /// client has already asked again: zbus runs each call in its own task, so
+    /// two quick ones can get here in the wrong order.
+    async fn wait(
+        &self,
+        header: Option<Header<'_>>,
+    ) -> Option<MutexGuard<'_, Option<(String, u32)>>> {
+        let mut last = self.last.lock().await;
+        if let Some(header) = &header
+            && let Some(sender) = header.sender()
+        {
+            let serial = header.primary().serial_num().get();
+            if let Some((name, newest)) = &*last
+                && name == sender.as_str()
+                && serial < *newest
+            {
+                return None;
+            }
+            *last = Some((sender.to_string(), serial));
+        }
+        Some(last)
+    }
+}
+
 pub struct Bluetooth {
     shared: Arc<Shared>,
+    enabled: Turns,
+    discoverable: Turns,
 }
 
 /// The device that a method is about.
@@ -38,7 +73,11 @@ struct Target {
 
 impl Bluetooth {
     pub fn new(shared: Arc<Shared>) -> Self {
-        Self { shared }
+        Self {
+            shared,
+            enabled: Turns::default(),
+            discoverable: Turns::default(),
+        }
     }
 
     fn target(&self, address: &Address) -> Result<Target> {
@@ -78,12 +117,30 @@ impl Bluetooth {
 
     /// Waits until clients can read the new value, so that the signal which
     /// zbus sends after a setter has it.
-    async fn settle(&self, reached: impl Fn(&State) -> bool) {
+    async fn settle(&self, reached: impl Fn(&State) -> bool) -> Result<()> {
         let mut state = self.shared.state.subscribe();
-        let wait = state.wait_for(|state| reached(state));
-        if tokio::time::timeout(SETTLE, wait).await.is_err() {
-            tracing::warn!("BlueZ did not report a new value");
+        let wait = state.wait_for(|state| !state.available || reached(state));
+        match tokio::time::timeout(SETTLE, wait).await {
+            Ok(Ok(state)) if state.available => Ok(()),
+            Ok(_) => Err(no_adapter()),
+            Err(_) => Err(Error::Failed(
+                "BlueZ accepted the change but did not make it in time".into(),
+            )),
         }
+    }
+
+    /// The path of the device that a client means. A prompt keeps the address
+    /// that it was announced with.
+    fn path(&self, address: &Address) -> Option<String> {
+        self.shared.prompts.find(address).or_else(|| {
+            let model = self.shared.model.borrow();
+            model.device(address).map(|(path, _)| path.to_owned())
+        })
+    }
+
+    fn is_paired(&self, path: &str) -> bool {
+        let model = self.shared.model.borrow();
+        model.device_at(path).is_some_and(|device| device.paired)
     }
 }
 
@@ -100,18 +157,29 @@ impl Bluetooth {
     }
 
     #[zbus(property)]
-    async fn set_enabled(&self, value: bool) -> Result<()> {
+    async fn set_enabled(
+        &self,
+        value: bool,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> Result<()> {
+        let Some(_turn) = self.enabled.wait(header).await else {
+            return Ok(());
+        };
         let (owner, adapters) = {
             let model = self.shared.model.borrow();
             let (Some(owner), Some(adapter)) = (&model.owner, model.adapter()) else {
                 return Err(no_adapter());
             };
-            let adapters = if value {
-                vec![adapter.to_owned()]
+            // Another adapter that stays on would take over at once.
+            let mut adapters = if value {
+                Vec::new()
             } else {
-                // Another adapter that stays on would take over at once.
                 model.powered_adapters()
             };
+            // It can be on its way to being turned on.
+            if adapters.is_empty() {
+                adapters.push(adapter.to_owned());
+            }
             (owner.clone(), adapters)
         };
         for adapter in adapters {
@@ -122,8 +190,7 @@ impl Bluetooth {
                 .await
                 .map_err(client_error)?;
         }
-        self.settle(|state| state.enabled == value).await;
-        Ok(())
+        self.settle(|state| state.enabled == value).await
     }
 
     #[zbus(property)]
@@ -132,7 +199,14 @@ impl Bluetooth {
     }
 
     #[zbus(property)]
-    async fn set_discoverable(&self, value: bool) -> Result<()> {
+    async fn set_discoverable(
+        &self,
+        value: bool,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> Result<()> {
+        let Some(_turn) = self.discoverable.wait(header).await else {
+            return Ok(());
+        };
         let (owner, adapter) = {
             let model = self.shared.model.borrow();
             model
@@ -147,8 +221,7 @@ impl Bluetooth {
             .set_discoverable(value)
             .await
             .map_err(|error| self.explain(error))?;
-        self.settle(|state| state.discoverable == value).await;
-        Ok(())
+        self.settle(|state| state.discoverable == value).await
     }
 
     #[zbus(property)]
@@ -174,41 +247,56 @@ impl Bluetooth {
         let address = Address::parse(address)?;
         let target = self.target(&address)?;
         let device = self.device(&target).await?;
-        let pairing = self.shared.pairings.start(&address, &self.shared.prompts)?;
-        match device.pair().await {
-            Err(error) if bluez::is(&error, "AlreadyExists") => {}
-            Err(error) => {
-                return Err(if pairing.declined() {
-                    Error::Cancelled("the person refused the pairing".into())
-                } else {
-                    self.explain(error)
-                });
+        let peer = Peer {
+            path: target.path,
+            address,
+        };
+        let pairing = self.shared.pairings.start(&peer, &self.shared.prompts)?;
+        // Only the trust is missing then. BlueZ would try the other radio of a
+        // device that has two.
+        if !self.is_paired(&peer.path) {
+            match device.pair().await {
+                Err(error) if bluez::is(&error, "AlreadyExists") => {}
+                Err(error) => {
+                    return Err(if pairing.declined() {
+                        Error::Cancelled("the person refused the pairing".into())
+                    } else {
+                        self.explain(error)
+                    });
+                }
+                Ok(()) => tracing::info!(address = %peer.address, "paired"),
             }
-            Ok(()) => tracing::info!(%address, "paired"),
         }
+        // From here on, CancelPairing of BlueZ would remove the new keys.
+        pairing.finish(true);
         if !target.trusted {
             device.set_trusted(true).await.map_err(client_error)?;
         }
-        pairing.finish(true);
         Ok(())
     }
 
     async fn cancel_pairing(&self, address: &str) -> Result<()> {
         let address = Address::parse(address)?;
-        if self.shared.pairings.is_running(&address) {
-            let target = self.target(&address)?;
-            return match self.device(&target).await?.cancel_pairing().await {
-                // It ended in the meantime.
-                Err(error) if bluez::is(&error, "DoesNotExist") => Ok(()),
-                result => result.map_err(client_error),
-            };
+        let none = || Error::NotFound(format!("{address} is not being paired"));
+        let path = self.path(&address).ok_or_else(none)?;
+        // BlueZ must only be asked during a pairing: else its CancelPairing
+        // removes the keys of the device. It answers Pair some seconds after
+        // the device is paired, when it knows the services of the device.
+        if self.shared.pairings.is_running(&path) && !self.is_paired(&path) {
+            let owner = self.shared.model.borrow().owner.clone();
+            let owner = owner.ok_or_else(no_adapter)?;
+            return bluez::device(&self.shared.system, &owner, &path)
+                .await
+                .map_err(client_error)?
+                .cancel_pairing()
+                .await
+                // DoesNotExist, which means that it just ended, is NotFound.
+                .map_err(client_error);
         }
-        // BlueZ must not be asked now: without a running pairing, its
-        // CancelPairing removes the keys of a paired device.
-        if self.shared.prompts.end(&address) {
-            return self.hang_up(&address).await;
+        if self.shared.prompts.end(&path) {
+            return self.hang_up(&path).await;
         }
-        Err(Error::NotFound(format!("{address} is not being paired")))
+        Err(none())
     }
 
     async fn connect(&self, address: &str) -> Result<()> {
@@ -241,10 +329,13 @@ impl Bluetooth {
 
     async fn answer_pairing(&self, address: &str, accept: bool, code: &str) -> Result<()> {
         let address = Address::parse(address)?;
-        match self.shared.prompts.answer(&address, accept, code)? {
+        let path = self
+            .path(&address)
+            .ok_or_else(|| Error::NotFound(format!("{address} has no open pairing request")))?;
+        match self.shared.prompts.answer(&path, accept, code)? {
             Effect::Answered | Effect::Nothing => Ok(()),
             Effect::Stop => {
-                self.shared.pairings.decline(&address);
+                self.shared.pairings.decline(&path);
                 self.cancel_pairing(address.as_str()).await
             }
         }
@@ -265,11 +356,18 @@ impl Bluetooth {
 impl Bluetooth {
     /// Ends a pairing that the other device started and that shows a code.
     /// BlueZ has no other way to stop it.
-    async fn hang_up(&self, address: &Address) -> Result<()> {
-        let Ok(target) = self.target(address) else {
+    async fn hang_up(&self, path: &str) -> Result<()> {
+        let owner = {
+            let model = self.shared.model.borrow();
+            model.device_at(path).and(model.owner.clone())
+        };
+        let Some(owner) = owner else {
             return Ok(());
         };
-        match self.device(&target).await?.disconnect().await {
+        let device = bluez::device(&self.shared.system, &owner, path)
+            .await
+            .map_err(client_error)?;
+        match device.disconnect().await {
             Err(error) if bluez::is(&error, "NotConnected") => Ok(()),
             result => result.map_err(client_error),
         }

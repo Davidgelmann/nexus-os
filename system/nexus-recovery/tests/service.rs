@@ -4,6 +4,7 @@
 mod common;
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use common::Disk;
 use futures_util::StreamExt;
@@ -37,6 +38,8 @@ trait Recovery1 {
     fn snapshots(&self) -> zbus::Result<Vec<Dict>>;
     #[zbus(property)]
     fn pending_restore(&self) -> zbus::Result<String>;
+    #[zbus(property)]
+    fn booted_snapshot(&self) -> zbus::Result<String>;
 }
 
 /// The service, a client of it and a client that controls the mock.
@@ -129,6 +132,7 @@ async fn follows_the_contract_without_btrfs() {
     assert!(reason.contains("ext4"), "{reason}");
     assert!(proxy.snapshots().await.unwrap().is_empty());
     assert_eq!(proxy.pending_restore().await.unwrap(), "");
+    assert_eq!(proxy.booted_snapshot().await.unwrap(), "");
     // The reason comes before any password dialog, so polkit is not needed.
     assert_eq!(error_name(proxy.create_snapshot("x").await), "NotAvailable");
     assert_eq!(error_name(proxy.cancel_restore().await), "NotAvailable");
@@ -254,6 +258,39 @@ async fn announces_changes_once() {
     proxy.delete_snapshot(&id).await.unwrap();
     assert_eq!(next().await, ["Snapshots"]);
     assert_eq!(error_name(proxy.delete_snapshot(&id).await), "NotFound");
+}
+
+#[tokio::test]
+async fn names_the_started_snapshot() {
+    let Some(mut disk) = Disk::new() else { return };
+    let id = disk.engine().create("").unwrap();
+    disk.start_snapshot(id.as_str());
+    let setup = Setup::new(disk.host(), false).await;
+    let proxy = setup.proxy().await;
+    assert_eq!(proxy.booted_snapshot().await.unwrap(), id.as_str());
+}
+
+#[tokio::test]
+async fn properties_can_be_read_while_the_disk_is_busy() {
+    let Some(disk) = Disk::new() else { return };
+    let setup = Setup::new(disk.host(), false).await;
+    let proxy = setup.proxy().await;
+    // As another process does during its operation.
+    let lock = std::fs::File::create(disk.path("run/lock")).unwrap();
+    lock.lock().unwrap();
+    let mut refresh = std::pin::pin!(setup.recovery.refresh());
+    let read = async {
+        let read = tokio::time::timeout(Duration::from_secs(20), proxy.snapshots());
+        tokio::select! {
+            // First, so that the refresh has begun when the property is read.
+            biased;
+            _ = &mut refresh => panic!("the refresh did not wait for the disk"),
+            snapshots = read => snapshots.expect("the property hangs").unwrap(),
+        }
+    };
+    assert!(read.await.is_empty());
+    lock.unlock().unwrap();
+    refresh.await.unwrap();
 }
 
 #[test]

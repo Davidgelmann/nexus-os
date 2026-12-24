@@ -37,9 +37,29 @@ waits 60 seconds. Two requests to use a service (not to pair) need no answer:
 from a device that is already trusted, and from a device that the person is
 pairing at that moment, once this has succeeded.
 
-**Restarts.** When BlueZ stops, `Available` becomes false, prompts close and
-searches end. When it returns, the service reads all objects and registers the
-agent again. Calls go to the unique bus name of the running BlueZ, so they never
+If a prompt ends without an answer and another one for the same device follows
+within half a second, a yes in the first half second of the new prompt gives
+`Busy`. It was meant for the old prompt. The prompt stays open, and a no always
+counts.
+
+**Addresses.** A device with a private address gets its real one while it is
+being paired. BlueZ then changes `Address`, but not the object path. Prompts and
+pairings therefore belong to the path. The signals of one prompt all have the
+address that the prompt started with, and methods accept both addresses.
+
+**Searches.** A search belongs to its callers and not to the adapter. BlueZ
+forgets it when the adapter is turned off or BlueZ restarts. The service starts
+it again when an adapter is on, until the caller stops it, leaves the bus or two
+minutes have passed.
+
+**Switches.** Requests for `Enabled` or `Discoverable` take turns, so the last
+one wins. A setter returns `Failed` if BlueZ does not report the new value
+within 2 seconds.
+
+**Restarts.** When BlueZ stops, `Available` becomes false and prompts close.
+When it returns, the service reads all objects and registers the agent again. If
+one of these fails, it tries again after 1 second, then after 2, 4 and so on up
+to 64 seconds, for as long as this BlueZ runs. Calls go to the unique bus name of the running BlueZ, so they never
 start it while it is stopping.
 
 **rfkill.** BlueZ 5.85 keeps a blocked adapter with `Powered` false and
@@ -48,7 +68,11 @@ start it while it is stopping.
 When the block ends, BlueZ turns the adapter on and `Enabled` follows.
 
 **CancelPairing.** Without a running pairing, BlueZ's own method removes the
-keys of the device. The service therefore only calls it during a pairing.
+keys of the device. That already happens when the device is paired but BlueZ has
+not yet replied to `Pair`, because it is reading the services of the device. The
+service therefore only calls it while a pairing runs and the device is not
+paired. Later, `CancelPairing` gives `NotFound`. `Pair` for a paired device only
+makes it trusted.
 
 ## Dependencies
 
@@ -67,6 +91,8 @@ to the agent, the battery and rfkill.
 
 ## Known limitations
 
+- If a pairing succeeds in the same moment in which `CancelPairing` is on its way
+  to BlueZ, BlueZ removes the new keys. The call gives `NotFound` then.
 - Not tested with real hardware or the real `bluetoothd`. The mocks follow the
   source of BlueZ 5.85.
 - The service does not lift an rfkill block. The person has to end airplane

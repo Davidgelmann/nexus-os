@@ -16,6 +16,7 @@ The crate runs inside `nexus-services` as the user, without extra rights.
 | `state.rs` | The state, and one signal for all properties that changed |
 | `watch.rs` | Follows a system service through start, change and restart |
 | `upower.rs`, `profiles.rs`, `logind.rs` | One system service each |
+| `arrival.rs` | Tells which request for a brightness came last |
 | `backlight.rs` | Finds and reads the backlight in sysfs |
 | `uevent.rs` | Hears about brightness changes from the kernel |
 | `bus.rs` | Properties, time limits and error names |
@@ -40,7 +41,8 @@ property then shows it. If another program chose 0, the property shows 0.
 
 **Brightness: writing.** logind `SetBrightness` on the session `auto` writes the
 value. logind allows it only for the session in the foreground. When a client
-sends many values at once, old ones are skipped and the last one wins.
+sends many values at once, old ones are skipped and the last one wins. All
+clients share one order.
 
 **Brightness: changes by others.** inotify does not see what the kernel changes
 in sysfs. The kernel sends a `change` uevent for each write to a backlight and

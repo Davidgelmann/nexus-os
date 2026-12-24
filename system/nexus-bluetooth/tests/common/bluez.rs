@@ -50,6 +50,20 @@ pub struct State {
     /// The PIN that the agent gave.
     pub pin: Mutex<String>,
     pub typed: Notify,
+    /// How often `Pair` was called.
+    pub pairs: AtomicU32,
+    /// `RegisterAgent` fails this many times.
+    pub refusals: AtomicU32,
+    /// `GetManagedObjects` failed this many times. See [`Bluez::start_broken`].
+    pub broken: AtomicU32,
+    /// The adapter accepts a new value of `Powered` but does not take it.
+    pub stuck: AtomicBool,
+    /// `Pair` replies only after `services`, as BlueZ does while it reads the
+    /// services of a device that is paired already.
+    pub slow: AtomicBool,
+    pub services: Notify,
+    /// The real address of the device, once it is known.
+    address: Mutex<Option<String>>,
     cancel: Notify,
     bonding: AtomicBool,
 }
@@ -65,6 +79,15 @@ impl Manager {
         #[zbus(header)] header: Header<'_>,
     ) -> Result<()> {
         assert_eq!(capability, "KeyboardDisplay");
+        let refused = |left: u32| left.checked_sub(1);
+        if self
+            .0
+            .refusals
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, refused)
+            .is_ok()
+        {
+            return Err(BluezError::Failed("Not now".into()));
+        }
         let mut slot = self.0.agent.lock().unwrap();
         if slot.is_some() {
             return Err(BluezError::AlreadyExists("Already Exists".into()));
@@ -96,7 +119,9 @@ impl Adapter {
         if value && self.state.blocked.load(Ordering::SeqCst) {
             return Err(BluezError::Blocked("Blocked through rfkill".into()));
         }
-        self.powered = value;
+        if !self.state.stuck.load(Ordering::SeqCst) {
+            self.powered = value;
+        }
         Ok(())
     }
 
@@ -131,8 +156,9 @@ impl Device {
     }
 
     #[zbus(property)]
-    async fn address(&self) -> &str {
-        super::PHONE
+    async fn address(&self) -> String {
+        let real = self.state.address.lock().unwrap().clone();
+        real.unwrap_or_else(|| super::PHONE.to_owned())
     }
 
     #[zbus(property)]
@@ -165,6 +191,7 @@ impl Device {
         #[zbus(connection)] connection: &Connection,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<()> {
+        self.state.pairs.fetch_add(1, Ordering::SeqCst);
         self.state.bonding.store(true, Ordering::SeqCst);
         let result = tokio::select! {
             result = self.bond(connection) => result,
@@ -177,6 +204,9 @@ impl Device {
         result?;
         self.paired.store(true, Ordering::SeqCst);
         self.paired_changed(&emitter).await?;
+        if self.state.slow.load(Ordering::SeqCst) {
+            self.state.services.notified().await;
+        }
         Ok(())
     }
 
@@ -246,6 +276,17 @@ impl Device {
     }
 }
 
+/// An object manager that never works.
+struct Broken(Arc<State>);
+
+#[interface(name = "org.freedesktop.DBus.ObjectManager")]
+impl Broken {
+    async fn get_managed_objects(&self) -> Result<()> {
+        self.0.broken.fetch_add(1, Ordering::SeqCst);
+        Err(BluezError::Failed("Not now".into()))
+    }
+}
+
 struct Battery;
 
 #[interface(name = "org.bluez.Battery1")]
@@ -282,10 +323,29 @@ pub struct Bluez {
 impl Bluez {
     /// Starts with one adapter and one device.
     pub async fn start(buses: &TestBuses) -> Self {
+        let bluez = Self::start_broken(buses).await;
+        bluez.repair().await;
+        bluez.take_name().await;
+        bluez
+    }
+
+    pub async fn take_name(&self) {
+        self.connection.request_name("org.bluez").await.unwrap();
+    }
+
+    /// Makes the list of objects work.
+    pub async fn repair(&self) {
+        let server = self.connection.object_server();
+        server.remove::<Broken, _>("/").await.unwrap();
+        server.at("/", fdo::ObjectManager).await.unwrap();
+    }
+
+    /// Without its name yet, and without a list of objects.
+    pub async fn start_broken(buses: &TestBuses) -> Self {
         let connection = buses.system_client().await;
         let state = Arc::<State>::default();
         let server = connection.object_server();
-        server.at("/", fdo::ObjectManager).await.unwrap();
+        server.at("/", Broken(state.clone())).await.unwrap();
         server
             .at("/org/bluez", Manager(state.clone()))
             .await
@@ -302,7 +362,6 @@ impl Bluez {
             connected: AtomicBool::default(),
         };
         server.at(DEVICE, device).await.unwrap();
-        connection.request_name("org.bluez").await.unwrap();
         Self { connection, state }
     }
 
@@ -342,6 +401,19 @@ impl Bluez {
         let emitter = reference.signal_emitter();
         device.connected_changed(emitter).await.unwrap();
         device.paired_changed(emitter).await.unwrap();
+    }
+
+    /// The device tells its real address, as devices with a private one do
+    /// while they are being paired.
+    pub async fn set_address(&self, address: &str) {
+        *self.state.address.lock().unwrap() = Some(address.to_owned());
+        let server = self.connection.object_server();
+        let reference: InterfaceRef<Device> = server.interface(DEVICE).await.unwrap();
+        let device = reference.get().await;
+        device
+            .address_changed(reference.signal_emitter())
+            .await
+            .unwrap();
     }
 
     /// Ends as a stopping daemon does: it releases the agent, then leaves.

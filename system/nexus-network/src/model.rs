@@ -23,13 +23,14 @@ const INTERNAL_DEVICES: [u32; 2] = [32, 30];
 const NOT_SAVED: u32 = 0x2 | 0x4 | 0x8;
 
 /// The parts of a saved profile that NEXUS needs. It never holds secrets.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Profile {
     pub uuid: String,
     pub name: String,
     pub kind: String,
     pub autoconnect: bool,
     pub ssid: Vec<u8>,
+    pub security: Security,
     /// Joins a network, unlike a profile for a hotspot.
     pub joins: bool,
     /// When it was last used, in seconds since 1970.
@@ -52,6 +53,7 @@ impl Profile {
             ssid: get("802-11-wireless", "ssid")
                 .and_then(bytes)
                 .unwrap_or_default(),
+            security: Security::from_settings(settings),
             joins: mode.is_empty() || mode == "infrastructure",
             used: get("connection", "timestamp")
                 .and_then(|value| u64::try_from(value).ok())
@@ -69,6 +71,15 @@ pub struct Radio {
     pub strength: u8,
     pub frequency: u32,
     pub security: Security,
+    /// Flags, WpaFlags and RsnFlags. A radio can offer more than `security`.
+    pub flags: (u32, u32, u32),
+}
+
+impl Radio {
+    fn suits(&self, profile: &Profile) -> bool {
+        let (flags, wpa, rsn) = self.flags;
+        self.ssid == profile.ssid && profile.security.accepts(flags, wpa, rsn)
+    }
 }
 
 /// What is known about a network that a client wants to join.
@@ -77,7 +88,19 @@ pub struct WifiTarget {
     pub radio: Option<Radio>,
     /// Path of the saved profile.
     pub profile: Option<String>,
+    /// The security of the profile, if no radio in range has it. The network
+    /// has changed then, or another one uses its name.
+    pub mismatch: Option<Security>,
     pub active: bool,
+}
+
+/// The radio that stands for all radios with the same name.
+struct Choice<'a> {
+    radio: Radio,
+    /// Path and contents of the saved profile.
+    profile: Option<(&'a str, &'a Profile)>,
+    /// The radio has the security of the profile.
+    suits: bool,
 }
 
 /// One entry of the `AccessPoints` property.
@@ -365,6 +388,7 @@ impl Model {
                 if ssid.iter().all(|byte| *byte == 0) || number("Mode") != INFRASTRUCTURE {
                     continue;
                 }
+                let flags = (number("Flags"), number("WpaFlags"), number("RsnFlags"));
                 radios.push(Radio {
                     path: path.to_owned(),
                     device: device.to_owned(),
@@ -375,11 +399,8 @@ impl Model {
                         .unwrap_or_default()
                         .min(100),
                     frequency: number("Frequency"),
-                    security: Security::from_flags(
-                        number("Flags"),
-                        number("WpaFlags"),
-                        number("RsnFlags"),
-                    ),
+                    security: Security::from_flags(flags.0, flags.1, flags.2),
+                    flags,
                 });
             }
         }
@@ -418,32 +439,70 @@ impl Model {
             })
     }
 
+    /// Picks one of the radios that `AccessPoints` shows under one name.
+    ///
+    /// Anyone can send out any name, so the strongest radio must not decide.
+    /// Radios with the security of the saved profile come first. For a network
+    /// that is not saved, the best protected radios win. Strength only counts
+    /// among equals.
+    fn choose(&self, name: &str, mut radios: Vec<Radio>) -> Option<Choice<'_>> {
+        // The exact name goes before one that only looks alike as text.
+        if radios.iter().any(|radio| radio.ssid == name.as_bytes()) {
+            radios.retain(|radio| radio.ssid == name.as_bytes());
+        }
+        let suits = |profile: &Profile| radios.iter().any(|radio| radio.suits(profile));
+        let profile = self
+            .saved_wifi()
+            .filter(|(_, profile)| radios.iter().any(|radio| radio.ssid == profile.ssid))
+            .max_by_key(|(path, profile)| (suits(profile), profile.used, *path));
+        let suits = profile.is_some_and(|(_, profile)| suits(profile));
+        if let Some((_, profile)) = profile {
+            radios.retain(|radio| radio.ssid == profile.ssid && (!suits || radio.suits(profile)));
+        }
+        let radio = radios.into_iter().max_by_key(|radio| {
+            // All radios that suit the profile are equally good.
+            let preference = if suits {
+                0
+            } else {
+                radio.security.preference()
+            };
+            (preference, radio.strength)
+        })?;
+        Some(Choice {
+            radio,
+            profile,
+            suits,
+        })
+    }
+
     /// Finds a network by the name that `AccessPoints` shows. A name that is no
     /// valid UTF-8 still leads to the right bytes.
     pub fn wifi_target(&self, name: &str) -> WifiTarget {
-        let radio = self
-            .radios()
-            .into_iter()
-            .filter(|radio| display_name(&radio.ssid) == name)
-            .max_by_key(|radio| (radio.ssid == name.as_bytes(), radio.strength));
-        let ssid = radio.as_ref().map(|radio| radio.ssid.as_slice());
-        let profile = self
-            .saved_wifi()
-            .filter(|(_, profile)| match ssid {
-                Some(ssid) => profile.ssid == ssid,
-                None => display_name(&profile.ssid) == name,
-            })
-            .max_by_key(|(path, profile)| (profile.used, *path))
-            .map(|(path, _)| path.to_owned());
+        let mut radios = self.radios();
+        radios.retain(|radio| display_name(&radio.ssid) == name);
+        let Some(choice) = self.choose(name, radios) else {
+            let profile = self
+                .saved_wifi()
+                .filter(|(_, profile)| display_name(&profile.ssid) == name)
+                .max_by_key(|(path, profile)| (profile.used, *path));
+            return WifiTarget {
+                profile: profile.map(|(path, _)| path.to_owned()),
+                ..WifiTarget::default()
+            };
+        };
         let active = self
             .active()
             .filter_map(|active| self.active_radio(active))
             .filter_map(|path| self.property(path, nm::ACCESS_POINT, "Ssid"))
             .filter_map(bytes)
-            .any(|bytes| Some(bytes.as_slice()) == ssid);
+            .any(|bytes| bytes == choice.radio.ssid);
         WifiTarget {
-            radio,
-            profile,
+            radio: Some(choice.radio),
+            profile: choice.profile.map(|(path, _)| path.to_owned()),
+            mismatch: choice
+                .profile
+                .filter(|_| !choice.suits)
+                .map(|(_, profile)| profile.security),
             active,
         }
     }
@@ -486,32 +545,30 @@ impl Model {
             .active()
             .filter_map(|active| self.active_radio(active))
             .collect();
-        let saved: Vec<_> = self
-            .saved_wifi()
-            .map(|(_, profile)| profile.ssid.as_slice())
-            .collect();
-        let mut networks: BTreeMap<String, Network> = BTreeMap::new();
+        let mut names: BTreeMap<String, Vec<Radio>> = BTreeMap::new();
         for radio in self.radios() {
-            let name = display_name(&radio.ssid);
-            let is_active = active.contains(&radio.path.as_str());
-            let is_saved = saved.contains(&radio.ssid.as_slice());
-            let network = networks.entry(name.clone()).or_insert(Network {
-                ssid: name,
-                strength: radio.strength,
-                security: radio.security,
-                frequency: radio.frequency,
-                active: false,
-                saved: false,
-            });
-            network.active |= is_active;
-            network.saved |= is_saved;
-            if radio.strength > network.strength {
-                network.strength = radio.strength;
-                network.security = radio.security;
-                network.frequency = radio.frequency;
-            }
+            names
+                .entry(display_name(&radio.ssid))
+                .or_default()
+                .push(radio);
         }
-        let mut networks: Vec<_> = networks.into_values().collect();
+        let mut networks: Vec<_> = names
+            .into_iter()
+            .filter_map(|(ssid, radios)| {
+                let active = radios
+                    .iter()
+                    .any(|radio| active.contains(&radio.path.as_str()));
+                let choice = self.choose(&ssid, radios)?;
+                Some(Network {
+                    ssid,
+                    strength: choice.radio.strength,
+                    security: choice.radio.security,
+                    frequency: choice.radio.frequency,
+                    active,
+                    saved: choice.profile.is_some(),
+                })
+            })
+            .collect();
         // Stable, so equally strong networks stay in the order of their names.
         networks.sort_by_key(|network| std::cmp::Reverse(network.strength));
         networks
@@ -723,6 +780,10 @@ mod tests {
     }
 
     fn save(model: &mut Model, path: &str, ssid: &[u8], used: u64) {
+        save_with(model, path, ssid, used, Security::None);
+    }
+
+    fn save_with(model: &mut Model, path: &str, ssid: &[u8], used: u64, security: Security) {
         model.add(
             path.to_owned(),
             Interfaces::from([(nm::PROFILE.to_owned(), dict! { "Flags" => 0u32 })]),
@@ -733,6 +794,7 @@ mod tests {
             kind: "802-11-wireless".into(),
             autoconnect: true,
             ssid: ssid.to_vec(),
+            security,
             joins: true,
             used,
         };
@@ -825,6 +887,52 @@ mod tests {
         assert_eq!(lossy.profile.as_deref(), Some("/profile/1"));
     }
 
+    /// The security and radio that are shown, which must be the ones to join.
+    fn shown(model: &Model) -> (&'static str, String) {
+        let networks = model.snapshot().access_points;
+        assert_eq!(networks.len(), 1);
+        let radio = model.wifi_target("Home").radio.unwrap();
+        assert_eq!(radio.security, networks[0].security);
+        assert_eq!(radio.strength, networks[0].strength);
+        (radio.security.name(), radio.path)
+    }
+
+    #[test]
+    fn a_strong_open_twin_does_not_hide_a_protected_network() {
+        let mut model = model(&[(b"Home", 99, 0), (b"Home", 40, 0x100), (b"Home", 50, 0x100)]);
+        assert_eq!(shown(&model), ("wpa", "/ap/2".to_owned()));
+        save_with(&mut model, "/profile/1", b"Home", 0, Security::Wpa);
+        assert_eq!(shown(&model), ("wpa", "/ap/2".to_owned()));
+        assert_eq!(model.wifi_target("Home").mismatch, None);
+        // Only the twin is in range.
+        model.change("/ap/1", nm::ACCESS_POINT, dict! { "RsnFlags" => 0u32 }, &[]);
+        model.change("/ap/2", nm::ACCESS_POINT, dict! { "RsnFlags" => 0u32 }, &[]);
+        assert_eq!(model.wifi_target("Home").mismatch, Some(Security::Wpa));
+    }
+
+    #[test]
+    fn enterprise_goes_before_open_but_not_before_a_password() {
+        let open = model(&[(b"Home", 90, 0), (b"Home", 20, 0x200)]);
+        assert_eq!(shown(&open), ("enterprise", "/ap/1".to_owned()));
+        let password = model(&[(b"Home", 90, 0x200), (b"Home", 20, 0x100)]);
+        assert_eq!(shown(&password), ("wpa", "/ap/1".to_owned()));
+    }
+
+    #[test]
+    fn the_saved_security_decides() {
+        let mut model = model(&[(b"Home", 90, 0x400), (b"Home", 20, 0x100)]);
+        assert_eq!(shown(&model).0, "wpa3");
+        save_with(&mut model, "/profile/1", b"Home", 9, Security::Wpa);
+        assert_eq!(shown(&model), ("wpa", "/ap/1".to_owned()));
+        // A radio with WPA2 and WPA3 suits a profile for WPA3 too.
+        model.remove("/profile/1", &[nm::PROFILE.to_owned()]);
+        save_with(&mut model, "/profile/2", b"Home", 0, Security::Wpa3);
+        let both = dict! { "RsnFlags" => 0x500u32, "Strength" => 95u8 };
+        model.change("/ap/1", nm::ACCESS_POINT, both, &[]);
+        assert_eq!(shown(&model), ("wpa", "/ap/1".to_owned()));
+        assert_eq!(model.wifi_target("Home").mismatch, None);
+    }
+
     #[test]
     fn prefers_the_profile_that_was_used_last() {
         let mut model = model(&[(b"Home", 40, 0)]);
@@ -862,7 +970,7 @@ mod tests {
     #[test]
     fn a_late_profile_does_not_come_back() {
         let mut model = model(&[]);
-        model.set_profile("/gone".into(), Profile::default());
+        model.set_profile("/gone".into(), Profile::from_settings(&Settings::new()));
         assert!(model.snapshot().connections.is_empty());
     }
 

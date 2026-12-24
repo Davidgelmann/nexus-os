@@ -14,17 +14,27 @@ restart, and whether a restart is needed. PackageKit does the work.
 | `src/service.rs` | The D-Bus object, its state, the watches and the jobs |
 | `src/transaction.rs` | Runs one PackageKit transaction from start to end |
 | `src/packagekit.rs` | PackageKit's D-Bus interfaces, numbers and errors |
-| `src/apt.rs` | Finds security updates with `apt-cache policy` |
+| `src/apt.rs` | Asks apt for security updates and for missing downloads |
+| `src/wish.rs` | Remembers that the user wants an offline update |
 | `src/reboot.rs` | Watches `/run/reboot-required` with inotify |
 
 - **State:** signals of PackageKit cause a new look at the updates. Signals that
   come together cause one look. Nothing polls.
 - **Availability:** PackageKit ends after five idle minutes and starts on demand.
-  `Available` stays true as long as the bus can start it.
+  `Available` stays true as long as the bus can start it. After a crash the
+  service asks again. If that fails too, `Available` becomes false, the lists
+  become empty, and more attempts follow after ten seconds up to five minutes.
+  `Check` is allowed even then and tries to start PackageKit.
 - **Jobs:** `check`, `install` and `prepare-offline`, one at a time. A job can be
   cancelled only while PackageKit allows it, never while dpkg works. It also
   waits for an open password dialog: according to its source, `packagekitd`
-  1.3.4 aborts when polkit answers for a cancelled transaction.
+  1.3.4 aborts when polkit answers for a cancelled transaction. If PackageKit
+  refuses a cancellation, the service asks again at the next change.
+- **Results:** the apt backend can report success without having done anything.
+  `Install` therefore reads the list again and fails if a requested package is
+  still in it, or if the list cannot be read. `PrepareOffline` asks
+  `apt-get --print-uris install` which archives are still missing, before it
+  triggers the update. That command changes nothing.
 - **Trust:** every installation and download has the only-trusted flag. No code
   path leaves it out. An unsigned package fails the whole job with a message.
 - **Kinds:** Ubuntu publishes a security fix in `-security` and in `-updates`.
@@ -37,8 +47,15 @@ restart, and whether a restart is needed. PackageKit does the work.
   them with the action `reboot`. PackageKit drops the prepared updates each time
   the package lists or the installed packages change, also after the daily
   `apt update`. The service then prepares them again without asking for a
-  password. Repeated attempts wait from one minute up to one hour. It does not do
-  this after `CancelOffline` or when another program cancelled the update.
+  password. Repeated attempts wait from one minute up to one hour. It gives up if
+  there is nothing left to install, if the job is cancelled or not authorized, or
+  if a package is not signed. It does not do this after `CancelOffline` or when
+  another program cancelled the update.
+- **The wish for an offline update** is the file
+  `$XDG_STATE_HOME/nexus-os/keep-offline-updates`, by default in
+  `~/.local/state`. So it outlasts a restart of the service. It is gone after
+  `CancelOffline`, after `Install`, and when PackageKit's report about an
+  installation during the start is newer than the file.
 
 ### Automatic checks
 
@@ -105,6 +122,10 @@ The last part cancels a check, then installs the current Ubuntu updates.
 
 ## Known limitations
 
+- If another program deletes PackageKit's report about an offline update before
+  this service starts, the service cannot tell that the update is done. It then
+  prepares the updates that have appeared since.
+- The check for missing archives exists for the apt backend only.
 - An update that needs other packages removed is not announced as such. The
   contract has no place for it.
 - One unsigned update blocks the installation of all, because the contract has

@@ -34,6 +34,10 @@ impl Error {
             _ => return Self::Failed(error.to_string()),
         };
         let text = detail.unwrap_or_else(|| name.clone());
+        if name.starts_with("org.freedesktop.DBus.Error.Spawn.") {
+            // The bus could not start the service.
+            return Self::NotAvailable(text);
+        }
         match name.as_str() {
             "org.freedesktop.DBus.Error.ServiceUnknown"
             | "org.freedesktop.DBus.Error.NameHasNoOwner"
@@ -103,6 +107,13 @@ mod tests {
             translate(fdo::Error::ServiceUnknown("gone".into())),
             Error::NotAvailable("gone".into())
         );
+        for failed_start in [
+            fdo::Error::SpawnChildExited("gone".into()),
+            fdo::Error::SpawnServiceNotFound("gone".into()),
+            fdo::Error::SpawnExecFailed("gone".into()),
+        ] {
+            assert_eq!(translate(failed_start), Error::NotAvailable("gone".into()));
+        }
         assert_eq!(
             translate(fdo::Error::AccessDenied("no".into())),
             Error::NotAuthorized("no".into())

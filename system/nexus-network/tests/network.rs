@@ -129,6 +129,9 @@ async fn joins_a_new_network() {
     assert_eq!(setup.network.primary_strength().await.unwrap(), 70);
     let saved = setup.saved().await;
     assert_eq!(saved.len(), 1);
+    // Written to the disk once, after it worked.
+    let profile = "/org/freedesktop/NetworkManager/Settings/0";
+    assert_eq!(setup.count(profile, "Update2").await, 1);
     let security = &saved[0]["802-11-wireless-security"];
     assert_eq!(text(security, "key-mgmt"), "wpa-psk");
     assert_eq!(text(security, "psk"), PASSWORD);
@@ -150,6 +153,20 @@ async fn wrong_password(parameters: &str) {
         !flag(&network, "saved") && !flag(&network, "active")
     })
     .await;
+    // It was never a saved profile, not even during the attempt.
+    let calls: Vec<(u64, Vec<zbus::OwnedVariant>)> = setup
+        .call(
+            MANAGER_PATH,
+            "org.freedesktop.DBus.Mock",
+            "GetMethodCalls",
+            &("AddAndActivateConnection2",),
+        )
+        .await
+        .body()
+        .deserialize()
+        .unwrap();
+    let options: nexus_core::Dict = calls[0].1[3].clone().try_into().unwrap();
+    assert_eq!(text(&options, "persist"), "volatile");
     // The next attempt is not disturbed by the first one.
     setup
         .network
@@ -191,6 +208,83 @@ async fn reuses_a_saved_profile() {
 
     setup.network.deactivate_connection(UUID).await.unwrap();
     setup.network.connect_wifi("Home", "", false).await.unwrap();
+}
+
+const REAL: &str = "/org/freedesktop/NetworkManager/AccessPoint/real";
+
+/// The radio of the newest active connection.
+async fn joined(setup: &Setup) -> String {
+    let get = async |path: &str, interface: &str, name: &str| -> zbus::OwnedVariant {
+        let properties = "org.freedesktop.DBus.Properties";
+        let reply = setup
+            .call(path, properties, "Get", &(interface, name))
+            .await;
+        reply.body().deserialize().unwrap()
+    };
+    let active = get(MANAGER_PATH, NETWORK_MANAGER, "ActiveConnections").await;
+    let active: Vec<zbus::OwnedObjectPath> = active.try_into().unwrap();
+    let interface = "org.freedesktop.NetworkManager.Connection.Active";
+    let radio = get(active.last().unwrap(), interface, "SpecificObject").await;
+    zbus::OwnedObjectPath::try_from(radio).unwrap().to_string()
+}
+
+#[tokio::test]
+async fn never_joins_the_open_twin_of_a_new_network() {
+    let setup = Setup::new(&passwords()).await;
+    setup.add_access_point("twin", "Home", 99, OPEN).await;
+    setup.add_access_point("real", "Home", 40, WPA2).await;
+    eventually("the protected network shows up", async || {
+        text(&setup.access_point("Home").await.unwrap(), "security") == "wpa"
+    })
+    .await;
+    let network = &setup.network;
+    let result = network.connect_wifi("Home", "", false).await;
+    assert_error(result, "InvalidArgument");
+    assert!(setup.saved().await.is_empty());
+    network.connect_wifi("Home", PASSWORD, false).await.unwrap();
+    assert_eq!(joined(&setup).await, REAL);
+}
+
+#[tokio::test]
+async fn a_saved_network_keeps_its_security() {
+    let setup = Setup::new(&passwords()).await;
+    setup.add_access_point("twin", "Home", 99, OPEN).await;
+    setup.save(UUID, "Home", "old password").await;
+    let network = &setup.network;
+    // Only the twin is in range. Neither password may go there or be deleted.
+    for password in ["", PASSWORD] {
+        let result = network.connect_wifi("Home", password, false).await;
+        let message = assert_error(result, "Failed");
+        assert!(message.contains("weaker security"), "{message}");
+    }
+    setup
+        .add_access_point("real", "Home", 40, WPA2_AND_WPA3)
+        .await;
+    eventually("the protected network shows up", async || {
+        text(&setup.access_point("Home").await.unwrap(), "security") == "wpa"
+    })
+    .await;
+    network.connect_wifi("Home", PASSWORD, false).await.unwrap();
+    assert_eq!(joined(&setup).await, REAL);
+    let saved = setup.saved().await;
+    let security = &saved[0]["802-11-wireless-security"];
+    assert_eq!(text(security, "key-mgmt"), "wpa-psk");
+    assert_eq!(text(security, "psk"), PASSWORD);
+}
+
+#[tokio::test]
+async fn a_saved_open_network_can_get_a_password() {
+    let setup = Setup::new(&passwords()).await;
+    setup.add_access_point("real", "Home", 40, WPA2).await;
+    setup.save(UUID, "Home", "").await;
+    let network = &setup.network;
+    let result = network.connect_wifi("Home", "", false).await;
+    assert_error(result, "InvalidArgument");
+    network.connect_wifi("Home", PASSWORD, false).await.unwrap();
+    let saved = setup.saved().await;
+    assert_eq!(saved.len(), 1);
+    let security = &saved[0]["802-11-wireless-security"];
+    assert_eq!(text(security, "key-mgmt"), "wpa-psk");
 }
 
 #[tokio::test]
@@ -350,6 +444,65 @@ async fn switches() {
     .await;
     network.set_networking_enabled(true).await.unwrap();
     assert!(network.networking_enabled().await.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_last_quick_toggle_wins() {
+    let setup = Setup::new("{}").await;
+    let network = &setup.network;
+    for _ in 0..10 {
+        let (off, on) = tokio::join!(
+            network.set_wifi_enabled(false),
+            network.set_wifi_enabled(true)
+        );
+        off.unwrap();
+        on.unwrap();
+        assert!(network.wifi_enabled().await.unwrap());
+        let (off, on) = tokio::join!(
+            network.set_networking_enabled(false),
+            network.set_networking_enabled(true)
+        );
+        off.unwrap();
+        on.unwrap();
+        assert!(network.networking_enabled().await.unwrap());
+    }
+}
+
+#[tokio::test]
+async fn a_switch_that_does_not_move_is_a_failure() {
+    let setup = Setup::new(r#"{"Stuck": true}"#).await;
+    let result = setup.network.set_networking_enabled(false).await;
+    assert_error(result, "Failed");
+    assert!(setup.network.networking_enabled().await.unwrap());
+}
+
+#[tokio::test]
+async fn a_waiting_strength_does_not_delay_other_changes() {
+    let setup = Setup::new("{}").await;
+    setup.add_access_point("ap1", "Home", 50, WPA2).await;
+    let radio = "/org/freedesktop/NetworkManager/AccessPoint/ap1";
+    let set = async |strength: u8| {
+        let properties = dict! { "Strength" => strength };
+        setup.change(radio, ACCESS_POINT, properties).await;
+    };
+    set(60).await;
+    eventually("the first strength", async || {
+        strength(&setup.access_point("Home").await.unwrap()) == 60
+    })
+    .await;
+    // This one has to wait. Give the service the time to put it off: without
+    // that, both changes would go out together and prove nothing.
+    set(70).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let start = std::time::Instant::now();
+    let state = dict! { "State" => 20u32 };
+    setup.change(MANAGER_PATH, NETWORK_MANAGER, state).await;
+    eventually("the new state", async || {
+        setup.network.state().await.unwrap() == "disconnected"
+    })
+    .await;
+    let time = start.elapsed();
+    assert!(time < std::time::Duration::from_secs(1), "{time:?}");
 }
 
 #[tokio::test]

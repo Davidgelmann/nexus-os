@@ -21,6 +21,10 @@ pub const PROFILE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 pub const IP4: &str = "org.freedesktop.NetworkManager.IP4Config";
 pub const IP6: &str = "org.freedesktop.NetworkManager.IP6Config";
 
+/// The flag of `Update2` that writes a profile to the disk
+/// (NMSettingsUpdate2Flags).
+pub const TO_DISK: u32 = 0x1;
+
 /// A connection profile: section, key, value.
 pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
 

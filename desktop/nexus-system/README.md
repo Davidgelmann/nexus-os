@@ -29,7 +29,8 @@ NexusSwitch {
 }
 ```
 
-If the change is refused, the switch returns to the real state by itself.
+If the change is refused or has no effect, the switch returns to the real state
+by itself.
 
 A job with progress:
 
@@ -86,7 +87,8 @@ Column {
 | `set(name, value, callback)` | Changes a property. `callback(error)` is optional |
 | `call(method, args, callback)` | Calls a method. `args` is an array. `callback(error, result)` is optional |
 | `notified(name, args)` | A D-Bus signal arrived, for example `PairingRequested` |
-| `lost()` | The service left the bus |
+| `lost()` | The service left the bus, or `service` changed |
+| `loadFailed()` | The service did not start or did not tell its state |
 
 `error` is `null` or has `name` and `message`. The names are those of the
 contract: `NotAvailable`, `NotAuthorized`, `InvalidArgument`, `NotFound`, `Busy`,
@@ -98,8 +100,14 @@ A failure without a callback is written to the log.
 Set `service` and then `jobId`. `running`, `fraction` (0..1, or -1 while
 unknown) and `stage` follow the job, and `finished(success, error, message)`
 comes exactly once, also if the job ended before its ID was known. If the
-service stops, the job ends with the error `NotAvailable`. Set `jobId` to an
-`id` from `values.Jobs` to follow a job that another program started.
+service stops or does not run, the job ends with the error `NotAvailable`. Set
+`jobId` to an `id` from `values.Jobs` to follow a job that another program
+started.
+
+A job that the service does not name within three seconds ends with `NotFound`.
+Jobs started through the same `NexusService` are known from the reply. Use that
+object for `service`, above all for `Hardware`: it has no list of its jobs, so
+another object learns of a job only from its signals.
 
 ## Architecture
 
@@ -110,7 +118,8 @@ service stops, the job ends with the error `NotAvailable`. Set `jobId` to an
   do not fit the D-Bus type are refused, not rounded.
 - `ServiceValues` is the object behind `values`.
 - `NexusService` starts the service on first use, listens before it reads the
-  state, and reads it again when the service restarts. Signals from any other
+  state, and reads it again when the service restarts. Changes that arrive while
+  it reads are newer than the answer and win. Signals from any other
   program on the bus are ignored. Calls have no time limit, because they may
   wait for a password; if the service stops, they end with `NotAvailable`.
 

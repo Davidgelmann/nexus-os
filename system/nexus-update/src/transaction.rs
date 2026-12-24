@@ -120,14 +120,20 @@ pub async fn run(
     .map_err(pk::call_error)?;
 
     let mut tracker = Tracker::default();
-    let mut cancel_sent = false;
+    let mut cancel_accepted = false;
+    // Cancelling was refused and nothing has changed since.
+    let mut refused = false;
     loop {
-        if cancel.is_cancelled() && tracker.progress.cancellable() && !cancel_sent {
-            cancel_sent = true;
-            // It fails if the transaction ends at the same time. The result
-            // that follows tells what happened.
-            if let Err(error) = transaction.cancel().await {
-                tracing::debug!(%error, "PackageKit did not cancel");
+        if cancel.is_cancelled() && !cancel_accepted && tracker.progress.cancellable() && !refused {
+            match transaction.cancel().await {
+                Ok(()) => cancel_accepted = true,
+                // The transaction ends at the same time, and its result tells
+                // what happened. Or PackageKit has just begun something that
+                // it must not stop, so ask again when it reports a change.
+                Err(error) => {
+                    tracing::debug!(%error, "PackageKit did not cancel");
+                    refused = true;
+                }
             }
         }
         let before = tracker.progress;
@@ -146,6 +152,7 @@ pub async fn run(
             () = cancel.cancelled(), if !cancel.is_cancelled() => {}
         }
         if tracker.progress != before {
+            refused = false;
             on_progress(tracker.progress);
         }
     }

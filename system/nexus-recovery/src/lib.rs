@@ -5,10 +5,12 @@
 
 mod btrfs;
 pub mod config;
+mod dpkg;
 pub mod engine;
 mod grub;
 pub mod host;
 mod layout;
+mod nested;
 mod polkit;
 pub mod service;
 pub mod snapshot;

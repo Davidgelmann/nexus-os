@@ -35,36 +35,28 @@ pub async fn answer<T>(call: impl Future<Output = zbus::Result<T>>) -> Result<T>
     }
 }
 
-/// Like [`Error::from_service`], with the names that matter here. zbus reports
-/// the standard errors as `Error::FDO`, which `from_service` calls `Failed`.
+/// Like [`Error::from_service`], with the names that logind adds.
 pub fn service_error(error: zbus::Error) -> Error {
-    let (name, detail) = match &error {
-        zbus::Error::MethodError(name, detail, _) => (name.to_string(), detail.clone()),
-        zbus::Error::FDO(error) => (
-            error.name().to_string(),
-            error.description().map(str::to_owned),
+    let (name, text) = match &error {
+        zbus::Error::MethodError(name, detail, _) => {
+            let text = detail.clone().unwrap_or_else(|| name.to_string());
+            (name.to_string(), text)
+        }
+        // zbus has its own variant for the standard names.
+        zbus::Error::FDO(standard) => (
+            standard.name().to_string(),
+            standard.description().unwrap_or_default().to_owned(),
         ),
         _ => return Error::from_service(error),
     };
-    let text = detail.unwrap_or_else(|| name.clone());
     match name.as_str() {
-        "org.freedesktop.DBus.Error.ServiceUnknown"
-        | "org.freedesktop.DBus.Error.NameHasNoOwner"
-        | "org.freedesktop.DBus.Error.NoReply"
-        | "org.freedesktop.DBus.Error.Disconnected"
-        | "org.freedesktop.DBus.Error.NotSupported"
+        // The kernel or the firmware cannot do it.
+        "org.freedesktop.DBus.Error.NotSupported"
         | "org.freedesktop.login1.SleepVerbNotSupported"
         | "org.freedesktop.login1.NotInControl" => Error::NotAvailable(text),
-        "org.freedesktop.DBus.Error.AccessDenied"
-        | "org.freedesktop.DBus.Error.AuthFailed"
-        | "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired" => {
-            Error::NotAuthorized(text)
-        }
-        "org.freedesktop.DBus.Error.InvalidArgs" => Error::InvalidArgument(text),
-        "org.freedesktop.DBus.Error.UnknownObject" => Error::NotFound(text),
         "org.freedesktop.login1.BlockedByInhibitorLock"
         | "org.freedesktop.login1.OperationInProgress" => Error::Busy(text),
-        _ => Error::Failed(text),
+        _ => Error::from_service(error),
     }
 }
 
@@ -86,6 +78,10 @@ mod tests {
         assert_eq!(
             error(zbus::fdo::Error::NoMemory("full".into())),
             Error::Failed("full".into())
+        );
+        assert_eq!(
+            error(zbus::fdo::Error::NotSupported("no swap".into())),
+            Error::NotAvailable("no swap".into())
         );
     }
 

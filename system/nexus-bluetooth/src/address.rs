@@ -48,6 +48,16 @@ impl fmt::Display for Address {
     }
 }
 
+/// A device with the address under which clients hear about it.
+///
+/// Only the path stays the same: a device with a private address gets its real
+/// one while it is being paired (`device_update_addr` in BlueZ).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Peer {
+    pub path: String,
+    pub address: Address,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

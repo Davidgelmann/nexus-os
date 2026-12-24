@@ -2,7 +2,8 @@
 //!
 //! BlueZ sees one search, because all calls come from one connection. It runs
 //! while at least one caller wants it. Each caller's wish ends when the caller
-//! stops it, leaves the bus or after the time limit.
+//! stops it, leaves the bus or after the time limit. A wish outlives an adapter
+//! that is turned off: the search goes on when one is on again.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,6 +29,9 @@ struct Session {
 struct Target {
     owner: OwnedUniqueName,
     adapter: String,
+    /// BlueZ forgets its searches when the adapter is turned off. A search from
+    /// before that has another epoch, even if the adapter is on again.
+    epoch: u64,
 }
 
 #[derive(Debug, Default)]
@@ -44,12 +48,42 @@ pub struct Discovery {
     inner: Mutex<Inner>,
 }
 
+/// The adapter that has to search, even if it is off.
 fn target(shared: &Shared) -> Option<Target> {
     let model = shared.model.borrow();
+    let (adapter, epoch) = model.search_adapter()?;
     Some(Target {
         owner: model.owner.clone()?,
-        adapter: model.powered_adapter()?.to_owned(),
+        adapter: adapter.to_owned(),
+        epoch,
     })
+}
+
+/// Makes sure that this adapter searches, and no other.
+async fn run(shared: &Shared, inner: &mut Inner, target: Target) -> Result<()> {
+    if inner.running.as_ref() == Some(&target) {
+        return Ok(());
+    }
+    leave(shared, inner, Some(&target)).await;
+    let proxy = bluez::adapter(&shared.system, &target.owner, &target.adapter)
+        .await
+        .map_err(bluez::client_error)?;
+    match proxy.start_discovery().await {
+        // BlueZ still has the search of this connection.
+        Err(error) if bluez::is(&error, "InProgress") => {}
+        result => result.map_err(bluez::client_error)?,
+    }
+    inner.running = Some(target);
+    Ok(())
+}
+
+/// Forgets the running search, and stops it if another adapter takes over.
+async fn leave(shared: &Shared, inner: &mut Inner, next: Option<&Target>) {
+    if let Some(old) = inner.running.take()
+        && next.is_some_and(|next| next.owner == old.owner && next.adapter != old.adapter)
+    {
+        stop_search(shared, &old).await;
+    }
 }
 
 async fn stop_search(shared: &Shared, target: &Target) {
@@ -69,27 +103,10 @@ async fn stop_search(shared: &Shared, target: &Target) {
 /// Starts a search or extends the caller's running one.
 pub async fn start(shared: &Arc<Shared>, caller: OwnedUniqueName) -> Result<()> {
     let mut inner = shared.discovery.inner.lock().await;
-    if inner.running.is_none() {
-        let (owner, adapter) = {
-            let model = shared.model.borrow();
-            // A powered-off adapter is asked too. BlueZ knows better whether
-            // it was turned on a moment ago.
-            model
-                .owner
-                .clone()
-                .zip(model.adapter().map(str::to_owned))
-                .ok_or_else(crate::no_adapter)?
-        };
-        let proxy = bluez::adapter(&shared.system, &owner, &adapter)
-            .await
-            .map_err(bluez::client_error)?;
-        match proxy.start_discovery().await {
-            // BlueZ still has the search of this connection.
-            Err(error) if bluez::is(&error, "InProgress") => {}
-            result => result.map_err(bluez::client_error)?,
-        }
-        inner.running = Some(Target { owner, adapter });
-    }
+    // A powered-off adapter is asked too. BlueZ knows better whether it was
+    // turned on a moment ago.
+    let target = target(shared).ok_or_else(crate::no_adapter)?;
+    run(shared, &mut inner, target).await?;
     inner.next += 1;
     let id = inner.next;
     let (alive, ended) = oneshot::channel();
@@ -116,12 +133,21 @@ async fn finish(shared: &Shared, inner: &mut Inner) {
     }
 }
 
-/// Forgets a search whose adapter is gone, off or no longer the chosen one.
+/// Brings the search in line with the adapters after one was added, removed,
+/// turned on or turned off.
 pub async fn refresh(shared: &Shared) {
     let mut inner = shared.discovery.inner.lock().await;
-    if inner.running.is_some() && inner.running != target(shared) {
-        inner.sessions.clear();
-        finish(shared, &mut inner).await;
+    let target = target(shared);
+    if inner.running.is_some() && inner.running != target {
+        leave(shared, &mut inner, target.as_ref()).await;
+    }
+    let powered = shared.model.borrow().powered_adapter().is_some();
+    if let Some(target) = target
+        && powered
+        && !inner.sessions.is_empty()
+        && let Err(error) = run(shared, &mut inner, target).await
+    {
+        tracing::warn!(%error, "cannot go on with the search");
     }
 }
 

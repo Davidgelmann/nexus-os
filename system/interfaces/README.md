@@ -12,6 +12,9 @@ what the running services report, so change both together.
 Each object has the interface named after it, for example
 `io.github.davidgelmann.Nexus1.Power`. Both services start on first use.
 
+On a computer, `nexus-services` is a systemd user unit and `nexus-recoveryd` a
+system unit. The packages from `system/build-package.sh` install both.
+
 ## Conventions
 
 - State is in properties and announced with `PropertiesChanged`. Do not poll.
@@ -22,6 +25,12 @@ Each object has the interface named after it, for example
   `NotAvailable`. The object stays, and `Available` changes when it returns.
 - Work that takes long returns a job ID at once. `JobProgress` and exactly one
   `JobFinished` follow. The signals can arrive before the method's reply.
+- `fraction` and `stage` in `Jobs` are current when you read the property. Changes
+  to them are announced with `JobProgress` only, not with `PropertiesChanged`,
+  which comes when a job starts or ends.
+- Some methods answer late: `ConnectWifi`, `ActivateConnection`, `Pair`, and all
+  that ask for a password. That can take minutes. D-Bus libraries give up after 25
+  seconds by default, so set no time limit, or a long one, for these calls.
 - Errors are `io.github.davidgelmann.Nexus1.Error.` + `NotAvailable`,
   `NotAuthorized`, `InvalidArgument`, `NotFound`, `Busy`, `Cancelled` or
   `Failed`. The message is in English and meant for logs and details.

@@ -13,7 +13,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{Dict, Error, Result, dict};
 
-/// Progress signals are at least this far apart, unless the stage changes.
+/// Progress signals are at least this far apart, unless the stage changes. The
+/// last value of a pause follows when the pause ends.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +39,20 @@ struct State {
     stage: String,
     /// `None` when the job cannot be cancelled.
     cancel: Option<CancellationToken>,
+    last_signal: Option<Instant>,
+    /// The values above changed after the last signal.
+    unsent: bool,
+    /// A task will send them.
+    sender_waits: bool,
+}
+
+impl State {
+    /// The time until the next signal may be sent.
+    fn pause(&self) -> Duration {
+        self.last_signal.map_or(Duration::ZERO, |last| {
+            PROGRESS_INTERVAL.saturating_sub(last.elapsed())
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -55,6 +70,33 @@ impl Inner {
     fn send(&self, event: Event) {
         // The receiver only closes when the service stops.
         let _ = self.events.send(event);
+    }
+
+    /// The caller holds the lock, so no progress can follow the result.
+    fn send_progress(&self, job: &str, state: &mut State) {
+        state.last_signal = Some(Instant::now());
+        state.unsent = false;
+        self.send(Event::Progress {
+            job: job.to_owned(),
+            fraction: state.fraction,
+            stage: state.stage.clone(),
+        });
+    }
+
+    /// Sends what is unsent if it is time to. Returns how long to wait
+    /// otherwise.
+    fn send_later(&self, job: &str) -> Option<Duration> {
+        let mut running = self.running();
+        let state = running.get_mut(job)?;
+        if state.unsent {
+            let pause = state.pause();
+            if !pause.is_zero() {
+                return Some(pause);
+            }
+            self.send_progress(job, state);
+        }
+        state.sender_waits = false;
+        None
     }
 }
 
@@ -95,6 +137,9 @@ impl Jobs {
                 fraction: -1.0,
                 stage: String::new(),
                 cancel: cancellable.then(|| cancel.clone()),
+                last_signal: None,
+                unsent: false,
+                sender_waits: false,
             },
         );
         self.inner.send(Event::ListChanged);
@@ -103,7 +148,6 @@ impl Jobs {
             id,
             cancel,
             inner: self.inner.clone(),
-            last_signal: None,
             finished: false,
         }
     }
@@ -155,7 +199,6 @@ pub struct Job {
     id: String,
     cancel: CancellationToken,
     inner: Arc<Inner>,
-    last_signal: Option<Instant>,
     finished: bool,
 }
 
@@ -170,6 +213,19 @@ impl Job {
         self.cancel.clone()
     }
 
+    /// Allows or forbids [`Jobs::cancel`] from now on. A cancellation that was
+    /// accepted before stays in force.
+    pub fn set_cancellable(&self, cancellable: bool) {
+        let mut running = self.inner.running();
+        let Some(state) = running.get_mut(&self.id) else {
+            return;
+        };
+        if state.cancel.is_some() != cancellable {
+            state.cancel = cancellable.then(|| self.cancel.clone());
+            self.inner.send(Event::ListChanged);
+        }
+    }
+
     /// Reports progress. `fraction` is 0 to 1, or negative while unknown.
     pub fn progress(&mut self, fraction: f64, stage: &str) {
         let fraction = if fraction < 0.0 || fraction.is_nan() {
@@ -177,28 +233,32 @@ impl Job {
         } else {
             fraction.min(1.0)
         };
-        let new_stage = {
-            let mut running = self.inner.running();
-            let Some(state) = running.get_mut(&self.id) else {
-                return;
-            };
-            let new_stage = state.stage != stage;
-            if !new_stage && state.fraction == fraction {
-                return;
-            }
-            state.fraction = fraction;
-            stage.clone_into(&mut state.stage);
-            new_stage
+        let mut running = self.inner.running();
+        let Some(state) = running.get_mut(&self.id) else {
+            return;
         };
-        let due = self
-            .last_signal
-            .is_none_or(|last| last.elapsed() >= PROGRESS_INTERVAL);
-        if new_stage || due {
-            self.last_signal = Some(Instant::now());
-            self.inner.send(Event::Progress {
-                job: self.id.clone(),
-                fraction,
-                stage: stage.to_owned(),
+        let new_stage = state.stage != stage;
+        if !new_stage && state.fraction == fraction {
+            return;
+        }
+        state.fraction = fraction;
+        stage.clone_into(&mut state.stage);
+        state.unsent = true;
+        let pause = state.pause();
+        if new_stage || pause.is_zero() {
+            self.inner.send_progress(&self.id, state);
+        } else if !state.sender_waits
+            // Without a runtime the value waits for the next call.
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            state.sender_waits = true;
+            let (inner, id) = (self.inner.clone(), self.id.clone());
+            runtime.spawn(async move {
+                let mut wait = Some(pause);
+                while let Some(pause) = wait {
+                    tokio::time::sleep(pause).await;
+                    wait = inner.send_later(&id);
+                }
             });
         }
     }
@@ -300,6 +360,56 @@ mod tests {
             .collect();
         assert!(progress.len() < 10, "{progress:?}");
         assert_eq!(progress.last(), Some(&(1.0, "installing".to_owned())));
+    }
+
+    #[tokio::test]
+    async fn the_last_progress_arrives() {
+        let (jobs, mut events) = Jobs::new();
+        let mut job = jobs.start("install", true);
+        for step in 0..=100 {
+            job.progress(f64::from(step) / 100.0, "downloading");
+        }
+        // The job is silent now, but still runs.
+        let last = async {
+            let mut signals = 0;
+            while let Some(event) = events.recv().await {
+                if let Event::Progress { fraction, .. } = event {
+                    signals += 1;
+                    if fraction == 1.0 {
+                        break;
+                    }
+                }
+            }
+            signals
+        };
+        let signals = tokio::time::timeout(Duration::from_secs(10), last)
+            .await
+            .unwrap();
+        assert!(signals < 10, "{signals} signals");
+        // Nothing follows the result.
+        job.progress(0.5, "downloading");
+        job.finish(Ok(()));
+        tokio::time::sleep(2 * PROGRESS_INTERVAL).await;
+        assert!(matches!(
+            drain(&mut events).last(),
+            Some(Event::Finished { .. })
+        ));
+    }
+
+    #[test]
+    fn a_job_changes_whether_it_can_be_cancelled() {
+        let (jobs, mut events) = Jobs::new();
+        let job = jobs.start("install", true);
+        drain(&mut events);
+        job.set_cancellable(true);
+        assert!(drain(&mut events).is_empty(), "nothing has changed");
+        job.set_cancellable(false);
+        assert_eq!(drain(&mut events), [Event::ListChanged]);
+        assert!(matches!(jobs.cancel(job.id()), Err(Error::Busy(_))));
+        assert!(!job.cancel_token().is_cancelled());
+        job.set_cancellable(true);
+        jobs.cancel(job.id()).unwrap();
+        assert!(job.cancel_token().is_cancelled());
     }
 
     #[test]

@@ -9,6 +9,7 @@
 
 /// Follows one job of a service. Set `jobId` to what the method returned. It
 /// does not matter if the job has ended by then: `finished` still follows once.
+/// A job that the service does not know ends with the error "NotFound".
 class NexusJob : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
@@ -49,6 +50,9 @@ Q_SIGNALS:
 private:
     void follow();
     void update(const NexusService::JobState &state, bool running);
+    void end(const NexusService::JobState &state);
+    void endLater(const NexusService::JobState &state);
+    void giveUpIfUnknown();
     void onNotified(const QString &name, const QJSValue &args);
     void onLost();
 
@@ -58,6 +62,8 @@ private:
     QString m_stage;
     bool m_running = false;
     bool m_complete = false;
+    // The result of this job is reported or on its way.
+    bool m_ended = false;
     // Counts changes of the followed job, so that a late report is dropped.
     int m_generation = 0;
 };

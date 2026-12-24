@@ -1,5 +1,6 @@
 //! Batteries, power profiles, brightness and power actions.
 
+mod arrival;
 mod backlight;
 mod bus;
 mod logind;
@@ -10,7 +11,7 @@ mod upower;
 mod watch;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use nexus_core::bus::ROOT_PATH;
@@ -20,6 +21,7 @@ use zbus::Connection;
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 
+use arrival::Arrivals;
 use backlight::Backlight;
 use state::Shared;
 
@@ -49,7 +51,7 @@ pub async fn start_with(context: &Context, backlights: &Path, changed: Arc<Notif
         shared: shared.clone(),
         backlights: backlights.to_owned(),
         writing: tokio::sync::Mutex::new(()),
-        newest: Mutex::default(),
+        arrivals: Mutex::default(),
     };
     context
         .session
@@ -88,23 +90,13 @@ struct Power {
     backlights: PathBuf,
     /// Held while a brightness is written.
     writing: tokio::sync::Mutex<()>,
-    /// Sender and serial number of the newest request for a brightness.
-    newest: Mutex<Option<(String, u32)>>,
+    /// The requests for a brightness, so that an old one cannot win.
+    arrivals: Mutex<Arrivals>,
 }
 
 impl Power {
-    /// Notes a request for a brightness and tells whether it is the newest of
-    /// its sender. A slider sends many at once. Each runs in a task of its own,
-    /// so without this an old one could win.
-    fn is_newest(&self, request: &(String, u32)) -> bool {
-        let mut newest = self.newest.lock().unwrap_or_else(PoisonError::into_inner);
-        match &*newest {
-            Some((sender, serial)) if *sender == request.0 && *serial > request.1 => false,
-            _ => {
-                *newest = Some(request.clone());
-                true
-            }
-        }
+    fn arrivals(&self) -> MutexGuard<'_, Arrivals> {
+        self.arrivals.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     async fn write_brightness(&self, fraction: f64) -> Result<()> {
@@ -198,14 +190,11 @@ impl Power {
             let serial = header.primary().serial_num().get();
             (sender.unwrap_or_default(), serial)
         });
-        let is_newest = || {
-            request
-                .as_ref()
-                .is_none_or(|request| self.is_newest(request))
-        };
-        is_newest();
+        if let Some(request) = &request {
+            self.arrivals().note(request);
+        }
         let _writing = self.writing.lock().await;
-        if !is_newest() {
+        if request.is_some_and(|request| !self.arrivals().is_newest(&request)) {
             // The person already chose another value.
             return Ok(());
         }

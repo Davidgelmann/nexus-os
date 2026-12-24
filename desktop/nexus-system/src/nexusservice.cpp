@@ -46,12 +46,17 @@ void NexusService::setService(const QString &service)
     if (service == m_service) {
         return;
     }
+    // Everything is switched before the first signal, so that a handler which
+    // changes the service again finds no mixture of two services.
+    const bool wasRunning = !m_owner.isEmpty();
+    const bool wasReady = isReady();
     if (m_description.isValid()) {
         subscribe(false);
-        delete std::exchange(m_ownerQuery, nullptr);
-        setOwner(QString());
-        delete std::exchange(m_loading, nullptr);
     }
+    delete std::exchange(m_ownerQuery, nullptr);
+    forgetOwner();
+    m_state = State::Unavailable;
+    ++m_generation;
     m_service = service;
     m_description = InterfaceDescription::load(service);
     // Names cannot be removed from a property map, so each service has its own.
@@ -70,18 +75,19 @@ void NexusService::setService(const QString &service)
             QDBusMessage::createMethodCall(busService, busPath, busService, QStringLiteral("GetNameOwner"));
         query << m_description.busName;
         m_ownerQuery = new QDBusPendingCallWatcher(bus().asyncCall(query, noTimeout), this);
-        connect(m_ownerQuery, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
-            m_ownerQuery = nullptr;
-            watcher->deleteLater();
-            // An error means that it does not run yet. NameOwnerChanged follows.
-            if (!watcher->isError() && m_owner.isEmpty()) {
-                setOwner(watcher->reply().arguments().value(0).toString());
-            }
-        });
+        connect(m_ownerQuery, &QDBusPendingCallWatcher::finished, this, &NexusService::takeOwner);
         load();
     } else if (!service.isEmpty()) {
         qmlWarning(this) << "Unknown service \"" << service
                          << "\". Known: " << InterfaceDescription::services().join(QStringLiteral(", "));
+    }
+    // All of them, even if a handler changes the service: they only say "look
+    // again", and the change inside the handler does not repeat the first two.
+    if (wasRunning) {
+        Q_EMIT lost();
+    }
+    if (wasReady) {
+        Q_EMIT readyChanged();
     }
     Q_EMIT serviceChanged();
     Q_EMIT valuesChanged();
@@ -109,13 +115,40 @@ void NexusService::subscribe(bool enable)
     }
 }
 
+// Qt can announce a reply later than signals that arrived after it. So whatever
+// needs the owner calls this first; the reply itself is there in time.
+void NexusService::takeOwner()
+{
+    if (!m_ownerQuery || !m_ownerQuery->isFinished()) {
+        return;
+    }
+    QDBusPendingCallWatcher *query = std::exchange(m_ownerQuery, nullptr);
+    query->deleteLater();
+    // An error means that it does not run yet. NameOwnerChanged follows.
+    if (!query->isError()) {
+        setOwner(query->reply().arguments().value(0).toString());
+    }
+}
+
 void NexusService::onNameOwnerChanged(const QDBusMessage &message)
 {
     // Without this check any program could announce itself as the service.
     if (message.service() == busService && m_description.isValid() &&
         message.arguments().value(0).toString() == m_description.busName) {
+        // This says all that the query could, and may be newer.
+        delete std::exchange(m_ownerQuery, nullptr);
         setOwner(message.arguments().value(2).toString());
     }
+}
+
+void NexusService::forgetOwner()
+{
+    m_owner.clear();
+    delete std::exchange(m_loading, nullptr);
+    m_changedWhileLoading.clear();
+    m_loadAgain = false;
+    m_jobs.clear();
+    m_finishedJobs.clear();
 }
 
 void NexusService::setOwner(const QString &owner)
@@ -124,16 +157,13 @@ void NexusService::setOwner(const QString &owner)
         return;
     }
     if (!m_owner.isEmpty()) {
-        m_owner.clear();
-        delete std::exchange(m_loading, nullptr);
-        m_jobs.clear();
-        m_finishedJobs.clear();
-        setReady(false);
-        resetValues();
-        const QString service = m_service;
+        forgetOwner();
+        if (!setState(State::Unavailable) || !resetValues()) {
+            return;
+        }
+        const int generation = m_generation;
         Q_EMIT lost();
-        // A handler may have turned this object to another service.
-        if (service != m_service) {
+        if (generation != m_generation) {
             return;
         }
     }
@@ -146,7 +176,12 @@ void NexusService::setOwner(const QString &owner)
 
 void NexusService::load()
 {
-    delete m_loading;
+    m_changedWhileLoading.clear();
+    m_loadAgain = false;
+    // While values are read again, the known ones stay valid.
+    if (!isReady()) {
+        m_state = State::Loading;
+    }
     QDBusMessage message = QDBusMessage::createMethodCall(m_description.busName, m_description.path,
                                                           propertiesInterface, QStringLiteral("GetAll"));
     message << m_description.interface;
@@ -156,61 +191,86 @@ void NexusService::load()
 
 void NexusService::onLoaded(QDBusPendingCallWatcher *watcher)
 {
+    takeOwner();
     m_loading = nullptr;
     watcher->deleteLater();
     if (watcher->isError()) {
         // Tried again when the service appears on the bus.
         qmlWarning(this) << "Cannot read " << m_description.interface << ": " << watcher->error().message();
+        if (!isReady() && setState(State::Unavailable)) {
+            Q_EMIT loadFailed();
+        }
         return;
     }
-    apply(DBusValues::toPlain(watcher->reply().arguments().value(0)).toMap());
-    setReady(true);
+    QVariantMap values = DBusValues::toPlain(watcher->reply().arguments().value(0)).toMap();
+    values.insert(m_changedWhileLoading);
+    if (apply(values) && setState(State::Ready) && m_loadAgain) {
+        load();
+    }
 }
 
 void NexusService::onPropertiesChanged(const QDBusMessage &message)
 {
-    // Changes before the first full state are part of that state.
-    if (m_owner.isEmpty() || message.service() != m_owner || !m_ready) {
+    takeOwner();
+    if (m_owner.isEmpty() || message.service() != m_owner || (!isReady() && !m_loading)) {
         return;
     }
     const QVariantList arguments = message.arguments();
     if (arguments.value(0).toString() != m_description.interface) {
         return;
     }
-    apply(DBusValues::toPlain(arguments.value(1)).toMap());
+    const QVariantMap changed = DBusValues::toPlain(arguments.value(1)).toMap();
     // Changed, but sent without the new value.
-    if (!arguments.value(2).toStringList().isEmpty()) {
+    const QStringList invalidated = arguments.value(2).toStringList();
+    if (m_loading) {
+        m_changedWhileLoading.insert(changed);
+        for (const QString &name : invalidated) {
+            m_changedWhileLoading.remove(name);
+        }
+        m_loadAgain |= !invalidated.isEmpty();
+    }
+    if (isReady() && apply(changed) && !invalidated.isEmpty() && !m_loading) {
         load();
     }
 }
 
-void NexusService::apply(const QVariantMap &values)
+bool NexusService::apply(const QVariantMap &values)
 {
+    const int generation = m_generation;
     for (auto it = values.cbegin(); it != values.cend(); ++it) {
         if (m_description.properties.contains(it.key())) {
             m_values->update(it.key(), it.value());
+            if (generation != m_generation) {
+                return false;
+            }
         }
     }
+    return true;
 }
 
-void NexusService::resetValues()
+bool NexusService::resetValues()
 {
-    const auto &properties = m_description.properties;
-    for (auto it = properties.cbegin(); it != properties.cend(); ++it) {
-        m_values->update(it.key(), DBusValues::defaultFor(it->type));
+    QVariantMap defaults;
+    for (auto it = m_description.properties.cbegin(); it != m_description.properties.cend(); ++it) {
+        defaults.insert(it.key(), DBusValues::defaultFor(it->type));
     }
+    return apply(defaults);
 }
 
-void NexusService::setReady(bool ready)
+bool NexusService::setState(State state)
 {
-    if (ready != m_ready) {
-        m_ready = ready;
+    const int generation = m_generation;
+    const bool wasReady = isReady();
+    m_state = state;
+    if (isReady() != wasReady) {
         Q_EMIT readyChanged();
     }
+    return generation == m_generation;
 }
 
 void NexusService::onSignal(const QDBusMessage &message)
 {
+    takeOwner();
     if (m_owner.isEmpty() || message.service() != m_owner) {
         return;
     }
@@ -244,22 +304,21 @@ void NexusService::recordJob(const QString &name, const QVariantList &args)
     }
 }
 
-NexusService::JobState NexusService::jobState(const QString &job) const
+std::optional<NexusService::JobState> NexusService::jobState(const QString &job) const
 {
     if (const auto known = m_jobs.constFind(job); known != m_jobs.cend()) {
         return *known;
     }
     // Started before this program, for example by another window.
-    JobState state;
     const QVariantList running = m_values->plain(QStringLiteral("Jobs")).toList();
     for (const QVariant &entry : running) {
         const QVariantMap map = entry.toMap();
         if (map.value(QStringLiteral("id")).toString() == job) {
-            state.fraction = map.value(QStringLiteral("fraction"), -1).toDouble();
-            state.stage = map.value(QStringLiteral("stage")).toString();
+            return JobState{.fraction = map.value(QStringLiteral("fraction"), -1).toDouble(),
+                            .stage = map.value(QStringLiteral("stage")).toString()};
         }
     }
-    return state;
+    return std::nullopt;
 }
 
 void NexusService::set(const QString &name, const QJSValue &value, const QJSValue &callback)
@@ -330,31 +389,42 @@ void NexusService::call(const QString &method, const QJSValue &args, const QJSVa
     QDBusMessage message =
         QDBusMessage::createMethodCall(m_description.busName, m_description.path, m_description.interface, method);
     message.setArguments(converted);
-    send(message, what, callback);
+    send(message, what, callback, QString(), description->startsJob);
 }
 
 void NexusService::send(const QDBusMessage &message, const QString &what, const QJSValue &callback,
-                        const QString &property)
+                        const QString &property, bool startsJob)
 {
     // Lets polkit ask the person for a password.
     QDBusMessage request = message;
     request.setInteractiveAuthorizationAllowed(true);
     auto *watcher = new QDBusPendingCallWatcher(bus().asyncCall(request, noTimeout), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, what, callback, property, values = m_values](QDBusPendingCallWatcher *finished) {
+            [this, what, callback, property, startsJob, generation = m_generation,
+             owner = m_owner](QDBusPendingCallWatcher *finished) {
                 finished->deleteLater();
+                // Also on success: the service may have kept the old value.
+                if (!property.isEmpty() && generation == m_generation) {
+                    m_values->announce(property);
+                }
                 if (finished->isError()) {
                     const QDBusError error = finished->error();
                     if (!callback.isCallable()) {
                         qmlWarning(this) << what << " failed: " << error.name() << ": " << error.message();
                     }
-                    if (!property.isEmpty() && values == m_values) {
-                        m_values->announce(property);
-                    }
                     finish(what, callback, {makeError(DBusValues::shortErrorName(error.name()), error.message())});
                     return;
                 }
                 const QVariantList results = DBusValues::toPlain(finished->reply().arguments()).toList();
+                // The job may not be in `Jobs` yet, and not every service has that.
+                // Not if the service that answered has left the bus since. A
+                // service that this call started had no owner before.
+                takeOwner();
+                if (startsJob && generation == m_generation && !m_owner.isEmpty() &&
+                    (owner.isEmpty() || owner == m_owner)) {
+                    const QString job = results.value(0).toString();
+                    m_jobs.insert(job, jobState(job).value_or(JobState()));
+                }
                 QJSValue result;
                 if (QJSEngine *engine = qjsEngine(this); engine && !results.isEmpty()) {
                     result = DBusValues::toScript(*engine, results.size() == 1 ? results.first() : QVariant(results));

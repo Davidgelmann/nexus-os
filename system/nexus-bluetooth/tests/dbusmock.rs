@@ -215,6 +215,64 @@ async fn several_callers_share_a_search() {
     first.discovering(false).await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_last_quick_toggle_wins() {
+    let buses = TestBuses::start();
+    let _bluez = Bluez::with_phone(&buses).await;
+    let (_context, client) = start(&buses, timing()).await;
+    client.available(true).await;
+    let proxy = &client.proxy;
+    for _ in 0..10 {
+        let (off, on) = tokio::join!(proxy.set_enabled(false), proxy.set_enabled(true));
+        off.unwrap();
+        on.unwrap();
+        assert!(proxy.enabled().await.unwrap());
+        let (on, off) = tokio::join!(proxy.set_discoverable(true), proxy.set_discoverable(false));
+        on.unwrap();
+        off.unwrap();
+        assert!(!proxy.discoverable().await.unwrap());
+    }
+}
+
+#[tokio::test]
+async fn a_search_goes_on_after_the_adapter_was_off() {
+    let buses = TestBuses::start();
+    let bluez = Bluez::with_phone(&buses).await;
+    let (_context, client) = start(&buses, timing()).await;
+    client.available(true).await;
+    client.proxy.start_discovery().await.unwrap();
+    client.discovering(true).await;
+    let hci0 = "/org/bluez/hci0";
+    for round in 1..=10 {
+        // BlueZ forgets the search when the adapter is turned off.
+        let off = nexus_core::dict! { "Powered" => false, "Discovering" => false };
+        for properties in [off, nexus_core::dict! { "Powered" => true }] {
+            bluez
+                .connection
+                .call_method(
+                    Some("org.bluez"),
+                    hci0,
+                    Some("org.freedesktop.DBus.Mock"),
+                    "UpdateProperties",
+                    &("org.bluez.Adapter1", properties),
+                )
+                .await
+                .unwrap();
+        }
+        // Asking again must not rely on the search that BlueZ forgot.
+        if round % 2 == 0 {
+            client.proxy.start_discovery().await.unwrap();
+        }
+        eventually("another search", async || {
+            bluez.count(hci0, "StartDiscovery").await > round
+        })
+        .await;
+        client.discovering(true).await;
+    }
+    client.proxy.stop_discovery().await.unwrap();
+    client.discovering(false).await;
+}
+
 #[tokio::test]
 async fn a_search_ends_by_itself() {
     let buses = TestBuses::start();

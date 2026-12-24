@@ -21,9 +21,9 @@ UMask=0077
 
 # The top level of the disk is mounted for each operation, for nobody else.
 PrivateMounts=yes
-# Mounting and Btrfs snapshots need SYS_ADMIN. The other two let root handle
-# files of all users, which deleting a snapshot does.
-CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_OVERRIDE CAP_FOWNER
+# Mounting and Btrfs snapshots need SYS_ADMIN. The others let root handle files
+# of all users, which deleting and restoring a snapshot does.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
 SystemCallFilter=@system-service @mount
 SystemCallErrorNumber=EPERM
 SystemCallArchitectures=native

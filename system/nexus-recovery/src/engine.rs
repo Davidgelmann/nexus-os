@@ -21,7 +21,7 @@ use crate::host::{Host, read_optional};
 use crate::layout::{self, Layout, Running};
 use crate::snapshot::{Id, Kind, Restore, Snapshot, check_description};
 use crate::top::Top;
-use crate::{btrfs, grub};
+use crate::{btrfs, dpkg, grub, nested};
 
 /// What clients see.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -31,6 +31,8 @@ pub struct State {
     /// Newest first.
     pub snapshots: Vec<Snapshot>,
     pub pending: Option<Id>,
+    /// The snapshot that runs now, when it was chosen in the GRUB menu.
+    pub booted: Option<Id>,
 }
 
 #[derive(Clone, Debug)]
@@ -54,12 +56,14 @@ impl Engine {
                 };
             }
         };
+        let booted = booted(&layout.running);
         match self.open(layout).and_then(|open| open.state()) {
             Ok(state) => state,
             Err(error) => {
                 tracing::error!(%error, "cannot read the snapshots");
                 State {
                     unsupported: format!("The snapshots cannot be read: {}.", error.message()),
+                    booted,
                     ..State::default()
                 }
             }
@@ -94,7 +98,7 @@ impl Engine {
         let result = work(&open);
         // The change itself counts. The next operation repeats a failed update.
         if let Err(error) = open.state() {
-            tracing::error!(%error, "cannot update the GRUB menu");
+            tracing::error!(%error, "cannot read the snapshots after the change");
         }
         result
     }
@@ -102,11 +106,15 @@ impl Engine {
     /// Makes a snapshot that a person asked for.
     pub fn create(&self, description: &str) -> Result<Id> {
         check_description(description)?;
-        self.change(|open| open.create(Kind::Manual, description))
+        self.change(|open| {
+            dpkg::check_idle(&self.host)?;
+            open.create(Kind::Manual, description)
+        })
     }
 
     /// Makes a snapshot before an update and removes old ones. `None` when the
-    /// last one was made for the same update.
+    /// last one was made for the same update. APT holds the lock of dpkg then,
+    /// but has not changed anything yet.
     pub fn create_for_update(&self) -> Result<Option<Id>> {
         let config = Config::parse(&read_optional(&self.host.config()));
         self.change(|open| {
@@ -117,9 +125,19 @@ impl Engine {
             {
                 return Ok(None);
             }
-            let id = open.create(Kind::Update, "")?;
+            let id = match open.create(Kind::Update, "") {
+                Err(error) if is_disk_full(&error) => {
+                    tracing::warn!(%error, "the disk is full, keeping one old update snapshot");
+                    open.prune(1, None)?;
+                    btrfs::wait_for_space(open.top.path())?;
+                    // Btrfs uses freed space only after it has written that.
+                    open.top.sync()?;
+                    open.create(Kind::Update, "")?
+                }
+                result => result?,
+            };
             // After the new one exists, so that there is always one.
-            if let Err(error) = open.prune(&config) {
+            if let Err(error) = open.prune_after(&id, &config) {
                 tracing::warn!(%error, "cannot remove old snapshots");
             }
             Ok(Some(id))
@@ -173,7 +191,9 @@ impl Open<'_> {
         self.top.snapshots().join(format!("{id}.json"))
     }
 
-    /// Finishes or undoes what a crash or a restart interrupted.
+    /// Finishes or undoes what a crash or a restart interrupted. What fails, for
+    /// example on a full disk, waits for the next operation: [`Self::list`]
+    /// shows the right state without it, and deleting has to stay possible.
     fn repair(&self) -> Result<()> {
         for entry in std::fs::read_dir(self.top.snapshots())? {
             let name = entry?.file_name();
@@ -185,29 +205,64 @@ impl Open<'_> {
                 .is_some_and(|id| !self.subvolume(&id).exists());
             if alone || name.ends_with(".new") {
                 tracing::info!(name, "removing an unfinished file");
-                std::fs::remove_file(self.top.snapshots().join(name))?;
+                if let Err(error) = std::fs::remove_file(self.top.snapshots().join(name)) {
+                    tracing::error!(name, %error, "cannot remove an unfinished file");
+                }
             }
         }
-        for mut snapshot in self.list()? {
-            let Some(restore) = &snapshot.restore else {
-                continue;
-            };
-            if btrfs::subvolume_uuid(&self.subvolume(&snapshot.id))? != restore.replaced {
-                tracing::info!(id = %snapshot.id, "removing the copy of an unfinished or cancelled restore");
-                self.remove(&snapshot.id)?;
-            } else if restore.boot != self.boot {
-                // The computer has restarted. From now on this is a snapshot
-                // like all others.
-                tracing::info!(id = %snapshot.id, from = %restore.from, "the restore is complete");
-                btrfs::set_read_only(&self.subvolume(&snapshot.id), true)?;
-                snapshot.restore = None;
-                self.write_metadata(&snapshot)?;
+        for snapshot in self.read()? {
+            let id = snapshot.id.clone();
+            if let Err(error) = self.repair_restore(snapshot) {
+                tracing::error!(%id, %error, "cannot finish a restore");
             }
         }
         Ok(())
     }
 
+    fn repair_restore(&self, mut snapshot: Snapshot) -> Result<()> {
+        let Some(restore) = &snapshot.restore else {
+            return Ok(());
+        };
+        if !self.is_exchanged(&snapshot.id, restore)? {
+            tracing::info!(id = %snapshot.id, "removing the copy of an unfinished or cancelled restore");
+            self.remove(&snapshot.id)?;
+        } else if restore.boot != self.boot {
+            // The computer has restarted. From now on this is a snapshot like
+            // all others.
+            tracing::info!(id = %snapshot.id, from = %restore.from, "the restore is complete");
+            btrfs::set_read_only(&self.subvolume(&snapshot.id), true)?;
+            snapshot.restore = None;
+            self.write_metadata(&snapshot)?;
+        }
+        Ok(())
+    }
+
+    /// Whether the replaced system is in the place of the snapshot `id`.
+    fn is_exchanged(&self, id: &Id, restore: &Restore) -> Result<bool> {
+        Ok(btrfs::subvolume_uuid(&self.subvolume(id))? == restore.replaced)
+    }
+
+    /// The snapshots, newest first. Only one that waits for the restart has a
+    /// restore record, even if [`Self::repair`] could not write to the disk.
     fn list(&self) -> Result<Vec<Snapshot>> {
+        let mut snapshots = Vec::new();
+        for mut snapshot in self.read()? {
+            if let Some(restore) = &snapshot.restore {
+                // The copy of a restore that did not happen is not a snapshot.
+                if !self.is_exchanged(&snapshot.id, restore)? {
+                    continue;
+                }
+                if restore.boot != self.boot {
+                    snapshot.restore = None;
+                }
+            }
+            snapshots.push(snapshot);
+        }
+        Ok(snapshots)
+    }
+
+    /// The snapshots as they are on the disk, newest first.
+    fn read(&self) -> Result<Vec<Snapshot>> {
         let mut snapshots = Vec::new();
         for entry in std::fs::read_dir(self.top.snapshots())? {
             let entry = entry?;
@@ -238,17 +293,26 @@ impl Open<'_> {
             (None, true) => std::fs::remove_file(flag)?,
             _ => {}
         }
-        let uuid = btrfs::file_system_uuid(self.top.path())?;
-        let menu = grub::menu(&uuid, &self.top.snapshots(), &snapshots);
-        let path = self.top.snapshots().join(grub::MENU);
-        if read_optional(&path) != menu {
-            write_file(&path, &menu)?;
+        // The snapshots are right without it. The next operation tries again.
+        if let Err(error) = self.update_menu(&snapshots) {
+            tracing::error!(%error, "cannot update the GRUB menu");
         }
         Ok(State {
             unsupported: String::new(),
             snapshots,
             pending,
+            booted: booted(&self.running),
         })
+    }
+
+    fn update_menu(&self, snapshots: &[Snapshot]) -> Result<()> {
+        let uuid = btrfs::file_system_uuid(self.top.path())?;
+        let menu = grub::menu(&uuid, &self.top.snapshots(), snapshots);
+        let path = self.top.snapshots().join(grub::MENU);
+        if read_optional(&path) != menu {
+            write_file(&path, &menu)?;
+        }
+        Ok(())
     }
 
     fn find(&self, id: &Id) -> Result<Snapshot> {
@@ -259,7 +323,6 @@ impl Open<'_> {
     }
 
     /// The replaced system and the ID of the snapshot that takes its place.
-    /// After the repair, only a restore of this session still has the record.
     fn pending(&self) -> Result<Option<(Snapshot, Id)>> {
         Ok(self.list()?.into_iter().find_map(|snapshot| {
             let from = snapshot.restore.as_ref()?.from.clone();
@@ -315,8 +378,11 @@ impl Open<'_> {
 
     fn remove(&self, id: &Id) -> Result<()> {
         let subvolume = self.subvolume(id);
-        // Subvolumes inside a read-only one cannot be deleted.
-        btrfs::set_read_only(&subvolume, false)?;
+        // Subvolumes inside a read-only one cannot be deleted. Without them it
+        // works anyway, and a full disk must not prevent it.
+        if let Err(error) = btrfs::set_read_only(&subvolume, false) {
+            tracing::warn!(%id, %error, "cannot make the snapshot writable");
+        }
         btrfs::delete(&subvolume)?;
         let metadata = self.metadata(id);
         if metadata.exists() {
@@ -326,7 +392,8 @@ impl Open<'_> {
         Ok(())
     }
 
-    fn prune(&self, config: &Config) -> Result<()> {
+    /// Removes old update snapshots after `new` was made.
+    fn prune_after(&self, new: &Id, config: &Config) -> Result<()> {
         let space = rustix::fs::statvfs(self.top.path()).map_err(std::io::Error::from)?;
         let free = space.f_bavail.saturating_mul(space.f_frsize) / (1024 * 1024);
         let keep = if free < config.min_free_mib {
@@ -338,10 +405,16 @@ impl Open<'_> {
         } else {
             config.keep_updates
         };
+        self.prune(keep.saturating_sub(1), Some(new))
+    }
+
+    /// Keeps the newest `keep` update snapshots, and `new` in any case: after a
+    /// change of the clock it may not look like the newest.
+    fn prune(&self, keep: usize, new: Option<&Id>) -> Result<()> {
         let updates = self.list()?;
         let updates = updates
             .iter()
-            .filter(|snapshot| snapshot.kind == Kind::Update);
+            .filter(|snapshot| snapshot.kind == Kind::Update && Some(&snapshot.id) != new);
         for snapshot in updates.skip(keep) {
             if !self.in_use(&snapshot.id)? {
                 self.remove(&snapshot.id)?;
@@ -356,6 +429,7 @@ impl Open<'_> {
                 "another restore already waits for the restart".into(),
             ));
         }
+        dpkg::check_idle(self.host)?;
         let chosen = self.find(id)?;
         let source = self.subvolume(id);
         if grub::kernel(&source.join("boot"), &chosen.kernel).is_none() {
@@ -388,8 +462,12 @@ impl Open<'_> {
         // Until the exchange, a crash leaves only a copy that `repair` removes.
         self.write_metadata(&replaced)?;
         let prepared = btrfs::snapshot(&source, &self.subvolume(&replaced.id), false)
+            .and_then(|()| nested::replace(&self.subvolume(&replaced.id), &self.top.root()))
             // The hook has to refuse updates from here on.
             .and_then(|()| self.mark_pending())
+            // APT takes its lock before it runs the hook. So either the hook
+            // sees the mark, or this sees the lock.
+            .and_then(|()| dpkg::check_idle(self.host))
             .and_then(|()| self.exchange(&replaced.id));
         if prepared.is_err() {
             // This also handles a failure after the exchange, which then stands.
@@ -425,10 +503,28 @@ fn write_file(path: &Path, content: &str) -> Result<()> {
     let mut name = path.as_os_str().to_owned();
     name.push(".new");
     let new = PathBuf::from(name);
-    let mut file = File::create(&new)?;
-    file.write_all(content.as_bytes())?;
-    file.sync_all()?;
-    Ok(std::fs::rename(new, path)?)
+    let written = File::create(&new)
+        .and_then(|mut file| {
+            file.write_all(content.as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&new, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    Ok(written?)
+}
+
+fn booted(running: &Running) -> Option<Id> {
+    match running {
+        Running::Snapshot(id) => Some(id.clone()),
+        Running::System | Running::Replaced => None,
+    }
+}
+
+/// `btrfs` only gives a text, which is the same as that of the C library.
+fn is_disk_full(error: &Error) -> bool {
+    error.message().contains("No space left on device")
 }
 
 fn now() -> i64 {

@@ -6,7 +6,7 @@ use nexus_core::{Dict, dict};
 use zbus::OwnedVariant;
 use zbus::names::OwnedUniqueName;
 
-use crate::address::Address;
+use crate::address::{Address, Peer};
 
 pub type Properties = HashMap<String, OwnedVariant>;
 pub type Interfaces = HashMap<String, Properties>;
@@ -20,6 +20,9 @@ struct Adapter {
     powered: bool,
     discoverable: bool,
     discovering: bool,
+    /// Changes whenever BlueZ forgot the searches of this adapter: it was
+    /// turned off, or it is new.
+    epoch: u64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -46,6 +49,8 @@ struct Object {
 pub struct Model {
     pub owner: Option<OwnedUniqueName>,
     objects: BTreeMap<String, Object>,
+    /// The last number that an adapter got as its epoch.
+    epochs: u64,
 }
 
 /// The properties of the contract.
@@ -112,7 +117,7 @@ impl Model {
     pub fn new(owner: Option<OwnedUniqueName>) -> Self {
         Self {
             owner,
-            objects: BTreeMap::new(),
+            ..Self::default()
         }
     }
 
@@ -122,6 +127,8 @@ impl Model {
                 ADAPTER => {
                     let mut adapter = Adapter::default();
                     adapter.apply(properties);
+                    self.epochs += 1;
+                    adapter.epoch = self.epochs;
                     self.object(path).adapter = Some(adapter);
                 }
                 DEVICE => {
@@ -178,7 +185,12 @@ impl Model {
         match interface {
             ADAPTER => {
                 if let Some(adapter) = &mut object.adapter {
+                    let powered = adapter.powered;
                     adapter.apply(changed);
+                    if powered && !adapter.powered {
+                        self.epochs += 1;
+                        adapter.epoch = self.epochs;
+                    }
                 }
             }
             DEVICE => {
@@ -219,6 +231,11 @@ impl Model {
         adapter.powered.then_some(path)
     }
 
+    /// The adapter for searches, on or off, with its epoch.
+    pub fn search_adapter(&self) -> Option<(&str, u64)> {
+        self.selected().map(|(path, adapter)| (path, adapter.epoch))
+    }
+
     pub fn powered_adapters(&self) -> Vec<String> {
         self.adapters()
             .filter(|(_, adapter)| adapter.powered)
@@ -238,11 +255,29 @@ impl Model {
         })
     }
 
-    /// A device of the selected adapter with its path.
+    /// A device of the selected adapter with its path. A client can still use
+    /// the address that the device had when it appeared, which the path keeps.
     pub fn device(&self, address: &Address) -> Option<(&str, &Device)> {
         self.devices()
             .find(|(_, device, _)| device.address.eq_ignore_ascii_case(address.as_str()))
+            .or_else(|| {
+                self.devices()
+                    .find(|(path, ..)| Address::from_path(path).as_ref() == Some(address))
+            })
             .map(|(path, device, _)| (path, device))
+    }
+
+    /// The device at a path of BlueZ, which can be too new for the model.
+    /// `None` if the path is not one of a device.
+    pub fn peer(&self, path: &str) -> Option<Peer> {
+        let first = Address::from_path(path)?;
+        let now = self
+            .device_at(path)
+            .and_then(|device| Address::parse(&device.address).ok());
+        Some(Peer {
+            path: path.to_owned(),
+            address: now.unwrap_or(first),
+        })
     }
 
     /// A device of any adapter.
@@ -365,6 +400,37 @@ mod tests {
             model.state().devices[0]["battery"],
             nexus_core::dict::value(-1i32)
         );
+    }
+
+    #[test]
+    fn a_device_can_get_another_address() {
+        let mut model = model();
+        let real = dict! { "Address" => "11:22:33:44:55:66" };
+        model.change(PHONE, DEVICE, &real, &[]);
+        for text in ["11:22:33:44:55:66", "AA:BB:CC:DD:EE:FF"] {
+            let address = Address::parse(text).unwrap();
+            assert_eq!(model.device(&address).unwrap().0, PHONE, "{text}");
+        }
+        let address = |path| model.peer(path).map(|peer| peer.address.to_string());
+        assert_eq!(address(PHONE).unwrap(), "11:22:33:44:55:66");
+        let unknown = "/org/bluez/hci0/dev_00_00_00_00_00_01";
+        assert_eq!(address(unknown).unwrap(), "00:00:00:00:00:01");
+        assert_eq!(address("/org/bluez/hci0/other"), None);
+    }
+
+    #[test]
+    fn turning_off_starts_a_new_epoch() {
+        let mut model = model();
+        let (_, first) = model.search_adapter().unwrap();
+        model.change(HCI0, ADAPTER, &dict! { "Powered" => false }, &[]);
+        let (_, off) = model.search_adapter().unwrap();
+        assert_ne!(off, first);
+        // A search can start before the signal that the adapter is on.
+        model.change(HCI0, ADAPTER, &dict! { "Powered" => true }, &[]);
+        assert_eq!(model.search_adapter().unwrap().1, off);
+        model.remove(HCI0, &[ADAPTER.into()]);
+        model.add(HCI0, &adapter(true));
+        assert_ne!(model.search_adapter().unwrap().1, off);
     }
 
     #[test]

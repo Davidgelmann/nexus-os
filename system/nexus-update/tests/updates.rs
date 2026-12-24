@@ -5,7 +5,8 @@
 mod support;
 
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use futures_util::StreamExt;
 use nexus_core::Context;
@@ -23,27 +24,47 @@ struct Setup {
     _context: Context,
 }
 
+/// Answers like apt-cache on Ubuntu for a fix that is in both archives.
+const APT_CACHE: &str = "cat <<'END'\nfixed:\n  Installed: 1.0\n  Candidate: 2.0\n  Version table:\n     \
+    2.0 500\n        500 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 Packages\n        \
+    500 http://security.ubuntu.com/ubuntu resolute-security/main amd64 Packages\n *** 1.0 100\n        \
+    100 /var/lib/dpkg/status\nEND\n";
+
+fn write_program(path: &Path, script: &str) {
+    // A new file replaces the old one, which can still be running.
+    let new = path.with_extension("new");
+    std::fs::write(&new, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(&new, PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::rename(new, path).unwrap();
+}
+
 impl Setup {
     /// Starts the service, but no PackageKit.
     async fn new() -> Self {
-        let buses = TestBuses::start();
         let folder = tempfile::tempdir().unwrap();
-        // Answers like apt-cache on Ubuntu for a fix that is in both archives.
+        Self::start(TestBuses::start(), folder, |_| {}).await
+    }
+
+    async fn start(buses: TestBuses, folder: TempDir, change: impl FnOnce(&mut Options)) -> Self {
         let apt_cache = folder.path().join("apt-cache");
-        std::fs::write(
-            &apt_cache,
-            "#!/bin/sh\ncat <<'END'\nfixed:\n  Installed: 1.0\n  Candidate: 2.0\n  Version table:\n     \
-             2.0 500\n        500 http://archive.ubuntu.com/ubuntu resolute-updates/main amd64 Packages\n        \
-             500 http://security.ubuntu.com/ubuntu resolute-security/main amd64 Packages\n *** 1.0 100\n        \
-             100 /var/lib/dpkg/status\nEND\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&apt_cache, PermissionsExt::from_mode(0o755)).unwrap();
+        write_program(&apt_cache, APT_CACHE);
+        // Prints the archives that the test puts into the file.
+        let apt_get = folder.path().join("apt-get");
+        let missing = folder.path().join("missing-archives");
+        write_program(
+            &apt_get,
+            &format!("[ ! -e '{0}' ] || cat '{0}'", missing.display()),
+        );
         let context = buses.context().await;
-        let options = Options {
+        let mut options = Options {
             reboot_required: folder.path().join("reboot-required"),
             apt_cache,
+            apt_get,
+            offline_results: folder.path().join("offline-results"),
+            state_folder: Some(folder.path().join("state")),
+            ..Options::default()
         };
+        change(&mut options);
         nexus_update::start_with(&context, options).await.unwrap();
         let client = Client::new(&buses.client().await).await;
         Self {
@@ -56,7 +77,12 @@ impl Setup {
 
     /// Starts both and waits for the first list.
     async fn with(updates: Vec<(u32, String, String)>) -> (Self, PackageKit) {
-        let setup = Self::new().await;
+        Self::new().await.fill(updates).await
+    }
+
+    /// Starts PackageKit and waits for the first list.
+    async fn fill(self, updates: Vec<(u32, String, String)>) -> (Self, PackageKit) {
+        let setup = self;
         let expected = updates.iter().filter(|u| u.0 != NEW_DEPENDENCY).count();
         let packagekit = setup.packagekit(updates).await;
         setup.wait_available().await;
@@ -83,6 +109,11 @@ impl Setup {
             self.client.proxy.offline_prepared().await.unwrap() == expected
         })
         .await;
+    }
+
+    /// Remembers over the end of the service that the user wants the updates.
+    fn wish_file(&self) -> PathBuf {
+        self.folder.path().join("state/keep-offline-updates")
     }
 
     fn reboot_file(&self) -> PathBuf {
@@ -452,4 +483,243 @@ async fn reacts_once_to_a_burst_and_is_silent_without_change() {
     assert!(announced == [2] || announced == [1, 2], "{announced:?}");
     let looks = packagekit.count("GetUpdates") - before;
     assert!(looks < 10, "{looks} looks for 51 signals");
+}
+
+#[tokio::test]
+async fn does_not_trust_an_empty_success() {
+    let (mut setup, packagekit) =
+        Setup::with(vec![package(BUGFIX, "one"), package(BUGFIX, "two")]).await;
+    packagekit.world().does_nothing = true;
+    let job = setup.client.proxy.install().await.unwrap();
+    let (success, error, message) = setup.client.result(Some(&job)).await;
+    assert_eq!((success, error.as_str()), (false, "Failed"));
+    assert!(message.contains("one, two"), "{message}");
+
+    // The installation works, but nobody can tell.
+    packagekit.world().does_nothing = false;
+    packagekit.world().hold = Some(Phase::Install);
+    let job = setup.client.proxy.install().await.unwrap();
+    eventually("installing", async || {
+        let jobs = setup.client.proxy.jobs().await.unwrap();
+        jobs.first()
+            .is_some_and(|job| text(job, "stage") == "installing")
+    })
+    .await;
+    packagekit.world().lists_fail = true;
+    packagekit.release();
+    let (success, error, message) = setup.client.result(Some(&job)).await;
+    assert_eq!((success, error.as_str()), (false, "Failed"));
+    assert!(message.contains("cannot find out"), "{message}");
+}
+
+#[tokio::test]
+async fn does_not_trigger_without_the_archives() {
+    let (mut setup, packagekit) = Setup::with(vec![package(BUGFIX, "one")]).await;
+    let missing = setup.folder.path().join("missing-archives");
+    std::fs::write(&missing, "'http://host/one_2.0_amd64.deb' one.deb 1 \n").unwrap();
+    let job = setup.client.proxy.prepare_offline().await.unwrap();
+    let (success, error, message) = setup.client.result(Some(&job)).await;
+    assert_eq!((success, error.as_str()), (false, "Failed"));
+    assert!(message.contains("one_2.0_amd64.deb"), "{message}");
+    assert_eq!(packagekit.count("Trigger"), 0);
+    assert!(!setup.client.proxy.offline_prepared().await.unwrap());
+
+    // An archive in a local source is as good as a downloaded one.
+    let archive = setup.folder.path().join("one.deb");
+    let line = format!("'file:{}' one.deb 1 \n", archive.display());
+    std::fs::write(&missing, line).unwrap();
+    let job = setup.client.proxy.prepare_offline().await.unwrap();
+    assert!(!setup.client.result(Some(&job)).await.0);
+    std::fs::write(&archive, "").unwrap();
+    let job = setup.client.proxy.prepare_offline().await.unwrap();
+    let result = setup.client.result(Some(&job)).await;
+    assert!(result.0, "{result:?}");
+}
+
+#[tokio::test]
+async fn asks_again_after_a_refused_cancellation() {
+    let (mut setup, packagekit) = Setup::with(vec![package(BUGFIX, "one")]).await;
+    packagekit.world().hold = Some(Phase::Refresh);
+    packagekit.world().refuse_cancel = true;
+    let job = setup.client.proxy.check().await.unwrap();
+    eventually("cancellable", async || {
+        packagekit.count("RefreshCache") == 1 && setup.client.cancellable().await == Some(true)
+    })
+    .await;
+    setup.client.proxy.cancel_job(&job).await.unwrap();
+    let (success, error, _) = setup.client.result(Some(&job)).await;
+    assert_eq!((success, error.as_str()), (false, "Cancelled"));
+    assert_eq!(packagekit.count("Cancel"), 2);
+}
+
+/// Writes a D-Bus service file for PackageKit that runs the script.
+fn activation(folder: &TempDir, script: &str) {
+    let program = folder.path().join("packagekitd");
+    let log = folder.path().join("starts");
+    write_program(&program, &format!("echo >>'{}'\n{script}", log.display()));
+    let services = folder.path().join("dbus-1/services");
+    std::fs::create_dir_all(&services).unwrap();
+    std::fs::write(
+        services.join("org.freedesktop.PackageKit.service"),
+        format!(
+            "[D-BUS Service]\nName=org.freedesktop.PackageKit\nExec={}\n",
+            program.display()
+        ),
+    )
+    .unwrap();
+}
+
+fn starts(setup: &Setup) -> usize {
+    std::fs::read_to_string(setup.folder.path().join("starts")).map_or(0, |log| log.lines().count())
+}
+
+#[tokio::test]
+async fn keeps_trying_to_start_packagekit() {
+    let folder = tempfile::tempdir().unwrap();
+    activation(&folder, "exit 1");
+    let buses = TestBuses::with_system_services(folder.path());
+    let setup = Setup::start(buses, folder, |options| {
+        options.retry_delay = Duration::from_millis(20);
+    })
+    .await;
+    eventually("more attempts than for a broken list", async || {
+        starts(&setup) > 5
+    })
+    .await;
+    assert!(!setup.client.proxy.available().await.unwrap());
+}
+
+#[tokio::test]
+async fn a_check_starts_packagekit() {
+    let folder = tempfile::tempdir().unwrap();
+    activation(&folder, "exit 1");
+    let buses = TestBuses::with_system_services(folder.path());
+    let mut setup = Setup::start(buses, folder, |options| {
+        options.retry_delay = Duration::from_secs(3600);
+    })
+    .await;
+    eventually("the failed start", async || starts(&setup) == 1).await;
+    assert!(!setup.client.proxy.available().await.unwrap());
+    assert_eq!(
+        error_name(setup.client.proxy.install().await),
+        "NotAvailable"
+    );
+    // This start works: the mock takes the name while the bus waits for it.
+    activation(&setup.folder, "exec sleep 20");
+    let job = setup.client.proxy.check().await.unwrap();
+    eventually("the second start", async || starts(&setup) == 2).await;
+    let _packagekit = setup.packagekit(vec![package(BUGFIX, "one")]).await;
+    let result = setup.client.result(Some(&job)).await;
+    assert!(result.0, "{result:?}");
+    assert!(setup.client.proxy.available().await.unwrap());
+}
+
+#[tokio::test]
+async fn restores_the_offline_update_when_the_network_is_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let setup = Setup::start(TestBuses::start(), folder, |options| {
+        options.restore_delay = Duration::from_millis(50);
+    })
+    .await;
+    let (mut setup, packagekit) = setup.fill(vec![package(BUGFIX, "one")]).await;
+    let job = setup.client.proxy.prepare_offline().await.unwrap();
+    assert!(setup.client.result(Some(&job)).await.0);
+
+    packagekit.world().offline = true;
+    packagekit.changed_by_apt().await;
+    for _ in 0..2 {
+        let (success, error, _) = setup.client.result(None).await;
+        assert_eq!((success, error.as_str()), (false, "Failed"));
+    }
+    packagekit.world().offline = false;
+    setup.wait_prepared(true).await;
+
+    // An unsigned package does not get better with time.
+    packagekit.world().unsigned = true;
+    packagekit.changed_by_apt().await;
+    loop {
+        let (success, _, message) = setup.client.result(None).await;
+        if !success {
+            assert!(message.contains("not signed"), "{message}");
+            break;
+        }
+    }
+    assert!(!setup.wish_file().exists());
+}
+
+#[tokio::test]
+async fn remembers_the_offline_update_after_a_restart_of_the_service() {
+    for fulfilled in [false, true] {
+        let folder = tempfile::tempdir().unwrap();
+        let wish = folder.path().join("state/keep-offline-updates");
+        std::fs::create_dir_all(wish.parent().unwrap()).unwrap();
+        std::fs::write(&wish, "").unwrap();
+        if fulfilled {
+            let made = std::fs::metadata(&wish).unwrap().modified().unwrap();
+            let results = std::fs::File::create(folder.path().join("offline-results")).unwrap();
+            results.set_modified(made + Duration::from_secs(5)).unwrap();
+        }
+        let setup = Setup::start(TestBuses::start(), folder, |_| {}).await;
+        let (mut setup, packagekit) = setup.fill(vec![package(BUGFIX, "one")]).await;
+        if fulfilled {
+            // A job after it proves that nothing else was started before.
+            let job = setup.client.proxy.check().await.unwrap();
+            assert!(setup.client.result(Some(&job)).await.0);
+            assert_eq!(packagekit.count("UpdatePackages"), 0);
+            assert!(!wish.exists());
+            continue;
+        }
+        setup.wait_prepared(true).await;
+        assert!(wish.exists());
+        // The last step of the job that prepared it can still run.
+        eventually("no job", async || {
+            setup.client.proxy.jobs().await.unwrap().is_empty()
+        })
+        .await;
+        setup.client.proxy.cancel_offline().await.unwrap();
+        assert!(!wish.exists());
+    }
+}
+
+#[tokio::test]
+async fn nothing_prepares_the_updates_behind_an_open_cancellation() {
+    for refused in [false, true] {
+        let (mut setup, packagekit) = Setup::with(vec![package(BUGFIX, "one")]).await;
+        let job = setup.client.proxy.prepare_offline().await.unwrap();
+        assert!(setup.client.result(Some(&job)).await.0);
+        assert!(setup.wish_file().exists());
+        packagekit.world().hold = Some(Phase::CancelOffline);
+        packagekit.world().deny_cancel_offline = refused;
+        let proxy = setup.client.proxy.clone();
+        let cancellation = tokio::spawn(async move { proxy.cancel_offline().await });
+        eventually("the password dialog", async || {
+            packagekit.count("OfflineCancel") == 1
+        })
+        .await;
+        assert_eq!(
+            error_name(setup.client.proxy.cancel_offline().await),
+            "Busy"
+        );
+        // The lists change while the dialog is open.
+        let downloads = packagekit.count("UpdatePackages");
+        packagekit.changed_by_apt().await;
+        setup.wait_prepared(false).await;
+        let job = setup.client.proxy.check().await.unwrap();
+        assert!(setup.client.result(Some(&job)).await.0);
+        assert_eq!(packagekit.count("UpdatePackages"), downloads);
+        packagekit.release();
+        let result = cancellation.await.unwrap();
+        if refused {
+            // The user still has what was there before.
+            assert_eq!(error_name(result), "NotAuthorized");
+            setup.wait_prepared(true).await;
+            assert!(setup.wish_file().exists());
+        } else {
+            result.unwrap();
+            let job = setup.client.proxy.check().await.unwrap();
+            assert!(setup.client.result(Some(&job)).await.0);
+            assert_eq!(packagekit.count("UpdatePackages"), downloads);
+            assert!(!setup.wish_file().exists());
+        }
+    }
 }
