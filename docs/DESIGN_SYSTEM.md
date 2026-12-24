@@ -31,6 +31,8 @@ glass: clear panes that float over a calm wallpaper and bend it at their edges.
 | `textSecondary` | `#4d5b61` | `#a5b3b9` | Supporting text |
 | `accent` | `#0b6e69` | `#56cfc4` | Selection, active state |
 | `onAccent` | `#ffffff` | `#06201e` | Text and switch knob on accent |
+| `danger` | `#b3261e` | `#ff8f8a` | Errors and actions that cannot be undone |
+| `onDanger` | `#ffffff` | `#2b0504` | Text on danger |
 | `accentSubtle` | `#d9eeec` | `#173a38` | Selected navigation item |
 | `focus` | `#0b6e69` | `#56cfc4` | Focus ring |
 | `glassTint` | `#ffffff`, 65 % | `#202e3a`, 44 % | Body of a pane |
@@ -101,7 +103,9 @@ fades pages and slides them in the direction of travel.
 
 | Group | Types | Built on |
 | --- | --- | --- |
-| Controls | `NexusSwitch`, `NavigationItem`, the buttons in `SegmentedControl` | Qt Quick Templates |
+| Controls | `NexusSwitch`, `NexusButton`, `NexusIconButton`, `NexusTextField`, `NexusSlider`, `NexusSelect`, `NexusListItem`, `NexusProgressBar`, `NexusScrollBar`, `NavigationItem`, the buttons in `SegmentedControl` | Qt Quick Templates |
+| Overlays | `NexusDialog`, `NexusMenu`, `OverlayItem`, `FocusTrap` | Qt Quick, on the overlay of a `GlassScene` |
+| Icons | `NexusSymbol`, a theme icon in one colour | Qt Quick |
 | Containers | `NexusCard`, `NexusPage`, `NexusPageStack`, `NavigationBar`, `SegmentedControl` | Qt Quick and Qt Quick Layouts |
 | Glass | `GlassScene`, `GlassSurface`, `NexusWallpaper` | Qt Quick shaders |
 | Basic parts | `NexusLabel`, `FocusRing`, `SelectionPill`, `LiquidSpan` | Qt Quick |

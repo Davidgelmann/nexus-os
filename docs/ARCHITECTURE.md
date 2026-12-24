@@ -9,7 +9,7 @@ milestone gives a working system.
 ## Layers
 
 ```
- NEXUS applications        apps/           Qt 6/QML          Phase 4
+ NEXUS applications        apps/           Qt 6/QML          working, not in an image yet
  NEXUS shell               desktop/        Qt 6/QML          working
  KDE Plasma, KWin          Ubuntu packages Wayland session   Phase 2
  NEXUS services            system/         Rust, D-Bus       working, not in an image yet
@@ -51,8 +51,8 @@ systemd user units restart them. See
 
 ## Processes and rights
 
-The services and the shell exist. The panel uses the services. The prototype window
-does not.
+The services, the shell and the applications exist. The panel and the
+applications use the services. The prototype window does not.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |

@@ -97,10 +97,20 @@ QUrl readPicture(const QSettings &settings)
     return QUrl::fromLocalFile(path);
 }
 
+/// The NEXUS application if it is installed, otherwise its KDE counterpart.
+QString firstInstalled(const QString &nexusApp, const QString &kdeApp)
+{
+    const QString id = u"io.github.davidgelmann."_s + nexusApp;
+    const bool found = !QStandardPaths::locate(QStandardPaths::ApplicationsLocation, id + u".desktop"_s).isEmpty();
+    return found ? id : kdeApp;
+}
+
 QStringList defaultPinnedApps()
 {
-    return {u"org.kde.dolphin"_s, u"firefox_firefox"_s, u"org.kde.konsole"_s, u"org.kde.discover"_s,
-            u"systemsettings"_s};
+    return {firstInstalled(u"NexusFiles"_s, u"org.kde.dolphin"_s), u"firefox_firefox"_s,
+            firstInstalled(u"NexusTerminal"_s, u"org.kde.konsole"_s),
+            firstInstalled(u"NexusStore"_s, u"org.kde.discover"_s),
+            firstInstalled(u"NexusSettings"_s, u"systemsettings"_s)};
 }
 
 } // namespace
