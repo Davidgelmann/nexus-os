@@ -49,7 +49,7 @@ nexus_add_component_unit(dock Dock "NEXUS dock")
 nexus_add_component_unit(launcher Launcher "NEXUS launcher")
 nexus_add_component_unit(notifications Notifications "NEXUS notifications")
 
-# These two start only plasma-apply-colorscheme, so they can be locked down.
+# These start only plasma-apply-colorscheme, so they can be locked down.
 set(NEXUS_UNIT_HARDENING "NoNewPrivileges=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
@@ -59,10 +59,12 @@ RestrictNamespaces=yes
 RestrictAddressFamilies=AF_UNIX
 SystemCallArchitectures=native")
 configure_file(systemd/nexus-session-state.service.in nexus-session-state.service @ONLY)
+configure_file(systemd/nexus-session-recover.service.in nexus-session-recover.service @ONLY)
 configure_file(systemd/nexus-theme-sync.service.in nexus-theme-sync.service @ONLY)
 install(FILES
     systemd/nexus-shell.target
     "${CMAKE_CURRENT_BINARY_DIR}/nexus-session-state.service"
+    "${CMAKE_CURRENT_BINARY_DIR}/nexus-session-recover.service"
     "${CMAKE_CURRENT_BINARY_DIR}/nexus-theme-sync.service"
     DESTINATION "${NEXUS_SYSTEMD_USER_UNIT_DIR}")
 install(FILES systemd/plasmashell-dropin.conf RENAME nexus.conf

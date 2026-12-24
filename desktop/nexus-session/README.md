@@ -23,7 +23,8 @@ log in.
 
 Log out and choose "Plasma (Wayland)". Your colours and shortcuts are given back
 when you log out of NEXUS. If NEXUS could not end properly, for example after a
-power cut, run this in the Plasma session and log in again:
+power cut, the next Plasma login gives them back before KWin starts. If that did
+not work, run this in the Plasma session and log in again:
 
 ```sh
 nexus-session-sync --leave
@@ -56,6 +57,7 @@ session cannot leave you with a Plasma session without a panel.
 | Unit | Task |
 | --- | --- |
 | `nexus-session-state.service` | Before KWin starts and after it ends: exchanges colours and shortcuts |
+| `nexus-session-recover.service` | Gives them back at the next Plasma login when NEXUS did not end properly |
 | `nexus-background`, `nexus-panel`, `nexus-dock`, `nexus-launcher`, `nexus-notifications` | One service for each component. Restarts it after a crash, at most five times a minute |
 | `nexus-theme-sync.service` | Applies the NEXUS colour mode to Plasma applications |
 
@@ -67,6 +69,9 @@ session cannot leave you with a Plasma session without a panel.
   not running. The shortcuts of `plasmashell`, among them the Meta key, are
   therefore moved to `~/.local/state/nexus-os/parked-shortcuts.conf` during a
   NEXUS session, and those of NEXUS during a Plasma session.
+
+The file `~/.local/state/nexus-os/session-active` exists until everything was
+given back. A normal Plasma login checks for that file and runs nothing else.
 
 The files in `config/` are defaults. The user's own settings win, except for the
 splash screen and the systemd start, which this session cannot work without.

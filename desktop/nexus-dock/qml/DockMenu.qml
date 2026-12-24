@@ -47,6 +47,13 @@ OverlayWindow {
         dockModel.trigger(target, entry.action, entry.argument);
     }
 
+    // KWin closes the window for Alt+F4. Without this `open` stays true, so the
+    // menu never comes back and the dock never hides again.
+    onClosing: close => {
+        close.accepted = false;
+        root.dismiss();
+    }
+
     scope: "nexus-dock-menu"
     title: qsTr("Dock menu")
     screen: output

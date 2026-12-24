@@ -6,6 +6,9 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <csignal>
+#include <sys/resource.h>
+
 using namespace Qt::StringLiterals;
 
 class TestShortcutParking : public QObject
@@ -62,6 +65,31 @@ private Q_SLOTS:
         QVERIFY(parking().enterNexus());
         QVERIFY(parking().leaveNexus());
         QCOMPARE(keys("plasmashell"), QStringList{"new=F2,F2,New"});
+    }
+
+    // A file size limit stands for a full disk: the small file with the parked
+    // shortcuts can be written, the large one of KWin cannot.
+    void losesNothingWhenTheDiskIsFull()
+    {
+        write("[plasmashell]\nmenu=Meta,Meta,Menu\n");
+        QVERIFY(parking().enterNexus());
+        append("[nexus-launcher]\ntoggle=Meta,Meta,Open\n[kwin]\nlong=" + QByteArray(100000, 'x') + '\n');
+
+        rlimit before{};
+        QCOMPARE(getrlimit(RLIMIT_FSIZE, &before), 0);
+        const auto oldHandler = std::signal(SIGXFSZ, SIG_IGN);
+        const rlimit small{.rlim_cur = 50000, .rlim_max = before.rlim_max};
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &small), 0);
+        const bool left = parking().leaveNexus();
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &before), 0);
+        std::signal(SIGXFSZ, oldHandler);
+        QVERIFY(!left);
+
+        QVERIFY(parking().leaveNexus());
+        QCOMPARE(groups(), QStringList({"kwin", "plasmashell"}));
+        QCOMPARE(keys("plasmashell"), QStringList{"menu=Meta,Meta,Menu"});
+        QVERIFY(parking().enterNexus());
+        QCOMPARE(keys("nexus-launcher"), QStringList{"toggle=Meta,Meta,Open"});
     }
 
 private:

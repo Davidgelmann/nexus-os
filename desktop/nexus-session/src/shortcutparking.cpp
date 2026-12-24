@@ -27,18 +27,28 @@ bool isNexus(const QString &group)
     return group.startsWith("nexus-"_L1);
 }
 
-void moveGroups(KConfig &from, KConfig &to, bool (*matches)(const QString &))
+using Matches = bool (*)(const QString &);
+
+void copyGroups(const KConfig &from, KConfig &to, Matches matches)
 {
     const QStringList groups = from.groupList();
     for (const QString &name : groups) {
-        if (!matches(name)) {
-            continue;
+        if (matches(name)) {
+            // What `from` has is the one to use, so nothing old may remain.
+            to.deleteGroup(name);
+            KConfigGroup target = to.group(name);
+            from.group(name).copyTo(&target);
         }
-        // What is in use now is newer than an old copy.
-        to.deleteGroup(name);
-        KConfigGroup target = to.group(name);
-        from.group(name).copyTo(&target);
-        from.deleteGroup(name);
+    }
+}
+
+void deleteGroups(KConfig &config, Matches matches)
+{
+    const QStringList groups = config.groupList();
+    for (const QString &name : groups) {
+        if (matches(name)) {
+            config.deleteGroup(name);
+        }
     }
 }
 
@@ -68,12 +78,25 @@ bool ShortcutParking::exchange(bool toNexus) const
     }
     KConfig shortcuts(m_shortcutsFile, KConfig::SimpleConfig);
     KConfig parking(m_parkingFile, KConfig::SimpleConfig);
-    moveGroups(shortcuts, parking, toNexus ? isPlasma : isNexus);
-    moveGroups(parking, shortcuts, toNexus ? isNexus : isPlasma);
-    // The shortcuts that leave are saved in the other file by now, so they
-    // cannot get lost when the second write fails.
-    if (!shortcuts.isConfigWritable(false) || !parking.sync() || !shortcuts.sync()) {
+    const Matches leaving = toNexus ? isPlasma : isNexus;
+    const Matches arriving = toNexus ? isNexus : isPlasma;
+    // A group is deleted only after its copy in the other file was saved. When
+    // this is interrupted or the disk is full, every group is therefore still
+    // in one of the files, and the next call finishes the work.
+    copyGroups(shortcuts, parking, leaving);
+    if (!shortcuts.isConfigWritable(false) || !parking.sync()) {
         qCWarning(lcShortcuts) << "Cannot save" << m_shortcutsFile << "or" << m_parkingFile;
+        return false;
+    }
+    copyGroups(parking, shortcuts, arriving);
+    deleteGroups(shortcuts, leaving);
+    if (!shortcuts.sync()) {
+        qCWarning(lcShortcuts) << "Cannot save" << m_shortcutsFile;
+        return false;
+    }
+    deleteGroups(parking, arriving);
+    if (!parking.sync()) {
+        qCWarning(lcShortcuts) << "Cannot save" << m_parkingFile;
         return false;
     }
     return true;

@@ -75,6 +75,27 @@ private Q_SLOTS:
                  QByteArrayList({"1 NexusLight offscreen", "1 NexusDark offscreen", "1 BreezeDark offscreen"}));
     }
 
+    void restoreCanBeRepeatedAfterAFailure()
+    {
+        QVERIFY(write("kdeglobals", "[General]\nColorScheme=BreezeDark\n"));
+        QVERIFY(create().apply(1));
+        QVERIFY(QFile::rename(m_work->filePath("apply"), m_work->filePath("kept")));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Could not apply"));
+        QVERIFY(!create().restore());
+        QVERIFY(QFile::rename(m_work->filePath("kept"), m_work->filePath("apply")));
+        QVERIFY(create().restore());
+        QCOMPARE(calls().last(), "1 BreezeDark offscreen");
+    }
+
+    void changesNothingThatItCannotGiveBack()
+    {
+        QVERIFY(write("kdeglobals", "[General]\nColorScheme=BreezeDark\n"));
+        QVERIFY(write("file", ""));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Cannot save the colour scheme"));
+        QVERIFY(!ThemeSync(m_work->filePath("apply"), m_work->filePath("file/state")).apply(1));
+        QCOMPARE(calls(), QByteArrayList());
+    }
+
     void restoreKeepsLaterChoice()
     {
         QVERIFY(create().apply(1));

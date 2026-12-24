@@ -1,0 +1,14 @@
+[Unit]
+Description=Give settings back after a NEXUS session that did not end properly
+# Every other session, and only when --leave did not finish.
+ConditionEnvironment=!XDG_SESSION_DESKTOP=NEXUS
+ConditionPathExists=%S/nexus-os/session-active
+# KWin reads the shortcuts once at its start.
+Before=plasma-kwin_wayland.service
+
+[Service]
+Type=oneshot
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync --leave
+TimeoutSec=15s
+Slice=session.slice
+@NEXUS_UNIT_HARDENING@

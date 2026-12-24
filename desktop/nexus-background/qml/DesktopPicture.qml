@@ -17,6 +17,8 @@ Item {
     // The picture on top, or null for the NEXUS wallpaper.
     property Image current: null
     property Image next: null
+    // Whole pixels of the screen.
+    readonly property size pixels: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
     readonly property bool settled: !fadeIn.running && !fadeOut.running && !next
 
     signal failed
@@ -29,6 +31,9 @@ Item {
         next = null;
         if (wanted.toString() === "") {
             showWallpaper();
+        } else if (!PictureLimit.allows(wanted, pixels)) {
+            showWallpaper();
+            failed();
         } else if (!current || current.source.toString() !== wanted.toString()) {
             next = current === first ? second : first;
             next.source = wanted;
@@ -43,6 +48,16 @@ Item {
     }
 
     function handleStatus(layer: Image): void {
+        if (layer === current && layer.status === Image.Error) {
+            // It is read again when the screen changes its size, and the file
+            // can be gone by then.
+            fadeIn.complete();
+            fadeOut.stop();
+            current = null;
+            layer.opacity = 0;
+            layer.source = "";
+            return;
+        }
         if (layer !== next)
             return;
         if (layer.status === Image.Ready) {
@@ -74,7 +89,7 @@ Item {
         cache: false
         retainWhileLoading: true
         fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(Math.ceil(root.width * Screen.devicePixelRatio), Math.ceil(root.height * Screen.devicePixelRatio))
+        sourceSize: root.pixels
         Accessible.ignored: true
         onStatusChanged: root.handleStatus(layer)
     }

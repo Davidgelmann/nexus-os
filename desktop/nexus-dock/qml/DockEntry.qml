@@ -24,6 +24,8 @@ Item {
     property real growth: 0.2
     property bool pressed: false
     property bool highlighted: false
+    // Nobody sees the dock, so nothing needs to move.
+    property bool hidden: false
     // The entry follows the pointer, so its own position waits.
     property bool following: false
 
@@ -132,7 +134,7 @@ Item {
 
         // Two soft hops and a pause while a window asks for attention.
         SequentialAnimation on hop {
-            running: root.attention && !Theme.reducedMotion
+            running: root.attention && !root.hidden && !Theme.reducedMotion
             loops: Animation.Infinite
             alwaysRunToEnd: true
 

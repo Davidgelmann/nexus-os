@@ -40,6 +40,12 @@ OverlayWindow {
     LayerShell.Window.wantsToBeOnActiveScreen: true
     title: qsTr("Launcher")
 
+    // KWin closes the window for Alt+F4 and when its screen goes away. Without
+    // this `open` stays true and the next press of Meta does nothing.
+    onClosing: close => {
+        close.accepted = false;
+        root.hide();
+    }
     onOpenChanged: ComponentService.status = {
         open: root.open
     }

@@ -71,6 +71,17 @@ private Q_SLOTS:
         QTRY_VERIFY(!m_window->isVisible());
     }
 
+    // KWin closes the window for Alt+F4 and when its screen goes away.
+    void opensAgainAfterItWasClosed()
+    {
+        m_window->close();
+        QVERIFY(!m_window->property("open").toBool());
+        QTRY_VERIFY(!m_window->isVisible());
+        ComponentService::instance().Show({});
+        QTRY_VERIFY(m_window->isVisible());
+        QVERIFY(m_field->hasActiveFocus());
+    }
+
     void typingWorksEverywhere()
     {
         for (int stop = 0; stop < 3; ++stop) {

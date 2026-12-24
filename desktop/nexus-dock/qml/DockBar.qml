@@ -67,6 +67,9 @@ Item {
     readonly property bool pointerInside: pointerNear && slideOffset < 1
     readonly property int hoveredSlot: pointerInside ? slotAt(pointer) : -1
 
+    // Counts changes of the model, which calls such as nameAt() do not notice.
+    property int revision: 0
+
     property string dragKey: ""
     property string dropKey: ""
     property string menuKey: ""
@@ -118,6 +121,17 @@ Item {
         return influence * growth * (distance / 2 + range / (2 * Math.PI) * Math.sin(Math.PI * distance / range));
     }
 
+    Connections {
+        target: root.dockModel
+
+        function onDataChanged(): void {
+            ++root.revision;
+        }
+        function onRowsInserted(): void {
+            ++root.revision;
+        }
+    }
+
     onPointerNearChanged: {
         if (pointerNear) {
             hideTimer.stop();
@@ -132,7 +146,11 @@ Item {
     onMenuOpenChanged: {
         if (!menuOpen) {
             menuKey = "";
-            hideTimer.restart();
+            // The pointer may be on the dock, which it reaches only now.
+            lingering = true;
+            if (!pointerNear) {
+                hideTimer.restart();
+            }
         }
     }
 
@@ -378,6 +396,7 @@ Item {
                 pressed: area.pressed && area.pressedKey === key && root.dragKey === ""
                 highlighted: root.dropKey === key || root.menuKey === key
                 following: dragged
+                hidden: root.slideOffset >= root.slideDistance
 
                 x: dragged ? root.middle + root.pointer - area.grabOffset : root.middle + animatedX + root.shift(animatedX + size / 2)
                 y: root.glassTop + root.padding
@@ -439,10 +458,12 @@ Item {
         }
 
         DockTooltip {
+            objectName: "dockTooltip"
+
             readonly property int slot: root.hoveredSlot
             readonly property real target: root.slotPosition(slot) + root.fittingIconSize / 2
 
-            text: slot === 0 ? (root.launcherAvailable ? qsTr("Applications") : qsTr("Applications are not available")) : root.dockModel.nameAt(slot - 1)
+            text: root.revision < 0 ? "" : slot === 0 ? (root.launcherAvailable ? qsTr("Applications") : qsTr("Applications are not available")) : root.dockModel.nameAt(slot - 1)
             wanted: slot >= 0 && text !== "" && !area.pressed && !root.menuOpen && root.shown
             center: root.middle + target
             limit: root.width

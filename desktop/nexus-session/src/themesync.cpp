@@ -72,6 +72,12 @@ bool ThemeSync::apply(int colorMode)
     if (!ours) {
         QSettings state(m_stateFile, QSettings::IniFormat);
         state.setValue(previousSchemeKey(), current);
+        state.sync();
+        if (state.status() != QSettings::NoError) {
+            // Without this the user's colours could not be given back.
+            qCWarning(lcTheme) << "Cannot save the colour scheme to" << m_stateFile;
+            return false;
+        }
     }
 
     bool dark = colorMode == DarkMode;
@@ -90,17 +96,18 @@ bool ThemeSync::restore()
     if (previous.isEmpty()) {
         return true;
     }
-    state.remove(previousSchemeKey());
     if (!isSchemeName(previous)) {
         qCWarning(lcTheme) << "Ignoring the stored colour scheme" << previous;
+        state.remove(previousSchemeKey());
         return false;
     }
     // Keep a scheme that the user picked in the system settings meanwhile.
     const QString current = KConfig(u"kdeglobals"_s).group(u"General"_s).readEntry("ColorScheme", u"BreezeLight"_s);
-    if (current != lightScheme() && current != darkScheme()) {
-        return true;
+    if ((current == lightScheme() || current == darkScheme()) && !run(previous)) {
+        return false; // Remembered, so the next call can try again.
     }
-    return run(previous);
+    state.remove(previousSchemeKey());
+    return true;
 }
 
 bool ThemeSync::run(const QString &scheme) const
