@@ -74,7 +74,14 @@ open_launcher() {
     wait_for 5 is_open || fail "Show does not open the launcher"
     sleep 0.6
 }
-close_window() { pkill -x foot && wait_for 5 no_foot; }
+# Other sessions may run on this machine, so this only ends windows of its own.
+close_window() {
+    local pid
+    for pid in $(pgrep -x foot); do
+        ! grep -qzxF "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$pid/environ" || kill "$pid"
+    done
+    wait_for 5 no_foot
+}
 no_foot() { ! has_window foot; }
 
 read -r width height < <(x xdotool getdisplaygeometry)
