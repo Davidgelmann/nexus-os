@@ -1,0 +1,24 @@
+[package]
+name = "nexus-bluetooth"
+description = "Bluetooth adapters, pairing and devices through BlueZ"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nexus-core.workspace = true
+futures-util.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+nexus-core = { workspace = true, features = ["testing"] }
+serde = "1"
+tokio = { workspace = true, features = ["test-util"] }

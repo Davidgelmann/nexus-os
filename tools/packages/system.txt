@@ -1,0 +1,21 @@
+# Compile, lint and test the Rust system services.
+cargo
+rust-clippy
+rustc
+rustfmt
+libflatpak-dev
+# Real services and D-Bus mock objects used by the tests.
+bluez
+btrfs-progs
+flatpak
+network-manager
+packagekit
+pipewire
+pipewire-pulse
+polkitd
+power-profiles-daemon
+pulseaudio-utils
+python3-dbusmock
+python3-gi
+upower
+wireplumber

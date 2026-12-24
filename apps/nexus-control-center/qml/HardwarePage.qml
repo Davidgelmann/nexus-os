@@ -54,7 +54,7 @@ NexusPage {
         if (!hardware.ready || driverState === "searching")
             return;
         driverState = "searching";
-        hardware.call("ListDrivers", [], (result, error) => {
+        hardware.call("ListDrivers", [], (error, result) => {
             root.drivers = error ? [] : result ?? [];
             root.driverState = error ? "failed" : "done";
             root.driverProblem = error ? Format.problem(qsTr("Drivers could not be listed."), error.name, error.message) : "";
@@ -62,7 +62,7 @@ NexusPage {
     }
 
     function refresh(): void {
-        hardware.call("Refresh", [], (result, error) => {
+        hardware.call("Refresh", [], (error, result) => {
             if (error)
                 root.report(Format.problem(qsTr("The devices could not be read again."), error.name, error.message), true);
         });
@@ -76,7 +76,7 @@ NexusPage {
         fraction = -1;
         stage = "";
         earlyResults = {};
-        hardware.call("InstallDriver", [packageName], (result, error) => {
+        hardware.call("InstallDriver", [packageName], (error, result) => {
             if (error) {
                 root.finish(false, error.name, error.message);
                 return;
@@ -125,7 +125,7 @@ NexusPage {
             }
         }
 
-        function onSignalReceived(name: string, details: list<var>): void {
+        function onNotified(name: string, details: list<var>): void {
             if (root.installing === "")
                 return;
             if (name === "JobProgress" && details[0] === root.job) {

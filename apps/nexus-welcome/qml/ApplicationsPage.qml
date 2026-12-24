@@ -24,7 +24,7 @@ StepPage {
             return;
         working = true;
         problem = "";
-        service.call("EnableFlathub", [], (result, error) => {
+        service.call("EnableFlathub", [], (error, result) => {
             root.working = false;
             root.confirmed = !error;
             if (error)

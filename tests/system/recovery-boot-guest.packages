@@ -1,0 +1,12 @@
+# The small system that tests/system/recovery-boot.sh starts.
+btrfs-progs
+dbus
+dracut
+grub-efi-amd64
+grub-efi-amd64-signed
+linux-image-virtual
+packagekit
+polkitd
+shim-signed
+systemd-sysv
+udev

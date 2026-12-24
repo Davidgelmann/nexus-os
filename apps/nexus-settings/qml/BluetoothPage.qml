@@ -81,7 +81,7 @@ NexusPage {
     function updateDiscovery(): void {
         if (wantsDiscovery && !discoveryStarted) {
             discoveryStarted = true;
-            bluetooth.call("StartDiscovery", [], (result, problem) => {
+            bluetooth.call("StartDiscovery", [], (problem, result) => {
                 if (problem && problem.name !== "Busy")
                     bluetooth.error = bluetooth.describe(qsTr("Could not search for devices."), problem.name, problem.message);
             });
@@ -109,7 +109,7 @@ NexusPage {
             pairingDialog.requests = [];
             pairingDialog.close();
         }
-        onSignalReceived: (name, signalArguments) => {
+        onNotified: (name, signalArguments) => {
             if (name === "PairingRequested")
                 pairingDialog.add(signalArguments[0], signalArguments[1], signalArguments[2]);
             else if (name === "PairingEnded")

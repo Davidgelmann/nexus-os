@@ -61,7 +61,7 @@ NexusService {
     // `finished` is optional and runs in both cases.
     function run(method: string, methodArguments: var, failure: string, finished: var): void {
         error = "";
-        call(method, methodArguments, (result, problem) => {
+        call(method, methodArguments, (problem, result) => {
             if (problem && problem.name !== "Cancelled")
                 error = describe(failure, problem.name, problem.message);
             if (finished)

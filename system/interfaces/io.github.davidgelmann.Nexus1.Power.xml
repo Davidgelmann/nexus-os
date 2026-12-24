@@ -1,0 +1,35 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Batteries, power profiles, display brightness and system power actions. -->
+<node>
+  <interface name="io.github.davidgelmann.Nexus1.Power">
+    <!-- UPower answers. -->
+    <property name="Available" type="b" access="read"/>
+    <!-- The computer itself has a battery. -->
+    <property name="HasBattery" type="b" access="read"/>
+    <property name="OnBattery" type="b" access="read"/>
+    <!-- 0..100, for the combined system battery. -->
+    <property name="Percentage" type="d" access="read"/>
+    <!-- unknown, charging, discharging, empty, full, pending-charge or pending-discharge. -->
+    <property name="State" type="s" access="read"/>
+    <!-- 0: unknown. -->
+    <property name="SecondsToEmpty" type="x" access="read"/>
+    <!-- 0: unknown. -->
+    <property name="SecondsToFull" type="x" access="read"/>
+    <!-- Every battery including mice and headsets: id s, kind s, model s, percentage d, state s, system b. -->
+    <property name="Devices" type="aa{sv}" access="read"/>
+    <!-- power-saver, balanced or performance. Empty: not available. -->
+    <property name="Profile" type="s" access="readwrite"/>
+    <!-- Profiles that this computer supports. -->
+    <property name="Profiles" type="as" access="read"/>
+    <property name="HasBacklight" type="b" access="read"/>
+    <!-- 0..1 of the built-in display. -->
+    <property name="Brightness" type="d" access="readwrite"/>
+    <!-- Actions allowed now, out of suspend, hibernate, reboot, power-off. -->
+    <property name="Actions" type="as" access="read"/>
+    <!-- Runs one of Actions. The shell asks the person first; this does not. -->
+    <method name="Perform">
+      <arg name="action" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

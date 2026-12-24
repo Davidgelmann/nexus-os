@@ -1,0 +1,30 @@
+[package]
+name = "nexus-recovery"
+description = "Btrfs snapshots and restore of the system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "nexus-recoveryd"
+path = "src/bin/nexus-recoveryd.rs"
+
+[dependencies]
+nexus-core.workspace = true
+# Safe wrappers for mount, renameat2 and syncfs. zbus and tempfile use it too.
+rustix = { version = "1.1", features = ["fs", "mount", "system"] }
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+nexus-core = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

@@ -1,0 +1,4 @@
+// Installed to /etc/apt/apt.conf.d. Makes a system snapshot before packages
+// change. This also covers PackageKit and unattended-upgrades, which use the
+// APT library. The test keeps APT working after the package is removed.
+DPkg::Pre-Invoke { "[ ! -x /usr/libexec/nexus-recovery/apt-hook ] || /usr/libexec/nexus-recovery/apt-hook"; };

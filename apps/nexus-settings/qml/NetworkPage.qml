@@ -58,7 +58,7 @@ NexusPage {
     function join(ssid: string, security: string, password: string, hidden: bool): void {
         network.error = "";
         joining = ssid;
-        network.call("ConnectWifi", [ssid, password, hidden], (result, problem) => {
+        network.call("ConnectWifi", [ssid, password, hidden], (problem, result) => {
             joining = "";
             const asked = wifiDialog.open && wifiDialog.busy;
             if (!problem || problem.name === "Cancelled") {

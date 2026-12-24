@@ -23,7 +23,7 @@ Item {
             if (ready)
                 root.update();
         }
-        onSignalReceived: (name, values) => root.source.receive(name, values)
+        onNotified: (name, values) => root.source.receive(name, values)
     }
 
     // The service starts on first use. If it does not answer it is missing.
@@ -39,7 +39,7 @@ Item {
         target: root.source
 
         function onCallRequested(call: int, method: string, values: list<var>): void {
-            service.call(method, values, (result, error) => root.source.reply(call, result, error ? error.name : "", error ? error.message : ""));
+            service.call(method, values, (error, result) => root.source.reply(call, result, error ? error.name : "", error ? error.message : ""));
         }
     }
 }

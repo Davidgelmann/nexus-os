@@ -1,0 +1,28 @@
+[package]
+name = "nexus-flatpak"
+description = "Flatpak applications and their sources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nexus-core.workspace = true
+flate2 = "1.1"
+libflatpak = "0.7"
+libc = "0.2"
+quick-xml = "0.38"
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+nexus-core = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

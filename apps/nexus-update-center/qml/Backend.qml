@@ -34,11 +34,11 @@ QtObject {
 
     readonly property NexusService updatesService: NexusService {
         service: "Updates"
-        onSignalReceived: (name, args) => root.system.signalReceived(name, args)
+        onNotified: (name, args) => root.system.signalReceived(name, args)
     }
     readonly property NexusService flatpakService: NexusService {
         service: "Flatpak"
-        onSignalReceived: (name, args) => root.apps.signalReceived(name, args)
+        onNotified: (name, args) => root.apps.signalReceived(name, args)
     }
     readonly property NexusService recoveryService: NexusService {
         service: "Recovery"
@@ -49,12 +49,12 @@ QtObject {
 
     function forward(state: var, service: string, method: string, args: var, token: int): void {
         const target = service === "Recovery" ? recoveryService : service === "Flatpak" ? flatpakService : updatesService;
-        target.call(method, args, (result, error) => state.reply(token, result, error ? error.name : "", error ? error.message : ""));
+        target.call(method, args, (error, result) => state.reply(token, result, error ? error.name : "", error ? error.message : ""));
     }
 
     function restart(): void {
         restartError = "";
-        powerService.call("Perform", ["reboot"], (result, error) => {
+        powerService.call("Perform", ["reboot"], (error, result) => {
             if (error)
                 root.restartError = error.name === "NotAuthorized" ? qsTr("Permission to restart was not given.") : qsTr("The computer could not be restarted. Restart it from the power menu.");
         });

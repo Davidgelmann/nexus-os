@@ -33,7 +33,7 @@ NexusPage {
             return;
         work = activity;
         message = "";
-        recovery.call(method, args, (result, error) => {
+        recovery.call(method, args, (error, result) => {
             root.work = "";
             if (!error)
                 root.report(success, false);
