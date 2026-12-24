@@ -80,15 +80,17 @@ The second one installs in virtual machines, see
 with mouse and keyboard, starts the installed disk alone and checks the result.
 It only uses disk image files that it creates itself.
 
-TODO-WHEN
+Results on 24 December 2026, with the packages from this folder and a small Ubuntu test
+image. The processor was emulated, so there was no KVM:
 
 | Test | Result |
 | --- | --- |
-| Whole disk, UEFI | TODO-RESULT |
-| Whole disk, BIOS | TODO-RESULT |
-| Whole disk, encrypted | TODO-RESULT |
-| Beside another system | TODO-RESULT |
-| Secure Boot on | TODO-RESULT |
+| Whole disk, UEFI | Passed, also after a GRUB package update |
+| Whole disk, BIOS | Passed |
+| Whole disk, encrypted, German keyboard | Passed, the same keys open the disk at start |
+| Beside another Linux system | Passed. Both systems start, and its data is unchanged |
+| Installed disk with Secure Boot on | Passed, on fresh firmware without a boot entry |
+| Cancel after the summary | Passed. The disk is byte-identical |
 
 ## Known limitations
 

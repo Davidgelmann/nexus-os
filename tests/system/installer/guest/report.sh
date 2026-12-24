@@ -30,7 +30,7 @@ section boot && stat -c '%a %U %s %n' /boot/vmlinuz-* /boot/initrd.img-* /crypto
 section grubmenu && grep -E '^(menuentry|submenu) ' /boot/grub/grub.cfg | cut -d "'" -f 2
 # What an update of the GRUB package does.
 section grubupdate && [ -d /sys/firmware/efi ] && [ -x /usr/lib/grub/grub-multi-install ] && dpkg-reconfigure -f noninteractive grub-efi-amd64-signed
-section efi && ls /boot/efi/EFI 2>/dev/null
+section efi && ls -1 /boot/efi/EFI 2>/dev/null
 section machineid && cat /etc/machine-id
 section timezone && readlink /etc/localtime
 section data && [ -d /srv/data ] && cd /srv/data && sha256sum -c SHA256SUMS

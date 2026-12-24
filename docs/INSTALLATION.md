@@ -3,7 +3,9 @@
 NEXUS OS is not ready for real computers. The installer is in development, and
 it needs the live image from Phase 2.
 
-Installer tests in virtual machines: TODO-RESULT
+It installs in virtual machines from a small test image, see
+[the results](../installer/README.md#test). Installing from the NEXUS image is
+not tested yet.
 
 ## When images exist
 

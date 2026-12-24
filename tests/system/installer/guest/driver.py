@@ -198,8 +198,12 @@ def choose_german_keyboard():
         if active_layout() == "de":
             log("chose the German keyboard")
             return
+        # The installer applies a layout some time after the key, so wait for it.
+        before = active_layout()
         xdotool("key", "Down")
-        time.sleep(1.5)
+        end = time.monotonic() + 15
+        while active_layout() == before and time.monotonic() < end:
+            time.sleep(0.5)
     raise TestFailure(f"no German layout, the active one is {active_layout()}")
 
 

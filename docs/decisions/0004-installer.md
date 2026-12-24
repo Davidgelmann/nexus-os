@@ -1,6 +1,6 @@
 # 0004: Calamares as the installer
 
-- **Status:** proposed. Virtual machine results: TODO-RESULT
+- **Status:** accepted on 24 December 2026, after the tests below
 - **Date:** 23 December 2026
 
 ## Context
@@ -140,13 +140,18 @@ Move to LUKS2 when Ubuntu's signed GRUB can open it.
 | Ubuntu's Calamares settings for a flavour | They expect `livecd-rootfs` images and use ext4 with a separate `/boot` |
 | Unsigned GRUB with LUKS2 | Secure Boot would have to be off |
 
-## Before accepting
+## Verification
 
-- [ ] Installs from a NEXUS live image in a virtual machine, UEFI and BIOS: TODO-RESULT
-- [ ] Encrypted install starts, with `initramfs-tools`: TODO-RESULT
-- [ ] Dual-boot keeps the other system bootable: TODO-RESULT
-- [ ] Secure Boot works after installation: TODO-RESULT
-- [ ] Typing works in a Plasma Wayland session: TODO-RESULT
+Tested on 24 December 2026 in virtual machines with a small Ubuntu test image.
+The open points need the NEXUS live image.
+
+- [x] Installs in a virtual machine, UEFI and BIOS
+- [ ] The same from a NEXUS live image
+- [x] Encrypted install starts, with `initramfs-tools`
+- [x] Dual-boot keeps another Linux system bootable
+- [ ] The same with Windows
+- [x] The installed disk starts with Secure Boot on
+- [ ] The launcher and typing work in a Plasma Wayland session
 
 ## Consequences
 
