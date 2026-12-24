@@ -1,0 +1,15 @@
+Package: nexus-shell
+Version: @VERSION@
+Architecture: amd64
+Maintainer: NEXUS OS contributors <noreply@github.com>
+Section: x11
+Priority: optional
+Depends: @SHLIBS@, plasma-session-wayland, plasma-workspace, qml6-module-org-kde-layershell, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland
+Recommends: fonts-inter, nexus-services
+Homepage: https://github.com/Davidgelmann/nexus-os
+Description: NEXUS desktop shell
+ The NEXUS panel, dock, launcher, notifications and background, and the login
+ session "NEXUS" that runs them on KWin in place of Plasma's own shell. The normal
+ Plasma session stays available.
+ .
+ It also has the NEXUS colour schemes and a window that shows the design system.

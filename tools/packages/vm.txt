@@ -1,4 +1,5 @@
-# Virtual machine boot tests (Phase 2 onwards).
+# Boots an image in a virtual machine: tests/iso/boot-image.sh.
 ovmf
+python3
 qemu-system-x86
 qemu-utils

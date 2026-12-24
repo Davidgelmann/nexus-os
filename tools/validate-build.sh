@@ -45,7 +45,7 @@ PATH="$PATH:/usr/lib/qt6/bin"
 
 # Files made by builds and tests are left out.
 find_files() {
-    find desktop system apps installer iso tests tools \
+    find branding desktop distribution system apps installer iso tests tools \
         \( -name output -o -name target -o -name __pycache__ \) -prune -o -type f "$@" -print0
 }
 mapfile -d '' -t shell_files < <(find_files -name '*.sh')
@@ -86,7 +86,8 @@ check_qml-format() {
 
 check_desktop-entry() {
     need desktop-file-validate
-    find_files -name '*.desktop' | xargs -0 -r desktop-file-validate
+    # SDDM themes describe themselves in a file of this name, in another format.
+    find_files -name '*.desktop' -not -path '*/sddm/metadata.desktop' | xargs -0 -r desktop-file-validate
 }
 
 check_scripts() { need bats && bats tests/unit/tools; }

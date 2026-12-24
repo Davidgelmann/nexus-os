@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "NEXUS OS contributors"
+            }
+        ],
+        "Description": "NEXUS OS desktop, dark",
+        "Id": "io.github.davidgelmann.nexus.dark",
+        "License": "GPL-3.0-or-later",
+        "Name": "NEXUS Dark",
+        "Website": "https://github.com/Davidgelmann/nexus-os"
+    }
+}

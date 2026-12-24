@@ -3,7 +3,7 @@
 A phase is finished when every exit criterion has been shown to work. Phases
 are not skipped.
 
-## Phase 1: Foundation (current)
+## Phase 1: Foundation (finished)
 
 - [x] Ubuntu release chosen and documented
 - [x] Repository, documentation and decisions
@@ -16,15 +16,25 @@ are not skipped.
 **Exit:** all checks pass locally and in CI, and the prototype shows its first
 frame under KWin.
 
-## Phase 2: Bootable image
+## Phase 2: Bootable image (finished)
 
-- Kernel, `casper` live support and boot loader for UEFI and BIOS
-- Plasma Wayland session with NEXUS defaults, wallpaper and boot theme
-- NEXUS packages for branding and settings, own `os-release`
-- `iso/build.sh --stage image`
+Written:
 
-**Exit:** the image boots in QEMU with UEFI and BIOS to a Plasma Wayland
-desktop, an automated test confirms it, and two builds are identical.
+- [x] NEXUS packages for branding and settings, own `os-release`
+- [x] Logo, wallpaper, boot menu, boot splash and login themes
+- [x] `iso/build.sh --stage image`: kernel, `casper`, boot loaders for UEFI and
+  BIOS, Plasma
+- [x] Automated boot test in QEMU, also in CI
+
+Exit criteria:
+
+- [x] The image boots with BIOS to a Plasma Wayland desktop
+- [x] The image boots with UEFI to a Plasma Wayland desktop
+- [x] Two builds of the image are identical
+
+**Exit:** `tests/iso/boot-image.sh` passes with both kinds of firmware, and
+`tests/iso/reproducible-image.sh` passes.
+Both did on 24 December 2026, see [decision 0005](decisions/0005-live-boot.md#verification).
 
 ## Phase 3: NEXUS desktop
 
@@ -32,8 +42,8 @@ desktop, an automated test confirms it, and two builds are identical.
 - Session management, themes and shared settings
 
 All of these are built and tested in a nested KWin session without a GPU. Still
-open: a test with a screen reader, blur on real graphics, and a login from the
-login screen of the image.
+open: a test with a screen reader and blur on real graphics. The live image logs
+in to this session, and the boot test checks that every part runs.
 
 **Exit:** daily tasks work without `plasmashell`, with keyboard and screen reader.
 
@@ -66,7 +76,7 @@ machines and boot afterwards. Physical tests start only after that.
 - [x] Debian packages, tested in a container
 - [x] A broken update is undone from the boot menu in a virtual machine
 - [x] [Hardware test list](HARDWARE_TESTS.md) written
-- [ ] The services are part of an image
+- [x] The services are part of the live image
 - [ ] The hardware test list was worked through on a real computer
 
 **Exit:** a failed update can be undone, and a hardware test list exists.

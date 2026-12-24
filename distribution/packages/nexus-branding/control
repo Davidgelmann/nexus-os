@@ -1,0 +1,15 @@
+Package: nexus-branding
+Version: @VERSION@
+Architecture: all
+Maintainer: NEXUS OS contributors <noreply@github.com>
+Section: misc
+Priority: optional
+Pre-Depends: dpkg (>= 1.17.5)
+Depends: plymouth
+Homepage: https://github.com/Davidgelmann/nexus-os
+Description: NEXUS OS identity, logo, wallpaper and boot themes
+ Names the system NEXUS OS in os-release, lsb-release and the login prompt, and
+ contains the logo, wallpaper, icons, Plymouth theme and GRUB theme.
+ .
+ The files of Ubuntu's base-files package that it replaces are diverted, not
+ deleted. Removing this package brings them back.

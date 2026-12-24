@@ -1,0 +1,12 @@
+Package: nexus-apps
+Version: @VERSION@
+Architecture: amd64
+Maintainer: NEXUS OS contributors <noreply@github.com>
+Section: x11
+Priority: optional
+Depends: @SHLIBS@, appstream, kf6-breeze-icon-theme, kio-extras, libkscreen-bin, nexus-recovery, nexus-services, packagekit, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, qml6-module-qtquick-templates, qml6-module-qtquick-window, qt6-svg-plugins, qt6-wayland, udisks2
+Recommends: fonts-inter, nexus-shell
+Homepage: https://github.com/Davidgelmann/nexus-os
+Description: NEXUS applications
+ Files, Terminal, Settings, Control Center, Welcome, Store and Update Center,
+ the applications that NEXUS OS brings itself.

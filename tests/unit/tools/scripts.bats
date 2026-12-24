@@ -94,10 +94,24 @@ mock() {
     [ "$status" -eq 1 ]
 }
 
-@test "the ISO image stage says that it is not implemented" {
-    run "$ROOT/iso/build.sh" --stage image
-    [ "$status" -eq 6 ]
-    [[ "$output" == *"Phase 2"* ]]
+@test "ISO image options are refused for the root filesystem" {
+    run "$ROOT/iso/build.sh" --minimal --dry-run
+    [ "$status" -eq 2 ]
+    run "$ROOT/iso/build.sh" --stage no-such-stage
+    [ "$status" -eq 2 ]
+}
+
+@test "ISO image dry run writes nothing" {
+    # The free disk space of this machine must not decide the result.
+    printf '#!/bin/sh\nprintf "Avail\\n99999M\\n"\n' >"$MOCKS/df"
+    chmod +x "$MOCKS/df"
+    mock mmdebstrap 0
+    run "$ROOT/iso/build.sh" --stage image --minimal --dry-run --output "$BATS_TEST_TMPDIR/out"
+    echo "$output"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"[dry-run]"* ]]
+    [ ! -e "$BATS_TEST_TMPDIR/out" ]
+    [ ! -s "$CALLS" ]
 }
 
 @test "ISO dry run writes nothing" {

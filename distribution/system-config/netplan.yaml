@@ -1,0 +1,6 @@
+# NetworkManager looks after every network device, wired ones too. Without this,
+# Ubuntu's defaults leave wired networks unmanaged and Plasma shows no network.
+# Files in /etc/netplan win over this one.
+network:
+  version: 2
+  renderer: NetworkManager

@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+
+# The same list is in the preinst and the postrm script.
+files="/usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net /etc/legal"
+# run-parts skips names with a dot, so the original does not run.
+files="$files /etc/update-motd.d/10-help-text"
+
+case "$1" in
+remove | abort-install | disappear)
+    # This package's files are gone here, so Ubuntu's can return.
+    for file in $files; do
+        [ "$(dpkg-divert --listpackage "$file")" = nexus-branding ] || continue
+        dpkg-divert --quiet --package nexus-branding --remove --no-rename \
+            --divert "$file.ubuntu" "$file"
+        if [ -e "$file.ubuntu" ]; then
+            mv -f "$file.ubuntu" "$file"
+        fi
+    done
+    ;;
+esac
+
+if [ "$1" = remove ]; then
+    dpkg-trigger --no-await update-initramfs || true
+    if [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null; then
+        update-grub || true
+    fi
+fi

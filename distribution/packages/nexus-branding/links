@@ -1,0 +1,7 @@
+# TARGET LINK. The /etc files are links, not conffiles: dpkg would keep
+# conffiles after a removal, and they would block the return of Ubuntu's files.
+../usr/share/nexus/os/lsb-release etc/lsb-release
+../usr/share/nexus/os/issue etc/issue
+../usr/share/nexus/os/issue.net etc/issue.net
+../usr/share/nexus/os/legal etc/legal
+../../usr/share/nexus/os/motd-help etc/update-motd.d/10-help-text

@@ -1,6 +1,6 @@
 # 0003: Image builds with mmdebstrap and archive snapshots
 
-- **Status:** accepted for the root filesystem, planned for the image
+- **Status:** accepted. [0005](0005-live-boot.md) adds the details of the live image
 - **Date:** 23 December 2026
 
 ## Context
@@ -11,7 +11,10 @@ The normal Ubuntu archive changes daily, so it cannot provide that.
 ## Decision
 
 1. **Input:** packages come from `snapshot.ubuntu.com` at the time set in
-   `iso/config/release.conf`. Taking in updates is a visible commit.
+   `iso/config/release.conf`. Taking in updates is a visible commit. The package
+   files themselves come from the normal archive while it has them, because the
+   snapshot server is often slow. APT compares each with the snapshot's signed
+   lists, so the result is the same.
 2. **Root filesystem:** `mmdebstrap` creates it. File times are limited by
    `SOURCE_DATE_EPOCH`, which is set to the snapshot time.
 3. **Image (Phase 2):** `mksquashfs` compresses the root filesystem,

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>NEXUS logo</title>
+  <!-- Original artwork. Copyright 2026 NEXUS OS contributors. Licence: CC-BY-SA-4.0 -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#222c30"/>
+      <stop offset="1" stop-color="#0f1416"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="60" fill="url(#tile)"/>
+  <rect x="10" y="10" width="236" height="236" rx="58" fill="none" stroke="#73848b" stroke-opacity="0.45" stroke-width="4"/>
+  <g fill="none" stroke-linecap="round" stroke-width="20">
+    <path stroke="#edf2f3" d="M80 104V188M176 68V152"/>
+    <path stroke="#56cfc4" d="M80 68L176 188"/>
+  </g>
+  <circle cx="80" cy="68" r="17" fill="#56cfc4"/>
+  <circle cx="176" cy="188" r="17" fill="#56cfc4"/>
+</svg>

@@ -1,0 +1,13 @@
+Package: nexus-desktop
+Version: @VERSION@
+Architecture: all
+Maintainer: NEXUS OS contributors <noreply@github.com>
+Section: metapackages
+Priority: optional
+Depends: nexus-apps (>= @VERSION@), nexus-branding (>= @VERSION@), nexus-desktop-defaults (>= @VERSION@), nexus-shell (>= @VERSION@), @PACKAGE_LIST@
+Homepage: https://github.com/Davidgelmann/nexus-os
+Description: NEXUS OS desktop
+ Installs the complete desktop: KDE Plasma on Wayland with the NEXUS defaults,
+ hardware support, sound, networking and basic applications.
+ .
+ This is a metapackage. It has no files of its own.

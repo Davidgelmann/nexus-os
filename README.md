@@ -1,18 +1,23 @@
 # NEXUS OS
 
 NEXUS OS is a Linux distribution in early development. It is based on Ubuntu
-26.04 LTS and will use KDE Plasma, KWin and Wayland. The goal is a complete
+26.04 LTS and uses KDE Plasma, KWin and Wayland. The goal is a complete
 desktop operating system with its own interface, installer and image.
 
-**There is nothing to install yet.** The repository contains:
+**There is nothing to install or download yet.** The repository contains:
 
+- a build for a live ISO with the NEXUS desktop, system services and installer
+- a test that boots the ISO in a virtual machine with BIOS and UEFI
 - the NEXUS desktop shell: panel, dock, launcher, notifications and background
   as Qt 6/QML programs on KWin, with a login session
 - a Qt 6/QML design module with a liquid glass look
 - scripts to check, build and test the project
-- a build for an Ubuntu base root filesystem, which cannot boot yet
 
-A bootable image is the goal of Phase 2. See the [roadmap](docs/ROADMAP.md).
+The image starts the NEXUS desktop. Plasma can be chosen on the login screen.
+The image has passed its boot test in virtual machines with BIOS, UEFI and Secure
+Boot, but has not run on real hardware. See the [roadmap](docs/ROADMAP.md).
+
+![The live desktop in a virtual machine](docs/images/live-desktop.png)
 
 ![The desktop in dark mode](docs/images/desktop-dark.png)
 
@@ -27,9 +32,9 @@ tools/container.sh tools/validate-build.sh
 ```
 
 This builds an Ubuntu 26.04 development container, compiles the prototype and
-runs the checks. The root filesystem has a separate test, described in
-[tests/README.md](tests/README.md). To see the prototype itself, follow
-[docs/BUILDING.md](docs/BUILDING.md).
+runs the checks. To build the ISO and start it in a virtual machine, or to see
+the prototype, follow [docs/BUILDING.md](docs/BUILDING.md). The ISO has separate
+tests, described in [tests/README.md](tests/README.md).
 
 ## Documentation
 
@@ -37,8 +42,8 @@ runs the checks. The root filesystem has a separate test, described in
 | --- | --- |
 | [Architecture](docs/ARCHITECTURE.md) | Layers, processes and trust boundaries |
 | [Roadmap](docs/ROADMAP.md) | Eight phases with exit criteria |
-| [Building](docs/BUILDING.md) | Setup, scripts and troubleshooting |
-| [Installation](docs/INSTALLATION.md) | Current status and the rules for testing |
+| [Building](docs/BUILDING.md) | Setup, the ISO, virtual machines and troubleshooting |
+| [Installation](docs/INSTALLATION.md) | The live session and the rules for testing |
 | [Design system](docs/DESIGN_SYSTEM.md) | Colours, type, spacing and controls |
 | [Decisions](docs/decisions) | Why the main technologies were chosen |
 | [Contributing](CONTRIBUTING.md) | Workflow and code rules |

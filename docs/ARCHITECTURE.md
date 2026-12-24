@@ -9,10 +9,10 @@ milestone gives a working system.
 ## Layers
 
 ```
- NEXUS applications        apps/           Qt 6/QML          working, not in an image yet
- NEXUS shell               desktop/        Qt 6/QML          working
- KDE Plasma, KWin          Ubuntu packages Wayland session   Phase 2
- NEXUS services            system/         Rust, D-Bus       working, not in an image yet
+ NEXUS applications        apps/           Qt 6/QML          working, in the live image
+ NEXUS shell               desktop/        Qt 6/QML          the live image starts it
+ KDE Plasma, KWin          Ubuntu packages Wayland session   in the live image
+ NEXUS services            system/         Rust, D-Bus       working, in the live image
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
  Ubuntu 26.04 LTS          APT, Linux 7.0, Mesa              pinned snapshot
 ```
@@ -34,6 +34,26 @@ Read from the Ubuntu archive on 23 December 2026:
 | Mesa | 26.2.4 |
 | Flatpak | 1.16.6 |
 | Calamares | 3.3.14 |
+| `casper` | 26.04.2 |
+| `shim` | 15.8 |
+| GRUB | 2.14 |
+
+## Live image
+
+```
+ Firmware, BIOS or UEFI
+   GRUB                     UEFI: started by shim, both signed and unmodified
+     Kernel and initramfs   casper finds the medium and mounts the squashfs file,
+                            with a writable layer in memory
+       systemd, SDDM        logs in the live user nexus
+         KWin, NEXUS shell  Wayland session, Plasma's services without plasmashell
+```
+
+NEXUS parts enter the image as eight Debian packages, so that installed systems
+can get later changes through APT. [distribution/README.md](../distribution/README.md),
+[system](../system/README.md) and [installer](../installer/README.md) describe them,
+[iso/README.md](../iso/README.md) the image, and
+[decision 0005](decisions/0005-live-boot.md) the choices behind it.
 
 ## Replacing Plasma step by step
 
@@ -77,9 +97,11 @@ that runs as root is `nexus-recoveryd`, for system snapshots
 - the panel, dock, launcher, notifications and background, which share
   `Nexus.ShellKit`, and a login session that runs them in place of `plasmashell`
 - `nexus-shell`, a window that shows the design module
+- the NEXUS packages for branding, desktop defaults and the shell
+- a live ISO that starts the NEXUS session, with the services and the installer
+- a test that boots the ISO in QEMU with BIOS and UEFI
 - the system services, their two Debian packages, and `Nexus.System`, the QML
   module that shows them
-- the `rootfs` build stage
 - the development container, scripts, checks, tests and CI
 
 Everything else in this document is a plan.
@@ -98,7 +120,8 @@ applications get the colour mode through a NEXUS colour scheme.
   such as Kubuntu get three. See [decision 0001](decisions/0001-ubuntu-base.md).
 - **Ubuntu trademarks and binaries.** Canonical's policy asks modified
   versions to replace the trademarks and recompile the source. This needs an
-  answer before any public image. See
-  [decision 0001](decisions/0001-ubuntu-base.md).
+  answer before any public image. Until then CI does not upload the images that
+  it builds. See [decision 0001](decisions/0001-ubuntu-base.md).
 - **Secure Boot.** Ubuntu's signed boot loader and kernel can be used
-  unmodified. A NEXUS kernel or boot loader would need its own signing.
+  unmodified, and the live image does. A NEXUS kernel or boot loader would need
+  its own signing. The boot menu, initramfs and root filesystem are not signed.

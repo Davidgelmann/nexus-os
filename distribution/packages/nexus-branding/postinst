@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+theme=/usr/share/plymouth/themes/nexus/nexus.plymouth
+
+case "$1" in
+configure | abort-remove | abort-upgrade | abort-deconfigure)
+    # The boot splash is part of the initial RAM disk, so that has to follow.
+    update-alternatives --install /usr/share/plymouth/themes/default.plymouth \
+        default.plymouth "$theme" 200
+    dpkg-trigger --no-await update-initramfs || true
+    # Only where GRUB is set up. An image build has no grub.cfg yet.
+    if [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null; then
+        update-grub || echo "nexus-branding: update-grub failed, the boot menu keeps its old look" >&2
+    fi
+    ;;
+esac

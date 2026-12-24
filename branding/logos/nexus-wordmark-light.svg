@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="256" viewBox="0 0 900 256">
+  <title>NEXUS wordmark for light backgrounds</title>
+  <!-- Original artwork. Copyright 2026 NEXUS OS contributors. Licence: CC-BY-SA-4.0 -->
+  <!-- The letters are drawn, not set in a font. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="16">
+    <path stroke="#0b6e69" d="M20 68L96 188"/>
+    <path stroke="#12191c" d="M20 104V188M96 68V152"/>
+    <path stroke="#12191c" d="M284 68H204V188H284M204 128H270"/>
+    <path stroke="#12191c" d="M370 68L456 188M456 68L370 188"/>
+    <path stroke="#12191c" d="M548 68V144A44 44 0 0 0 636 144V68"/>
+    <path stroke="#12191c" d="M818 84C806 73 790 68 774 68C748 68 732 80 732 97C732 118 752 124 776 129C802 134 822 141 822 161C822 178 804 188 776 188C756 188 740 182 728 170"/>
+  </g>
+</svg>

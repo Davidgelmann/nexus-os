@@ -1,0 +1,3 @@
+# Relative, like base-files' own /etc/os-release, so that they also work when the
+# system is mounted below another path, as during an image build.
+nexus-branding: relative-symlink *

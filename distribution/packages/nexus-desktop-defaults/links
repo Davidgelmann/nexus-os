@@ -1,0 +1,8 @@
+# TARGET LINK. The login screen is Breeze's own code, from sddm-theme-breeze.
+# Only its settings and pictures differ, so fixes to Breeze apply here too.
+../breeze/Background.qml usr/share/sddm/themes/nexus/Background.qml
+../breeze/KeyboardButton.qml usr/share/sddm/themes/nexus/KeyboardButton.qml
+../breeze/Login.qml usr/share/sddm/themes/nexus/Login.qml
+../breeze/Main.qml usr/share/sddm/themes/nexus/Main.qml
+../breeze/SessionButton.qml usr/share/sddm/themes/nexus/SessionButton.qml
+../breeze/faces usr/share/sddm/themes/nexus/faces
