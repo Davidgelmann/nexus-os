@@ -1,28 +1,64 @@
+pragma ComponentBehavior: Bound
+
+import QtQml
 import QtQuick
-import org.kde.layershell as LayerShell
 import Nexus.UI
 import Nexus.ShellKit
 
-Window {
+// One dock for each screen. They share the model, so they show the same.
+QtObject {
     id: root
+
+    signal peekRequested(string view)
 
     readonly property ThemeSync themeSync: ThemeSync {}
 
-    width: 600
-    height: 48
-    visible: true
-    color: "transparent"
+    readonly property DockModel dockModel: DockModel {
+        pinnedApps: ShellSettings.pinnedApps
+        leaveDuration: Theme.durationNormal
+        onPinnedAppsEdited: apps => ShellSettings.pinnedApps = apps
+        onApplicationActionRequested: (desktopId, action) => AppLauncher.launchAction(desktopId, action)
+    }
 
-    LayerShell.Window.scope: "nexus-dock"
-    LayerShell.Window.anchors: LayerShell.Window.AnchorBottom
-    LayerShell.Window.exclusionZone: height
+    readonly property RemoteComponent launcher: RemoteComponent {
+        component: "Launcher"
+    }
 
-    ShellSurface {
-        anchors.fill: parent
+    readonly property DockShortcuts shortcuts: DockShortcuts {
+        onActivated: slot => root.dockModel.activate(root.dockModel.keyAt(slot))
+    }
 
-        NexusLabel {
-            anchors.centerIn: parent
-            text: "Dock"
+    readonly property Connections requests: Connections {
+        target: ComponentService
+
+        function onShowRequested(view: string): void {
+            root.peekRequested(view);
+        }
+
+        function onToggleRequested(view: string): void {
+            root.peekRequested(view);
+        }
+    }
+
+    readonly property Instantiator docks: Instantiator {
+        model: Application.screens
+
+        DockWindow {
+            id: dock
+
+            required property var modelData
+
+            output: modelData
+            dockModel: root.dockModel
+            launcher: root.launcher
+
+            readonly property Connections peeks: Connections {
+                target: root
+
+                function onPeekRequested(): void {
+                    dock.peek();
+                }
+            }
         }
     }
 }
