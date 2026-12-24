@@ -39,6 +39,8 @@ QDBusArgument &operator<<(QDBusArgument &argument, const FilterRule &rule)
     return argument;
 }
 
+// Qt fixes the form of this operator.
+// NOLINTBEGIN(bugprone-return-const-ref-from-parameter)
 const QDBusArgument &operator>>(const QDBusArgument &argument, FilterRule &rule)
 {
     argument.beginStructure();
@@ -62,6 +64,7 @@ const QDBusArgument &operator>>(const QDBusArgument &argument, Filter &filter)
     argument.endStructure();
     return argument;
 }
+// NOLINTEND(bugprone-return-const-ref-from-parameter)
 
 QString portalService()
 {
