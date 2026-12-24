@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS Launcher
+Comment=Application launcher and search
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/nexus-launcher
+NoDisplay=true

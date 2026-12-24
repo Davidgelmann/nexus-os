@@ -10,3 +10,14 @@ python3-jsonschema
 python3-yaml
 shellcheck
 shfmt
+# The Wayland tests start the shell in a real KWin session with icons and
+# read the screen back. KWin runs nested in Xvfb there, because build machines
+# have no GPU.
+breeze-icon-theme
+libglib2.0-bin
+libgl1-mesa-dri
+foot
+imagemagick
+libnotify-bin
+xdotool
+xvfb

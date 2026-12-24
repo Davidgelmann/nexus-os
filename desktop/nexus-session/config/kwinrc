@@ -1,0 +1,22 @@
+# KWin defaults of the NEXUS session. The user's own kwinrc wins.
+[Plugins]
+blurEnabled=true
+
+[Effect-blur]
+BlurStrength=10
+NoiseStrength=0
+
+[Effect-overview]
+# The panel is in the top left corner, so reaching for it must not open the
+# overview. 9 means no screen corner.
+BorderActivate=9
+
+[Desktops]
+Number=1
+Rows=1
+
+[org.kde.kdecoration2]
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+BorderSizeAuto=false
+BorderSize=None

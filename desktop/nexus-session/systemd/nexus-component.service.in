@@ -1,0 +1,20 @@
+[Unit]
+Description=@NEXUS_UNIT_DESCRIPTION@
+ConditionEnvironment=XDG_SESSION_DESKTOP=NEXUS
+PartOf=graphical-session.target
+# KWin gives systemd the name of its Wayland socket before it counts as started.
+After=plasma-kwin_wayland.service plasma-kcminit.service
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=dbus
+BusName=io.github.davidgelmann.NexusShell.@NEXUS_UNIT_BUS_NAME@
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/nexus-@NEXUS_UNIT_NAME@
+Restart=on-failure
+RestartSec=500ms
+TimeoutStartSec=20s
+TimeoutStopSec=5s
+Slice=session.slice
+# No sandbox options: applications started from here inherit them. Even
+# NoNewPrivileges= alone would break sudo and pkexec in those applications.

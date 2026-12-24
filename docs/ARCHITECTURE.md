@@ -10,7 +10,7 @@ milestone gives a working system.
 
 ```
  NEXUS applications        apps/           Qt 6/QML          Phase 4
- NEXUS shell               desktop/        Qt 6/QML          prototype now
+ NEXUS shell               desktop/        Qt 6/QML          working, a login session in the image
  KDE Plasma, KWin          Ubuntu packages Wayland session   in the live image
  NEXUS services            system/         Rust, D-Bus       working, not in an image yet
  systemd, NetworkManager, PipeWire, UPower, PackageKit       Ubuntu packages
@@ -65,12 +65,13 @@ describes them, [iso/README.md](../iso/README.md) the image, and
    their function, including accessibility.
 
 Separate processes mean that a crash in the dock does not take down the panel.
-systemd user units will restart them.
+systemd user units restart them. See
+[decision 0007](decisions/0007-shell-components.md).
 
 ## Processes and rights
 
-This is the target. The live image has KWin and Plasma as the user. The services
-exist, but are not in the image yet, and the prototype window does not use them.
+The services and the shell exist. The panel uses the services, which are not in
+the image yet. The prototype window does not use them.
 
 | Part | Runs as | Talks to |
 | --- | --- | --- |
@@ -92,9 +93,11 @@ that runs as root is `nexus-recoveryd`, for system snapshots
 ## What exists now
 
 - `Nexus.UI`, the shared QML design module
-- `nexus-shell`, a prototype window that uses it
-- the NEXUS packages for branding, desktop defaults and the prototype
-- a live ISO with Plasma, without an installer
+- the panel, dock, launcher, notifications and background, which share
+  `Nexus.ShellKit`, and a login session that runs them in place of `plasmashell`
+- `nexus-shell`, a window that shows the design module
+- the NEXUS packages for branding, desktop defaults and the shell
+- a live ISO that starts Plasma, without an installer
 - a test that boots the ISO in QEMU with BIOS and UEFI
 - the system services, their two Debian packages, and `Nexus.System`, the QML
   module that shows them
@@ -104,9 +107,10 @@ Everything else in this document is a plan.
 
 ## Settings
 
-NEXUS settings use the XDG folders. The prototype stores two values in
-`~/.config/nexus-os/nexus-shell.conf`. Phase 3 has to decide how NEXUS and
-Plasma settings stay in step, most likely through KConfig.
+NEXUS settings are two files in `~/.config/nexus-os`. `nexus-shell.conf` holds
+the appearance and `desktop.conf` holds the dock, background and notifications.
+Every component watches both, so a change shows everywhere at once. Plasma
+applications get the colour mode through a NEXUS colour scheme.
 
 ## Open risks
 

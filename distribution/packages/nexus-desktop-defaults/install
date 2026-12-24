@@ -4,7 +4,6 @@ distribution/defaults/sddm/50-nexus.conf usr/lib/sddm/sddm.conf.d/50-nexus.conf
 distribution/defaults/sddm/theme.conf usr/share/sddm/themes/nexus/theme.conf
 distribution/defaults/sddm/metadata.desktop usr/share/sddm/themes/nexus/metadata.desktop
 branding/wallpapers/screenshot.png usr/share/sddm/themes/nexus/preview.png
-distribution/defaults/color-schemes/ usr/share/color-schemes/
 distribution/defaults/plasma/look-and-feel/nexus-dark/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/
 distribution/defaults/plasma/look-and-feel/nexus-light/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/
 distribution/defaults/plasma/layout/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/layouts/

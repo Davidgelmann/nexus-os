@@ -11,8 +11,11 @@ components that will replace parts of KDE Plasma.
 | --- | --- | --- |
 | `nexus-ui/` | QML module `Nexus.UI`: theme, palettes, controls. Depends on Qt only | Working |
 | `nexus-shell/` | Prototype window with navigation, appearance settings and system facts | Working prototype |
-| `nexus-system/` | QML module `Nexus.System`: the system services as QML types | Working, not used by the shell yet |
-| `nexus-dock/`, `nexus-launcher/`, `nexus-panel/`, `nexus-notifications/`, `nexus-widgets/` | Shell components | Phase 3, empty |
+| `nexus-system/` | QML module `Nexus.System`: the system services as QML types | Working, used by the panel |
+| `nexus-shellkit/` | QML module `Nexus.ShellKit`: settings, application launching, blur, popups and messages between components | Working |
+| `nexus-panel/`, `nexus-dock/`, `nexus-launcher/`, `nexus-notifications/`, `nexus-background/` | The shell. Five programs on the layer-shell protocol | Working |
+| `nexus-session/` | Login session "NEXUS", KWin defaults and colours for Plasma applications | Working |
+| `nexus-widgets/` | Desktop widgets | Empty |
 
 `nexus-shell` has three build targets. `nexus-shell-core` is plain C++ that
 parses system files. `nexus-shell-module` is the QML module `Nexus.Shell`.
@@ -35,8 +38,8 @@ On Ubuntu 26.04, run `tools/build-desktop.sh` directly, then start
 
 ## Known limitations
 
-- The prototype is a normal window. It is not a desktop shell and does not use
-  the layer-shell protocol yet.
+- `nexus-shell` is a normal window for the design system. The desktop shell is
+  the other programs.
 - Color mode affects NEXUS programs only, not Plasma or other applications.
 - The interface is in English. Texts are marked for translation, but no
   translations exist.

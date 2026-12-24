@@ -1,0 +1,19 @@
+[Unit]
+Description=NEXUS session state
+ConditionEnvironment=XDG_SESSION_DESKTOP=NEXUS
+PartOf=graphical-session.target
+# KWin reads the shortcuts once at its start and writes them until its end.
+# This order runs ExecStart before KWin starts and ExecStop after KWin ended.
+Before=plasma-kwin_wayland.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# "-" because systemd skips ExecStop when ExecStart failed. What did change
+# must still be given back.
+ExecStart=-@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync --enter
+# Gives colours and shortcuts back to the normal Plasma session.
+ExecStop=@CMAKE_INSTALL_FULL_BINDIR@/nexus-session-sync --leave
+TimeoutSec=15s
+Slice=session.slice
+@NEXUS_UNIT_HARDENING@

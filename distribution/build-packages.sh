@@ -100,7 +100,7 @@ extra_nexus-desktop-defaults() {
     # Plasma writes the colours of the chosen scheme to each user's own settings.
     # The login screen has no such settings and reads the system defaults.
     printf '\n' >>"$1/etc/xdg/kdeglobals"
-    sed -e '/^#/d' -- "$REPO_ROOT/distribution/defaults/color-schemes/NexusDark.colors" >>"$1/etc/xdg/kdeglobals"
+    sed -e '/^#/d' -- "$REPO_ROOT/desktop/nexus-session/color-schemes/NexusDark.colors" >>"$1/etc/xdg/kdeglobals"
 }
 
 # One list, easy to read and compare, makes the dependencies.
@@ -110,10 +110,10 @@ extra_nexus-desktop() {
     sed -i "s/@PACKAGE_LIST@/$list/" -- "$1/DEBIAN/control"
 }
 
-# Compiles the prototype and records the libraries that it links to. QML modules
+# Compiles the shell and records the libraries that it links to. QML modules
 # are loaded at run time, so the control file lists those.
 extra_nexus-shell() {
-    local root="$1" build="$work_dir/shell-build" map libraries
+    local root="$1" build="$work_dir/shell-build" map libraries programs
     # Neither the source nor the build path may end up in the program.
     map="-ffile-prefix-map=$REPO_ROOT=/usr/src/nexus-os -ffile-prefix-map=$build=/usr/src/nexus-os/build"
     if ! {
@@ -126,12 +126,15 @@ extra_nexus-shell() {
         tail -n 40 -- "$work_dir/shell.log" >&2
         die "$EXIT_FAILURE" "Compiling nexus-shell failed."
     fi
-    strip --strip-unneeded --remove-section=.comment --remove-section=.note -- "$root/usr/bin/nexus-shell"
+    # The session's start program is a script.
+    mapfile -t programs < <(grep -lU $'^\x7fELF' -- "$root"/usr/bin/*)
+    [[ ${#programs[@]} -gt 0 ]] || die "$EXIT_FAILURE" "nexus-shell has no programs."
+    strip --strip-unneeded --remove-section=.comment --remove-section=.note -- "${programs[@]}"
 
     # dpkg-shlibdeps insists on a source package layout around it.
     mkdir -p -- "$work_dir/shlibs/debian"
     printf 'Source: nexus-shell\n\nPackage: nexus-shell\nArchitecture: amd64\n' >"$work_dir/shlibs/debian/control"
-    libraries="$(cd -- "$work_dir/shlibs" && dpkg-shlibdeps -O -e"$root/usr/bin/nexus-shell")"
+    libraries="$(cd -- "$work_dir/shlibs" && dpkg-shlibdeps -O "${programs[@]}")"
     sed -i "s/@SHLIBS@/${libraries#shlibs:Depends=}/" -- "$root/DEBIAN/control"
 }
 

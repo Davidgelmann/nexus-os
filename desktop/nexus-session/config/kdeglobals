@@ -1,0 +1,14 @@
+# Defaults of KDE applications in the NEXUS session. The colour scheme is not
+# here: Plasma's own default would win, so nexus-session-sync applies it.
+[General]
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[KDE]
+# About 0.7 of KWin's normal duration, which matches the 200 ms of NEXUS.
+AnimationDurationFactor=0.7071067811865476
+
+[WM]
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1

@@ -41,6 +41,10 @@ Both did on 24 December 2026, see [decision 0005](decisions/0005-live-boot.md#ve
 - Panel, dock, launcher and notifications on layer-shell
 - Session management, themes and shared settings
 
+All of these are built and tested in a nested KWin session without a GPU. Still
+open: a test with a screen reader, blur on real graphics, and a login from the
+login screen of the image.
+
 **Exit:** daily tasks work without `plasmashell`, with keyboard and screen reader.
 
 ## Phase 4: Applications

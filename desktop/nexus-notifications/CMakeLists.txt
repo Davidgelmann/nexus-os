@@ -1,0 +1,32 @@
+nexus_add_shell_component(NAME notifications MODULE Notifications
+    SOURCES
+        src/globalshortcut.cpp
+        src/globalshortcut.h
+        src/notificationcenter.cpp
+        src/notificationcenter.h
+        src/notificationimage.cpp
+        src/notificationimage.h
+        src/notificationlist.cpp
+        src/notificationlist.h
+        src/notificationtext.cpp
+        src/notificationtext.h
+        src/osdservice.cpp
+        src/osdservice.h
+        src/quiettimer.cpp
+        src/quiettimer.h
+    QML_FILES
+        qml/ActionButton.qml
+        qml/Glyph.qml
+        qml/HistoryEntry.qml
+        qml/HistoryWindow.qml
+        qml/IconButton.qml
+        qml/Main.qml
+        qml/NotificationItem.qml
+        qml/OsdWindow.qml
+        qml/Toast.qml
+        qml/ToastWindow.qml
+    LIBRARIES
+        KF6::GlobalAccel
+        PW::LibNotificationManager
+        Qt6::DBus
+)
