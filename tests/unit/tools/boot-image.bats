@@ -55,6 +55,12 @@ mock_qemu() {
     ! grep -Eq -- ' -(kernel|initrd|append) ' <<<"$output"
 }
 
+@test "boot test can attach the image as a USB stick" {
+    run "$SCRIPT" --iso "$ISO" --firmware bios --usb --output "$OUT" --dry-run
+    [ "$status" -eq 0 ]
+    [[ "$output" == *usb-storage* && "$output" != *ide-cd* ]]
+}
+
 @test "boot test uses the locked firmware for Secure Boot" {
     run "$SCRIPT" --iso "$ISO" --firmware uefi --secure-boot --output "$OUT" --dry-run
     [ "$status" -eq 0 ]

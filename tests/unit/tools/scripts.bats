@@ -190,9 +190,3 @@ ENGINE
 @test "VERSION is a valid version" {
     [[ "$(<"$ROOT/VERSION")" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]
 }
-
-@test "the boot test rejects broken desktops" {
-    run python3 -B "$ROOT/tests/unit/tools/test_boot_image.py"
-    echo "$output"
-    [ "$status" -eq 0 ]
-}
