@@ -1,0 +1,13 @@
+Package: nexus-shell
+Version: @VERSION@
+Architecture: amd64
+Maintainer: NEXUS OS contributors <noreply@github.com>
+Section: x11
+Priority: optional
+Depends: @SHLIBS@, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window
+Recommends: fonts-inter, qt6-wayland
+Homepage: https://github.com/Davidgelmann/nexus-os
+Description: NEXUS Shell, early prototype
+ A window with a home, appearance and system page that shows the NEXUS design
+ system. It runs inside another desktop. It is not a panel or a launcher, and it
+ does not replace Plasma.

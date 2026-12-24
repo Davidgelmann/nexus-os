@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>NEXUS mark for dark backgrounds</title>
+  <!-- Original artwork. Copyright 2026 NEXUS OS contributors. Licence: CC-BY-SA-4.0 -->
+  <g fill="none" stroke-linecap="round" stroke-width="20">
+    <path stroke="#edf2f3" d="M80 104V188M176 68V152"/>
+    <path stroke="#56cfc4" d="M80 68L176 188"/>
+  </g>
+  <circle cx="80" cy="68" r="17" fill="#56cfc4"/>
+  <circle cx="176" cy="188" r="17" fill="#56cfc4"/>
+</svg>

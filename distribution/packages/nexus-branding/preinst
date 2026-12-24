@@ -1,0 +1,24 @@
+#!/bin/sh
+# Moves base-files' identity files aside, so that this package can own the paths
+# and base-files can still be upgraded.
+set -e
+
+# The same list is in the preinst and the postrm script.
+files="/usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net /etc/legal"
+# run-parts skips names with a dot, so the original does not run.
+files="$files /etc/update-motd.d/10-help-text"
+
+case "$1" in
+install | upgrade)
+    for file in $files; do
+        [ "$(dpkg-divert --listpackage "$file")" != nexus-branding ] || continue
+        # A copy, not a rename: programs may need os-release at any moment, so
+        # it has to stay until dpkg replaces it with this package's file.
+        if [ -e "$file" ]; then
+            cp -a "$file" "$file.ubuntu"
+        fi
+        dpkg-divert --quiet --package nexus-branding --add --no-rename \
+            --divert "$file.ubuntu" "$file"
+    done
+    ;;
+esac

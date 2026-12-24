@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>NEXUS boot menu background</title>
+  <!-- Original artwork. Copyright 2026 NEXUS OS contributors. Licence: CC-BY-SA-4.0 -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0e10"/>
+      <stop offset="0.5" stop-color="#0f1416"/>
+      <stop offset="1" stop-color="#18272a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#ground)"/>
+  <g fill="none" stroke="#56cfc4" stroke-width="1.5">
+    <path stroke-opacity="0.20" d="M-20 920C480 880 900 900 1240 880C1500 864 1700 620 1940 520"/>
+    <path stroke-opacity="0.19" d="M-20 956C480 916 900 904 1240 884C1500 868 1700 670 1940 582"/>
+    <path stroke-opacity="0.18" d="M-20 992C480 952 900 908 1240 888C1500 872 1700 720 1940 644"/>
+    <path stroke-opacity="0.17" d="M-20 1028C480 988 900 912 1240 892C1500 876 1700 770 1940 706"/>
+    <path stroke-opacity="0.16" d="M-20 1064C480 1024 900 916 1240 896C1500 880 1700 820 1940 768"/>
+    <path stroke-opacity="0.15" d="M-20 1100C480 1060 900 920 1240 900C1500 884 1700 870 1940 830"/>
+    <path stroke-opacity="0.14" d="M-20 1136C480 1096 900 924 1240 904C1500 888 1700 920 1940 892"/>
+    <path stroke-opacity="0.13" d="M-20 1172C480 1132 900 928 1240 908C1500 892 1700 970 1940 954"/>
+    <path stroke-opacity="0.12" d="M-20 1208C480 1168 900 932 1240 912C1500 896 1700 1020 1940 1016"/>
+    <path stroke-opacity="0.11" d="M-20 1244C480 1204 900 936 1240 916C1500 900 1700 1070 1940 1078"/>
+    <path stroke-opacity="0.10" d="M-20 1280C480 1240 900 940 1240 920C1500 904 1700 1120 1940 1140"/>
+    <path stroke-opacity="0.09" d="M-20 1316C480 1276 900 944 1240 924C1500 908 1700 1170 1940 1202"/>
+  </g>
+</svg>

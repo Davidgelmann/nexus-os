@@ -1,0 +1,16 @@
+# NEXUS OS defaults for all users. Copyright 2026 NEXUS OS contributors.
+# Settings in ~/.config win. The global theme sets colours, icons and wallpaper.
+[KDE]
+LookAndFeelPackage=io.github.davidgelmann.nexus.dark
+DefaultDarkLookAndFeel=io.github.davidgelmann.nexus.dark
+DefaultLightLookAndFeel=io.github.davidgelmann.nexus.light
+
+[General]
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=Hack,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[WM]
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1

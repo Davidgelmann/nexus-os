@@ -1,0 +1,117 @@
+# The packages of the NEXUS OS desktop. They become the dependencies of
+# nexus-desktop.
+
+# Plasma session
+plasma-desktop
+plasma-workspace
+plasma-session-wayland
+kwin-wayland
+xwayland
+sddm
+sddm-theme-breeze
+breeze
+breeze-gtk-theme
+kde-config-gtk-style
+kde-config-screenlocker
+kde-config-sddm
+kde-config-updates
+polkit-kde-agent-1
+systemsettings
+qt6-translations-l10n
+kinfocenter
+kmenuedit
+libpam-kwallet5
+kwalletmanager
+xdg-desktop-portal-kde
+xdg-desktop-portal-gtk
+xdg-user-dirs
+
+# Hardware controls
+plasma-nm
+network-manager
+plasma-pa
+bluedevil
+bluez
+powerdevil
+power-profiles-daemon
+upower
+kscreen
+plasma-disks
+plasma-systemmonitor
+plasma-thunderbolt
+print-manager
+cups
+avahi-daemon
+libnss-mdns
+modemmanager
+wpasupplicant
+wireless-regdb
+usb-modeswitch
+iio-sensor-proxy
+
+# Applications
+dolphin
+kio-extras
+kio-fuse
+konsole
+kate
+ark
+ffmpegthumbs
+kdegraphics-thumbnailers
+kimageformat6-plugins
+gwenview
+okular
+kde-spectacle
+kcalc
+haruna
+
+# Browser. The firefox and chromium-browser packages only install snaps. Of the
+# real packages, this one's engine, WebKitGTK, gets security updates from Ubuntu.
+# Falkon's engine, Qt WebEngine, had none in the first eight months of 26.04.
+epiphany-browser
+gstreamer1.0-libav
+gstreamer1.0-plugins-good
+
+# Software installation. Snap is left out on purpose.
+plasma-discover
+plasma-discover-backend-flatpak
+plasma-discover-notifier
+packagekit
+flatpak
+
+# Sound and video
+pipewire
+pipewire-audio
+wireplumber
+rtkit
+gstreamer1.0-pipewire
+libspa-0.2-bluetooth
+alsa-utils
+
+# Graphics drivers
+libgl1-mesa-dri
+libegl-mesa0
+libglx-mesa0
+mesa-vulkan-drivers
+va-driver-all
+
+# Firmware. The kernel package linux-image-generic depends on linux-firmware too,
+# including its data centre and ARM parts, so choosing parts would not help.
+linux-firmware
+firmware-sof-signed
+fwupd
+
+# Fonts
+fonts-inter
+fonts-hack
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-noto-cjk
+
+# Boot splash and basics
+plymouth
+plymouth-label
+sudo
+curl
+systemd-timesyncd
+unzip

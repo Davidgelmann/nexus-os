@@ -1,0 +1,3 @@
+#!/bin/sh
+# Printed after a console or SSH login, in place of base-files' Ubuntu links.
+printf '\n * NEXUS OS: https://github.com/Davidgelmann/nexus-os\n'

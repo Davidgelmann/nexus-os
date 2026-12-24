@@ -1,0 +1,19 @@
+# SOURCE TARGET. A source that ends in "/" stands for the folder's content.
+distribution/system-config/os-release usr/lib/os-release
+distribution/system-config/lsb-release usr/share/nexus/os/lsb-release
+distribution/system-config/issue usr/share/nexus/os/issue
+distribution/system-config/issue.net usr/share/nexus/os/issue.net
+distribution/system-config/legal usr/share/nexus/os/legal
+distribution/system-config/motd-help usr/share/nexus/os/motd-help
+branding/logos/nexus-logo.svg usr/share/nexus/logos/nexus-logo.svg
+branding/logos/nexus-wordmark-dark.svg usr/share/nexus/logos/nexus-wordmark-dark.svg
+branding/logos/nexus-wordmark-light.svg usr/share/nexus/logos/nexus-wordmark-light.svg
+branding/logos/nexus-logo.svg usr/share/icons/hicolor/scalable/apps/nexus-logo.svg
+branding/wallpapers/metadata.json usr/share/wallpapers/Nexus/metadata.json
+branding/wallpapers/nexus-light.png usr/share/wallpapers/Nexus/contents/images/3840x2160.png
+branding/wallpapers/nexus-dark.png usr/share/wallpapers/Nexus/contents/images_dark/3840x2160.png
+branding/wallpapers/screenshot.png usr/share/wallpapers/Nexus/contents/screenshot.png
+branding/plymouth/theme/ usr/share/plymouth/themes/nexus/
+branding/grub/theme/ usr/share/nexus/grub/theme/
+branding/grub/50-nexus.cfg etc/default/grub.d/50-nexus.cfg
+distribution/packages/nexus-branding/lintian-overrides usr/share/lintian/overrides/nexus-branding

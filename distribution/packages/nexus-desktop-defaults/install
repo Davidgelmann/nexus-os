@@ -1,0 +1,18 @@
+# SOURCE TARGET. A source that ends in "/" stands for the folder's content.
+distribution/defaults/xdg/ etc/xdg/
+distribution/defaults/sddm/50-nexus.conf usr/lib/sddm/sddm.conf.d/50-nexus.conf
+distribution/defaults/sddm/theme.conf usr/share/sddm/themes/nexus/theme.conf
+distribution/defaults/sddm/metadata.desktop usr/share/sddm/themes/nexus/metadata.desktop
+branding/wallpapers/screenshot.png usr/share/sddm/themes/nexus/preview.png
+distribution/defaults/color-schemes/ usr/share/color-schemes/
+distribution/defaults/plasma/look-and-feel/nexus-dark/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/
+distribution/defaults/plasma/look-and-feel/nexus-light/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/
+distribution/defaults/plasma/layout/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/layouts/
+distribution/defaults/plasma/layout/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/contents/layouts/
+distribution/defaults/plasma/splash/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/splash/
+branding/logos/nexus-mark.svg usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/splash/images/logo.svg
+distribution/defaults/plasma/splash/ usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/contents/splash/
+branding/logos/nexus-mark.svg usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/contents/splash/images/logo.svg
+distribution/system-config/netplan.yaml usr/lib/netplan/00-nexus-network-manager.yaml
+branding/wallpapers/preview-dark.png usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.dark/contents/previews/preview.png
+branding/wallpapers/preview-light.png usr/share/plasma/look-and-feel/io.github.davidgelmann.nexus.light/contents/previews/preview.png

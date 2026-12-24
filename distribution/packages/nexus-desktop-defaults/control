@@ -1,0 +1,13 @@
+Package: nexus-desktop-defaults
+Version: @VERSION@
+Architecture: all
+Maintainer: NEXUS OS contributors <noreply@github.com>
+Section: kde
+Priority: optional
+Depends: breeze, fonts-hack, fonts-inter, kwin-wayland, nexus-branding (>= @VERSION@), plasma-workspace, qml6-module-org-kde-layershell, sddm, sddm-theme-breeze
+Homepage: https://github.com/Davidgelmann/nexus-os
+Description: NEXUS OS default settings for Plasma, KWin and SDDM
+ Global themes NEXUS Dark and NEXUS Light with matching colour schemes, the
+ default wallpaper and fonts, and a login screen that runs on Wayland.
+ .
+ These are system defaults. A user's own settings always win.

@@ -1,0 +1,139 @@
+# NEXUS OS boot splash.
+# Copyright 2026 NEXUS OS contributors. Licence: GPL-3.0-or-later
+#
+# Shows the mark, the wordmark and a progress bar. While a passphrase is asked
+# for, an entry field takes the place of the bar.
+
+# Colours from docs/DESIGN_SYSTEM.md, dark mode: background and textSecondary.
+Window.SetBackgroundTopColor(0.059, 0.078, 0.086);
+Window.SetBackgroundBottomColor(0.059, 0.078, 0.086);
+text.red = 0.647;
+text.green = 0.702;
+text.blue = 0.725;
+
+centre_x = Window.GetX() + Window.GetWidth() / 2;
+centre_y = Window.GetY() + Window.GetHeight() / 2;
+
+# place(image, y, z): a sprite centred at y pixels from the middle.
+fun place(image, y, z) {
+    sprite = Sprite(image);
+    sprite.SetPosition(centre_x - image.GetWidth() / 2, centre_y + y, z);
+    return sprite;
+}
+
+logo.sprite = place(Image("logo.png"), -190, 1);
+wordmark.sprite = place(Image("wordmark.png"), -20, 1);
+
+#--- Progress ---------------------------------------------------------------
+
+track.image = Image("track.png");
+track.sprite = place(track.image, 90, 1);
+bar.image = Image("bar.png");
+bar.sprite = Sprite();
+bar.sprite.SetPosition(centre_x - bar.image.GetWidth() / 2, centre_y + 90, 2);
+bar.shown = 0;
+
+fun draw_progress(part) {
+    width = Math.Int(bar.image.GetWidth() * Math.Clamp(part, 0, 1));
+    # Estimates can go down. A bar that moves back looks like a fault.
+    if (width > bar.shown) {
+        bar.shown = width;
+        bar.sprite.SetImage(bar.image.Scale(width, bar.image.GetHeight()));
+    }
+}
+
+fun show_progress(visible) {
+    track.sprite.SetOpacity(visible);
+    bar.sprite.SetOpacity(visible);
+}
+
+# Nothing measures how far a shutdown is.
+mode = Plymouth.GetMode();
+busy = 1;
+if (mode == "shutdown" || mode == "reboot") {
+    busy = 0;
+}
+show_progress(busy);
+
+fun on_boot_progress(duration, part) {
+    if (Plymouth.GetMode() == "boot") {
+        draw_progress(part);
+    }
+}
+Plymouth.SetBootProgressFunction(on_boot_progress);
+
+fun on_system_update(percent) {
+    draw_progress(percent / 100);
+}
+Plymouth.SetSystemUpdateFunction(on_system_update);
+
+#--- Passphrase -------------------------------------------------------------
+
+entry.image = Image("entry.png");
+entry.sprite = place(entry.image, 90, 3);
+entry.sprite.SetOpacity(0);
+bullet.image = Image("bullet.png");
+prompt.sprite = Sprite();
+bullets = [];
+bullets_shown = 0;
+
+fun hide_bullets() {
+    for (i = 0; i < bullets_shown; i++) {
+        bullets[i].SetOpacity(0);
+    }
+    bullets_shown = 0;
+}
+
+fun on_password(question, count) {
+    show_progress(0);
+    entry.sprite.SetOpacity(1);
+
+    image = Image.Text(question, text.red, text.green, text.blue, 1, "Sans 12");
+    prompt.sprite.SetImage(image);
+    prompt.sprite.SetPosition(centre_x - image.GetWidth() / 2, centre_y + 58, 3);
+    prompt.sprite.SetOpacity(1);
+
+    hide_bullets();
+    step = bullet.image.GetWidth() + 6;
+    # A longer passphrase must not run out of the field.
+    most = Math.Int((entry.image.GetWidth() - 32) / step);
+    if (count > most) {
+        count = most;
+    }
+    left = centre_x - (count * step - 6) / 2;
+    top = centre_y + 90 + entry.image.GetHeight() / 2 - bullet.image.GetHeight() / 2;
+    for (i = 0; i < count; i++) {
+        if (!bullets[i]) {
+            bullets[i] = Sprite(bullet.image);
+        }
+        bullets[i].SetPosition(left + i * step, top, 4);
+        bullets[i].SetOpacity(1);
+    }
+    bullets_shown = count;
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+
+fun on_normal() {
+    hide_bullets();
+    entry.sprite.SetOpacity(0);
+    prompt.sprite.SetOpacity(0);
+    show_progress(busy);
+}
+Plymouth.SetDisplayNormalFunction(on_normal);
+
+#--- Messages ---------------------------------------------------------------
+
+message.sprite = Sprite();
+
+fun on_message(words) {
+    image = Image.Text(words, text.red, text.green, text.blue, 1, "Sans 11");
+    message.sprite.SetImage(image);
+    message.sprite.SetPosition(centre_x - image.GetWidth() / 2, centre_y + 160, 3);
+    message.sprite.SetOpacity(1);
+}
+Plymouth.SetDisplayMessageFunction(on_message);
+
+fun on_hide_message(words) {
+    message.sprite.SetOpacity(0);
+}
+Plymouth.SetHideMessageFunction(on_hide_message);

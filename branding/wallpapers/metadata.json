@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "NEXUS OS contributors"
+            }
+        ],
+        "Id": "Nexus",
+        "License": "CC-BY-SA-4.0",
+        "Name": "NEXUS"
+    }
+}
