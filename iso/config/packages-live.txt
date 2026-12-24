@@ -1,0 +1,28 @@
+# Added to the base list to get a bootable live system without a desktop.
+# casper depends on initramfs-tools. dracut would conflict with it, see
+# docs/decisions/0003-iso-build.md.
+casper
+initramfs-tools
+linux-image-generic
+# Boot loaders, for the image itself and for installed systems.
+grub-efi-amd64-signed
+grub-pc-bin
+efibootmgr
+shim-signed
+# Console, locale and splash screen.
+console-setup
+keyboard-configuration
+locales
+plymouth
+# Compresses the initramfs.
+zstd
+# Network.
+iproute2
+network-manager
+systemd-resolved
+systemd-timesyncd
+# Disk tools, so that an installer works without a network.
+btrfs-progs
+cryptsetup
+cryptsetup-initramfs
+dosfstools

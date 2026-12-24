@@ -1,0 +1,33 @@
+#!/bin/sh
+# Settings for the live session only. casper runs this in the initramfs, with
+# the live system mounted at /root, so installed systems never get them.
+
+PREREQ=""
+DESCRIPTION="Setting up the NEXUS OS live session"
+
+prereqs() {
+    echo "$PREREQ"
+}
+
+case $1 in
+prereqs)
+    prereqs
+    exit 0
+    ;;
+esac
+
+. /scripts/casper-functions
+
+log_begin_msg "$DESCRIPTION"
+
+# The live user has an empty password, so locking the screen protects nothing.
+mkdir -p "/root/home/$USERNAME/.config"
+cat >"/root/home/$USERNAME/.config/kscreenlockerrc" <<EOF
+[Daemon]
+Autolock=false
+LockOnResume=false
+EOF
+# Earlier casper scripts create files here as root as well.
+chroot /root chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
+
+log_end_msg

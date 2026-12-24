@@ -1,0 +1,3 @@
+# Added to the base and live lists for the desktop image. The package comes from
+# distribution/build-packages.sh and pulls in the whole desktop.
+nexus-desktop
