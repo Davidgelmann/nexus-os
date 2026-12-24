@@ -12,12 +12,15 @@
 #include <QQmlEngine>
 #include <QQmlExpression>
 #include <QRegularExpression>
+#include <QSignalSpy>
 #include <QTest>
 
 namespace
 {
 const QString sessionName = QStringLiteral("io.github.davidgelmann.Nexus1");
 const QString recoveryName = QStringLiteral("io.github.davidgelmann.NexusRecovery1");
+// NexusJob waits three seconds before it gives up an unknown job.
+constexpr int jobTimeout = 10000;
 } // namespace
 
 class TestNexusSystem : public QObject
@@ -86,7 +89,19 @@ private:
         QTRY_COMPARE(js(QStringLiteral("s.ready")), QStringLiteral("true"));
     }
 
+    static bool loadIsHeld() { return mock(QStringLiteral("IsLoadHeld")).value(0).toBool(); }
+
 private Q_SLOTS:
+    // Qt holds signals back, but not replies, until a new connection has seen
+    // the event loop once. The tests about their order start after that.
+    void initTestCase()
+    {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        const QSignalSpy registered(bus.interface(), &QDBusConnectionInterface::serviceRegistered);
+        QVERIFY(bus.registerService(QStringLiteral("io.github.davidgelmann.Test")));
+        QTRY_VERIFY(!registered.isEmpty());
+    }
+
     void cleanup()
     {
         m_root.reset();
@@ -236,6 +251,19 @@ private Q_SLOTS:
         QCOMPARE(js(QStringLiteral("control.checked")), QStringLiteral("true"));
     }
 
+    // The service accepts the value and keeps the old one.
+    void setWithoutEffectRestoresControl()
+    {
+        createReady(QStringLiteral("Power"),
+                    QStringLiteral("property T.Switch control: T.Switch { id: control\n"
+                                   "checked: s.values.Profile === \"performance\"\n"
+                                   "onToggled: s.set(\"Profile\", \"performance\", error => root.log.push(error)) }"));
+        run(QStringLiteral("control.toggle(); control.toggled()"));
+        QCOMPARE(js(QStringLiteral("control.checked")), QStringLiteral("true"));
+        QTRY_COMPARE(js(QStringLiteral("log")), QStringLiteral("[null]"));
+        QCOMPARE(js(QStringLiteral("control.checked")), QStringLiteral("false"));
+    }
+
     void valuesAreReadOnly()
     {
         createReady(QStringLiteral("Network"));
@@ -249,6 +277,45 @@ private Q_SLOTS:
         createReady(QStringLiteral("Network"));
         mock(QStringLiteral("Invalidate"));
         QTRY_COMPARE(js(QStringLiteral("s.values.State")), QStringLiteral("\"asleep\""));
+    }
+
+    // The answer to GetAll was written before the change, but arrives after it.
+    void changeDuringTheFirstLoadWins()
+    {
+        mock(QStringLiteral("HoldNextLoad"));
+        create(QStringLiteral("property NexusService s: NexusService { id: s; service: \"Network\" }"));
+        QTRY_VERIFY(loadIsHeld());
+        mock(QStringLiteral("SetState"), {QStringLiteral("roaming")});
+        mock(QStringLiteral("ReleaseLoad"));
+        QTRY_COMPARE(js(QStringLiteral("s.ready")), QStringLiteral("true"));
+        QCOMPARE(js(QStringLiteral("s.values.State")), QStringLiteral("\"roaming\""));
+        QCOMPARE(js(QStringLiteral("s.values.PrimaryStrength")), QStringLiteral("70"));
+    }
+
+    void changeDuringAReloadWins()
+    {
+        createReady(QStringLiteral("Network"));
+        mock(QStringLiteral("HoldNextLoad"));
+        mock(QStringLiteral("Invalidate"));
+        QTRY_VERIFY(loadIsHeld());
+        mock(QStringLiteral("SetState"), {QStringLiteral("roaming")});
+        // Known values are not held back by the reload.
+        QTRY_COMPARE(js(QStringLiteral("s.values.State")), QStringLiteral("\"roaming\""));
+        mock(QStringLiteral("ReleaseLoad"));
+        // This arrives after the held answer.
+        mock(QStringLiteral("SetAccessPoints"), {QStringList{QStringLiteral("A")}});
+        QTRY_COMPARE(js(QStringLiteral("s.values.AccessPoints")), QStringLiteral("[{\"ssid\":\"A\"}]"));
+        QCOMPARE(js(QStringLiteral("s.values.State")), QStringLiteral("\"roaming\""));
+    }
+
+    void invalidationDuringALoadReadsAgain()
+    {
+        mock(QStringLiteral("HoldNextLoad"));
+        create(QStringLiteral("property NexusService s: NexusService { id: s; service: \"Network\" }"));
+        QTRY_VERIFY(loadIsHeld());
+        mock(QStringLiteral("Invalidate"));
+        mock(QStringLiteral("ReleaseLoad"));
+        QTRY_COMPARE(js(QStringLiteral("[s.ready, s.values.State]")), QStringLiteral("[true,\"asleep\"]"));
     }
 
     void callConvertsArguments_data()
@@ -284,9 +351,9 @@ private Q_SLOTS:
         QTRY_COMPARE(js(QStringLiteral("log")), QStringLiteral("[{\"name\":\"Busy\",\"message\":\"As asked\"},null]"));
         // Without a callback the failure is at least in the log.
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("ActivateConnection.*Error.Busy")));
+        const QSignalSpy warnings(&m_engine, &QQmlEngine::warnings);
         run(QStringLiteral("s.call(\"ActivateConnection\", [\"Busy\"])"));
-        QTRY_COMPARE(mock(QStringLiteral("LastCall")).value(0).toString(), QStringLiteral("ActivateConnection(s)"));
-        QTest::qWait(0);
+        QTRY_VERIFY(!warnings.isEmpty());
     }
 
     void mistakesAreReported_data()
@@ -422,6 +489,106 @@ private Q_SLOTS:
                      QStringLiteral("[false,[[false,\"NotAvailable\",\"The service stopped\"]]]"));
     }
 
+    void unknownJobEnds_data()
+    {
+        QTest::addColumn<QString>("service");
+        QTest::newRow("with a list of jobs") << "Updates";
+        QTest::newRow("without a list of jobs") << "Hardware";
+    }
+
+    void unknownJobEnds()
+    {
+        QFETCH(QString, service);
+        createReady(service, jobCode);
+        run(QStringLiteral("job.jobId = \"gone\""));
+        // It could be new, so it is not refused at once.
+        QCOMPARE(js(QStringLiteral("[job.running, log]")), QStringLiteral("[true,[]]"));
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("[job.running, log]")), unknownJob, jobTimeout);
+    }
+
+    // All of it waits in the queue of this program together.
+    void jobThatEndsDuringTheLoad()
+    {
+        mock(QStringLiteral("HoldNextLoad"));
+        create(QStringLiteral("property NexusService s: NexusService { id: s; service: \"Updates\" }\n") + jobCode);
+        run(QStringLiteral("job.jobId = \"early\""));
+        QTRY_VERIFY(loadIsHeld());
+        mock(QStringLiteral("Finish"), {QStringLiteral("early"), QString()});
+        mock(QStringLiteral("ReleaseLoad"));
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("[job.running, log]")),
+                                  QStringLiteral("[false,[[true,\"\",\"Text\"]]]"), jobTimeout);
+    }
+
+    void jobIsAnnouncedLate()
+    {
+        createReady(QStringLiteral("Updates"), jobCode);
+        run(QStringLiteral("job.jobId = \"late\""));
+        mock(QStringLiteral("SetJob"), {QStringLiteral("late"), 0.75, QStringLiteral("Installing")});
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("[job.running, job.fraction, job.stage, log]")),
+                                  QStringLiteral("[true,0.75,\"Installing\",[]]"), jobTimeout);
+    }
+
+    // The reply is all that is known of it for a long time.
+    void silentJobGoesOn()
+    {
+        createReady(QStringLiteral("Hardware"),
+                    jobCode + QStringLiteral("\nproperty NexusJob silent: NexusJob { id: silent; service: s }"));
+        run(QStringLiteral("s.call(\"InstallDriver\", [\"driver\"], (error, id) => {"
+                           "silent.jobId = id; job.jobId = \"gone\" })"));
+        // The unknown job was set later, so the time of the other is over too.
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("[job.running, log]")), unknownJob, jobTimeout);
+        QCOMPARE(js(QStringLiteral("[silent.jobId, silent.running]")), QStringLiteral("[\"long\",true]"));
+    }
+
+    void jobIsDecidedAfterTheLoad_data()
+    {
+        QTest::addColumn<QString>("job");
+        QTest::addColumn<QString>("release");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("listed") << "old" << "ReleaseLoad" << "[true,0.25,[]]";
+        QTest::newRow("unknown") << "gone" << "ReleaseLoad"
+                                 << "[false,-1,[[false,\"NotFound\",\"The service does not know this job\"]]]";
+        QTest::newRow("no answer") << "old" << "RefuseLoad"
+                                   << "[false,-1,[[false,\"NotAvailable\",\"The service is not running\"]]]";
+    }
+
+    void jobIsDecidedAfterTheLoad()
+    {
+        QFETCH(QString, job);
+        QFETCH(QString, release);
+        QFETCH(QString, expected);
+        mock(QStringLiteral("HoldNextLoad"));
+        create(QStringLiteral("property NexusService s: NexusService { id: s; service: \"Updates\" }\n") + jobCode);
+        run(QStringLiteral("job.jobId = \"%1\"").arg(job));
+        QTRY_VERIFY(loadIsHeld());
+        QCOMPARE(js(QStringLiteral("[job.running, job.fraction, log]")), QStringLiteral("[true,-1,[]]"));
+        if (release == u"RefuseLoad") {
+            QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Cannot read .*Updates: As asked")));
+        }
+        mock(release);
+        QTRY_COMPARE_WITH_TIMEOUT(js(QStringLiteral("[job.running, job.fraction, log]")), expected, jobTimeout);
+    }
+
+    void jobOfAStoppedService()
+    {
+        createReady(QStringLiteral("Updates"), jobCode);
+        stopMock(sessionName);
+        QTRY_COMPARE(js(QStringLiteral("s.ready")), QStringLiteral("false"));
+        run(QStringLiteral("job.jobId = \"long\"; log.push(\"set\")"));
+        QTRY_COMPARE(js(QStringLiteral("[job.running, log]")),
+                     QStringLiteral("[false,[\"set\",[false,\"NotAvailable\",\"The service is not running\"]]]"));
+    }
+
+    void jobCanChangeInAHandler()
+    {
+        createReady(QStringLiteral("Updates"),
+                    jobCode + QStringLiteral("\nproperty Connections c: Connections { target: job\n"
+                                             "function onFractionChanged() { job.jobId = \"\" } }"));
+        run(QStringLiteral("job.jobId = \"old\""));
+        QCOMPARE(js(QStringLiteral("[job.jobId, job.running, job.fraction, job.stage, log]")),
+                 QStringLiteral("[\"\",false,-1,\"\",[]]"));
+    }
+
     void serviceCanChange()
     {
         createReady(QStringLiteral("Network"), QStringLiteral("property var state: s.values.State"));
@@ -429,6 +596,54 @@ private Q_SLOTS:
         QCOMPARE(js(QStringLiteral("[s.ready, state === undefined || state]")), QStringLiteral("[false,\"\"]"));
         QTRY_COMPARE(js(QStringLiteral("[s.ready, s.values.Brightness, s.values.AccessPoints === undefined]")),
                      QStringLiteral("[true,0.5,true]"));
+    }
+
+    void serviceCanChangeInAHandler_data()
+    {
+        QTest::addColumn<QString>("handler");
+        QTest::addColumn<QString>("trigger");
+        const QString crash = QStringLiteral("crash");
+        const QString change = QStringLiteral("change");
+        QTest::newRow("value while loading")
+            << "onStateChanged: if (state === \"connected\") s.service = \"Power\"" << "";
+        QTest::newRow("value of a stopped service")
+            << "onStateChanged: if (armed && state === \"\") s.service = \"Power\"" << crash;
+        QTest::newRow("ready") << "onReadyChanged: if (armed && !ready) s.service = \"Power\"" << crash;
+        const QString lost = QStringLiteral("property Connections c: Connections { target: s\n"
+                                            "function onLost() { if (root.armed) s.service = \"Power\" } }");
+        QTest::newRow("lost") << lost << crash;
+        QTest::newRow("lost by a change") << lost << change;
+    }
+
+    void serviceCanChangeInAHandler()
+    {
+        QFETCH(QString, handler);
+        QFETCH(QString, trigger);
+        create(QStringLiteral("property NexusService s: NexusService { id: s; service: \"Network\" }\n"
+                              "property bool armed: false\n"
+                              "property bool ready: s.ready\n"
+                              "property string state: s.values.State\n"
+                              "property Connections r: Connections { target: s\n"
+                              "function onReadyChanged() {"
+                              "if (s.ready) root.log.push([s.service, s.values.Brightness ?? null]) } }\n") +
+               handler);
+        if (!trigger.isEmpty()) {
+            QTRY_COMPARE(js(QStringLiteral("s.ready")), QStringLiteral("true"));
+            run(QStringLiteral("log = []; armed = true"));
+            if (trigger == u"crash") {
+                mock(QStringLiteral("Crash"));
+            } else {
+                run(QStringLiteral("s.service = \"Updates\""));
+            }
+        }
+        // Ready once, with the values of the new service and none of the old.
+        QTRY_COMPARE(js(QStringLiteral("log")), QStringLiteral("[[\"Power\",0.5]]"));
+        QCOMPARE(js(QStringLiteral("[s.service, s.ready, Object.keys(s.values).includes(\"WifiEnabled\"),"
+                                   "Object.keys(s.values).includes(\"AccessPoints\")]")),
+                 QStringLiteral("[\"Power\",true,false,false]"));
+        // It listens to the new service too.
+        run(QStringLiteral("s.set(\"Brightness\", 1)"));
+        QTRY_COMPARE(js(QStringLiteral("s.values.Brightness")), QStringLiteral("1"));
     }
 
     void recoveryUsesTheSystemBus()
@@ -441,6 +656,7 @@ private Q_SLOTS:
     }
 
 private:
+    const QString unknownJob = QStringLiteral("[false,[[false,\"NotFound\",\"The service does not know this job\"]]]");
     const QString jobCode =
         QStringLiteral("property NexusJob job: NexusJob { id: job; service: s\n"
                        "onFinished: (success, error, message) => root.log.push([success, error, message]) }");

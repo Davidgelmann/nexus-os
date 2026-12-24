@@ -9,6 +9,7 @@
 #include <QDBusVirtualObject>
 
 #include <cstdlib>
+#include <utility>
 
 namespace
 {
@@ -62,6 +63,7 @@ public:
         m_properties[prefix + QStringLiteral("Nexus1.Power")] = {
             {QStringLiteral("SecondsToEmpty"), Q_INT64_C(5000000000)},
             {QStringLiteral("Profiles"), QStringList{QStringLiteral("balanced"), QStringLiteral("performance")}},
+            {QStringLiteral("Profile"), QStringLiteral("balanced")},
             {QStringLiteral("Brightness"), 0.5}};
         m_properties[prefix + QStringLiteral("Nexus1.Updates")] = {
             {QStringLiteral("Available"), true},
@@ -107,7 +109,7 @@ public:
             jobFinished(connection, QStringLiteral("quick"), true, QString());
             return connection.send(message.createReply(QStringLiteral("quick")));
         }
-        if (member == u"Install") {
+        if (member == u"Install" || member == u"InstallDriver") {
             return connection.send(message.createReply(QStringLiteral("long")));
         }
         if (member == u"Search") {
@@ -122,7 +124,16 @@ private:
     {
         const QString interface = message.arguments().value(0).toString();
         if (message.member() == u"GetAll") {
-            return connection.send(message.createReply(m_properties.value(interface)));
+            const QDBusMessage reply = message.createReply(m_properties.value(interface));
+            if (m_holdNextLoad) {
+                // Sent later, with the state of now.
+                m_holdNextLoad = false;
+                message.setDelayedReply(true);
+                m_heldRequest = message;
+                m_heldLoad = reply;
+                return true;
+            }
+            return connection.send(reply);
         }
         const QString name = message.arguments().value(1).toString();
         const QVariant value = message.arguments().value(2).value<QDBusVariant>().variant();
@@ -132,7 +143,10 @@ private:
             return connection.send(
                 message.createErrorReply(prefix + QStringLiteral("Nexus1.Error.NotAuthorized"), QStringLiteral("No")));
         }
-        change(connection, interface, name, value);
+        // Accepted, but without effect.
+        if (name != u"Profile") {
+            change(connection, interface, name, value);
+        }
         return connection.send(message.createReply());
     }
 
@@ -189,6 +203,22 @@ private:
             }
             change(connection, prefix + QStringLiteral("Nexus1.Network"), QStringLiteral("AccessPoints"),
                    QVariant::fromValue(points));
+        } else if (member == u"SetState") {
+            change(connection, prefix + QStringLiteral("Nexus1.Network"), QStringLiteral("State"), arguments.value(0));
+        } else if (member == u"HoldNextLoad") {
+            m_holdNextLoad = true;
+        } else if (member == u"IsLoadHeld") {
+            result = {m_heldLoad.type() == QDBusMessage::ReplyMessage};
+        } else if (member == u"ReleaseLoad") {
+            connection.send(std::exchange(m_heldLoad, QDBusMessage()));
+        } else if (member == u"RefuseLoad") {
+            connection.send(m_heldRequest.createErrorReply(QDBusError::Failed, QStringLiteral("As asked")));
+        } else if (member == u"SetJob") {
+            const QVariantMap job = {{QStringLiteral("id"), arguments.value(0)},
+                                     {QStringLiteral("fraction"), arguments.value(1)},
+                                     {QStringLiteral("stage"), arguments.value(2)}};
+            change(connection, prefix + QStringLiteral("Nexus1.Updates"), QStringLiteral("Jobs"),
+                   QVariant::fromValue(MapList{job}));
         } else if (member == u"ReplySlow") {
             connection.send(m_waiting.createReply());
         } else if (member == u"Crash") {
@@ -201,6 +231,9 @@ private:
     QString m_lastCall;
     bool m_interactive = false;
     QDBusMessage m_waiting;
+    bool m_holdNextLoad = false;
+    QDBusMessage m_heldRequest;
+    QDBusMessage m_heldLoad;
 };
 } // namespace
 

@@ -10,6 +10,8 @@
 #include <QStringList>
 #include <QVariant>
 
+#include <optional>
+
 class QDBusConnection;
 class QDBusPendingCall;
 class QDBusPendingCallWatcher;
@@ -32,7 +34,14 @@ class NexusService : public QObject
     Q_PROPERTY(QVariant values READ values NOTIFY valuesChanged)
 
 public:
-    /// What the signals told about a job so far.
+    enum class State {
+        /// The service does not run, cannot be read or is not in the contract.
+        Unavailable,
+        Loading,
+        Ready,
+    };
+
+    /// What is known about a job so far.
     struct JobState {
         double fraction = -1;
         QString stage;
@@ -46,9 +55,11 @@ public:
 
     [[nodiscard]] QString service() const { return m_service; }
     void setService(const QString &service);
-    [[nodiscard]] bool isReady() const { return m_ready; }
+    [[nodiscard]] bool isReady() const { return m_state == State::Ready; }
+    [[nodiscard]] State state() const { return m_state; }
     [[nodiscard]] QVariant values() const;
-    [[nodiscard]] JobState jobState(const QString &job) const;
+    /// Empty if neither a signal, a reply nor the property `Jobs` named the job.
+    [[nodiscard]] std::optional<JobState> jobState(const QString &job) const;
 
     /// Changes a property. `callback(error)` is optional.
     Q_INVOKABLE void set(const QString &name, const QJSValue &value, const QJSValue &callback = QJSValue());
@@ -64,8 +75,10 @@ Q_SIGNALS:
     void valuesChanged();
     /// A D-Bus signal of the service arrived. `args` is an array.
     void notified(const QString &name, const QJSValue &args);
-    /// The service left the bus. Its jobs are gone.
+    /// The service left the bus or `service` changed. Its jobs are gone.
     void lost();
+    /// The service did not start or did not tell its state.
+    void loadFailed();
 
 private Q_SLOTS:
     void onNameOwnerChanged(const QDBusMessage &message);
@@ -75,15 +88,19 @@ private Q_SLOTS:
 private:
     [[nodiscard]] QDBusConnection bus() const;
     void subscribe(bool enable);
+    void takeOwner();
     void setOwner(const QString &owner);
     void load();
     void onLoaded(QDBusPendingCallWatcher *watcher);
-    void apply(const QVariantMap &values);
-    void setReady(bool ready);
-    void resetValues();
+    // Each of these can run QML, which may change `service`. False if it did;
+    // the caller then has to stop.
+    bool apply(const QVariantMap &values);
+    bool setState(State state);
+    bool resetValues();
+    void forgetOwner();
     void recordJob(const QString &name, const QVariantList &args);
     void send(const QDBusMessage &message, const QString &what, const QJSValue &callback,
-              const QString &property = QString());
+              const QString &property = QString(), bool startsJob = false);
     void fail(const QString &what, const QString &text, const QJSValue &callback);
     void finish(const QString &what, const QJSValue &callback, const QJSValueList &arguments);
     [[nodiscard]] QJSValue makeError(const QString &name, const QString &text) const;
@@ -93,9 +110,14 @@ private:
     ServiceValues *m_values = nullptr;
     // Unique bus name of the running service, empty while it does not run.
     QString m_owner;
-    bool m_ready = false;
+    State m_state = State::Unavailable;
+    // Counts changes of `service`.
+    int m_generation = 0;
     QDBusPendingCallWatcher *m_ownerQuery = nullptr;
     QDBusPendingCallWatcher *m_loading = nullptr;
+    // What changed since the running GetAll was sent. Its reply can be older.
+    QVariantMap m_changedWhileLoading;
+    bool m_loadAgain = false;
     // Kept because signals can arrive before the reply that names the job.
     QHash<QString, JobState> m_jobs;
     QStringList m_finishedJobs;

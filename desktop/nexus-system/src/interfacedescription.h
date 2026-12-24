@@ -14,6 +14,8 @@ struct InterfaceDescription {
     struct Method {
         QStringList inputNames;
         QStringList inputTypes;
+        /// Returns the ID of a job that goes on after the reply.
+        bool startsJob = false;
     };
 
     bool systemBus = false;

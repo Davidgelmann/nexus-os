@@ -21,6 +21,8 @@ void readMethod(QXmlStreamReader &xml, InterfaceDescription &description)
         if (xml.name() == u"arg" && attributes.value(u"direction") != u"out") {
             method.inputNames.append(attributes.value(u"name").toString());
             method.inputTypes.append(attributes.value(u"type").toString());
+        } else if (xml.name() == u"arg" && attributes.value(u"name") == u"job") {
+            method.startsJob = true;
         }
         xml.skipCurrentElement();
     }
