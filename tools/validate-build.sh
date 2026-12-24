@@ -50,7 +50,7 @@ find_files() {
 }
 mapfile -d '' -t shell_files < <(find_files -name '*.sh')
 # Scripts whose names are given by Debian, APT and GRUB.
-shell_files+=(system/packaging/*/{postinst,prerm,postrm} system/nexus-recovery/data/{apt-hook,15_nexus-recovery})
+shell_files+=(system/packaging/*/{postinst,prerm,postrm} system/nexus-recovery/data/{apt-hook,15_nexus-recovery,initramfs-hook,initramfs-script})
 mapfile -d '' -t cpp_files < <(find_files \( -name '*.cpp' -o -name '*.h' \))
 mapfile -d '' -t cpp_sources < <(find_files -name '*.cpp')
 mapfile -d '' -t qml_files < <(find_files -name '*.qml')

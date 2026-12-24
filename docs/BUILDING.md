@@ -53,7 +53,7 @@ commit gives the same files.
 | `nexus-recovery` | Snapshots and restore on the system bus, the APT hook, the GRUB menu |
 
 An image has to install both, with recommended packages. These bring drivers,
-Wi-Fi, automatic security updates and `dracut`. `nexus-recovery` calls
+Wi-Fi, automatic security updates and `dracut` or `initramfs-tools`. `nexus-recovery` calls
 `update-grub` when it is installed on a running system. In an image build or in
 the installer's chroot it does not, because the boot loader is set up later.
 

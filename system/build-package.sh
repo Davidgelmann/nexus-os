@@ -118,6 +118,7 @@ finish() {
     for script in postinst prerm postrm; do
         install -m 755 -- "$packaging/$script" "$root/DEBIAN/$script"
     done
+    [[ ! -f "$packaging/triggers" ]] || install -m 644 -- "$packaging/triggers" "$root/DEBIAN/triggers"
     if [[ -d "$root/etc" ]]; then
         (cd -- "$root" && find etc -type f -printf '/%p\n' | sort >DEBIAN/conffiles)
     fi
@@ -151,6 +152,8 @@ put 644 "$data/$name.conf" "usr/share/dbus-1/system.d/$name.conf"
 put 644 "$data/$name.policy" "usr/share/polkit-1/actions/$name.policy"
 put 644 "$data/nexus-recovery.service" usr/lib/systemd/system/nexus-recovery.service
 put 644 "$data/nexus-recovery-update.service" usr/lib/systemd/system/nexus-recovery-update.service
+put 755 "$data/initramfs-hook" usr/share/initramfs-tools/hooks/nexus-recovery
+put 755 "$data/initramfs-script" usr/share/initramfs-tools/scripts/local-bottom/nexus-recovery
 put 644 "$data/80nexus-recovery" etc/apt/apt.conf.d/80nexus-recovery
 put 755 "$data/15_nexus-recovery" etc/grub.d/15_nexus-recovery
 put 644 "$data/recovery.conf" etc/nexus/recovery.conf

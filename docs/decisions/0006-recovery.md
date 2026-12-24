@@ -102,8 +102,9 @@ in a restored system with an older `grub.cfg`.
 An entry uses the kernel and initial RAM disk in the snapshot. The snapshot is
 read-only, so the entry has `systemd.volatile=overlay`: changes stay in memory
 and are gone at the restart. `dracut`, the default on Ubuntu 26.04, has the
-systemd parts for this in its initial RAM disk. `initramfs-tools` has not, so
-NEXUS OS must stay with `dracut`.
+systemd parts for this in its initial RAM disk. `initramfs-tools`, which the
+installer uses because the live system's `casper` needs it, has not. For that
+case the package adds a small script that does the same.
 
 A started snapshot is a normal desktop with the person's files. From there,
 `RestoreSnapshot` works as usual and replaces the broken `@`.
@@ -125,7 +126,8 @@ A started snapshot is a normal desktop with the person's files. From there,
 ## Verification
 
 On 24 December 2026 `tests/system/recovery-boot.sh` passed. It starts a small
-Ubuntu 26.04 with kernel 7.0 and `dracut` in QEMU, with UEFI and without KVM:
+Ubuntu 26.04 with kernel 7.0 in QEMU, with UEFI and without KVM, once with `dracut`
+and once with `initramfs-tools`:
 
 1. APT installed a package that destroyed the initial RAM disk. The hook made one
    snapshot. A user without rights was refused by the real polkit.
@@ -143,7 +145,7 @@ Tests on Btrfs image files also cover a power cut before the exchange, simulated
 by building that state on the disk.
 
 Not tested: LUKS, BIOS computers, Secure Boot, a real installation, `grub-install`
-(the test places the signed files itself), `initramfs-tools`, a full desktop in a
+(the test places the signed files itself), a full desktop in a
 started snapshot and the password dialog.
 
 ## Sources

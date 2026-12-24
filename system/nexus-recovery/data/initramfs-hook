@@ -1,0 +1,12 @@
+#!/bin/sh
+# Installed to /usr/share/initramfs-tools/hooks/nexus-recovery. Adds what
+# initramfs-script needs to the initial RAM disk.
+set -e
+
+if [ "$1" = prereqs ]; then
+    exit 0
+fi
+
+# shellcheck source=/dev/null
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules overlay
