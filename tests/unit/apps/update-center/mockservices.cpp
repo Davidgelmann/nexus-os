@@ -71,16 +71,6 @@ void MockService::beforeReply(const QString &method, const std::function<void()>
     run([&] { m_before.insert(method, action); });
 }
 
-void MockService::hold(const QString &method)
-{
-    run([&] { m_held.insert(method, {}); });
-}
-
-void MockService::release(const QString &method)
-{
-    run([&] { m_bus.send(replyTo(m_held.take(method))); });
-}
-
 void MockService::set(const QString &property, const QVariant &value)
 {
     run([&] {
@@ -124,6 +114,11 @@ void MockService::refuse(const QString &method, const QString &error, const QStr
     run([&] { m_errors.insert(method, {u"io.github.davidgelmann.Nexus1.Error."_s + error, message}); });
 }
 
+void MockService::accept(const QString &method)
+{
+    run([&] { m_errors.remove(method); });
+}
+
 QString MockService::introspect(const QString & /*path*/) const
 {
     return "<interface name=\""_L1 + m_interface + "\">"_L1 + m_methods + "</interface>"_L1;
@@ -149,10 +144,6 @@ bool MockService::handleMessage(const QDBusMessage &message, const QDBusConnecti
     m_calls.append(message.member());
     if (const auto action = m_before.value(message.member())) {
         action();
-    }
-    if (const auto held = m_held.find(message.member()); held != m_held.end()) {
-        *held = message;
-        return true;
     }
     return connection.send(replyTo(message));
 }

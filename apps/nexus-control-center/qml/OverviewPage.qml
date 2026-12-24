@@ -70,6 +70,15 @@ NexusPage {
                 label: qsTr("Look for drivers"),
                 action: "hardware"
             });
+        if (recovery.ready && (recovery.values.BootedSnapshot ?? "") !== "")
+            result.push({
+                symbol: "backup-symbolic",
+                text: qsTr("This is a snapshot"),
+                detail: qsTr("Changes to the system are lost at the next restart."),
+                serious: false,
+                label: qsTr("Details"),
+                action: "recovery"
+            });
         if (recovery.ready && recovery.values.Supported === false)
             result.push({
                 symbol: "backup-symbolic",
@@ -113,7 +122,9 @@ NexusPage {
     }
 
     function openUpdateCenter(): void {
-        launchProblem = AppLauncher.launch("io.github.davidgelmann.NexusUpdateCenter") ? "" : qsTr("The Update Center is not installed.");
+        launchProblem = "";
+        if (!AppLauncher.launch("io.github.davidgelmann.NexusUpdateCenter"))
+            launchProblem = qsTr("The Update Center is not installed.");
     }
 
     function follow(action: string): void {
@@ -140,12 +151,28 @@ NexusPage {
 
     title: qsTr("Overview")
 
+    // Read by then, and no longer of interest on the next visit.
+    onVisibleChanged: {
+        if (!visible)
+            launchProblem = "";
+    }
+
+    Connections {
+        target: AppLauncher
+
+        // Installed, but it does not start.
+        function onFailed(message: string): void {
+            root.launchProblem = message;
+        }
+    }
+
     ComputerInfo {
         id: computer
     }
 
     MessageBanner {
         Layout.fillWidth: true
+        objectName: "launchProblem"
         error: true
         text: root.launchProblem
         onDismissed: root.launchProblem = ""

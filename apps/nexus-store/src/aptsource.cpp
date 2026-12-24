@@ -41,6 +41,8 @@ Outcome::Error errorFor(Transaction::Error error)
     case Transaction::ErrorPackageNotInstalled:
     case Transaction::ErrorUpdateNotFound:
         return Outcome::Error::NotFound;
+    case Transaction::ErrorCannotRemoveSystemPackage:
+        return Outcome::Error::Essential;
     case Transaction::ErrorTransactionCancelled:
         return Outcome::Error::Cancelled;
     default:
@@ -123,7 +125,9 @@ void AptSource::run(Transaction *transaction, int job, const Done &done)
                 report->packages.append({.info = info, .id = id, .name = Transaction::packageName(id)});
             });
     connect(transaction, &Transaction::details, this, [report](const PackageKit::Details &details) {
-        report->sizes.insert(details.packageId(), details.size());
+        // Absent in versions of PackageKit before 1.2.7.
+        const quint64 download = details.value(u"download-size"_s).toULongLong();
+        report->sizes.insert(details.packageId(), {.installed = details.size(), .download = download});
     });
     connect(transaction, &Transaction::errorCode, this, [report](Transaction::Error error, const QString &details) {
         qCDebug(lcApt) << "PackageKit reported" << error << details;
@@ -176,18 +180,18 @@ void AptSource::readInstalled()
 }
 
 void AptSource::findPackage(const QString &name, int job,
-                            const std::function<void(const QString &id, const Report &)> &found)
+                            const std::function<void(const Package &package, const Report &)> &found)
 {
     run(Daemon::resolve(name, Transaction::FilterArch | Transaction::FilterNewest), job,
         [name, found](const Report &report) {
-            QString id;
+            Package match;
             for (const Package &package : report.packages) {
                 // The installed one wins, so a removal names what is there.
-                if (package.name == name && (id.isEmpty() || package.info == Transaction::InfoInstalled)) {
-                    id = package.id;
+                if (package.name == name && (match.id.isEmpty() || package.installed())) {
+                    match = package;
                 }
             }
-            found(id, report);
+            found(match, report);
         });
 }
 
@@ -203,19 +207,17 @@ QFuture<OfferDetails> AptSource::details(const Entry &entry)
         promise->addResult(details);
         promise->finish();
     };
-    findPackage(offer->handle, 0, [this, answer](const QString &id, const Report & /*report*/) {
-        if (id.isEmpty()) {
+    findPackage(offer->handle, 0, [this, answer](const Package &package, const Report & /*report*/) {
+        if (package.id.isEmpty()) {
             answer({});
             return;
         }
-        run(Daemon::getDetails(id), 0, [id, answer](const Report &report) {
+        run(Daemon::getDetails(package.id), 0, [id = package.id, answer](const Report &report) {
             OfferDetails details;
             details.texts.version = Transaction::packageVersion(id);
-            // PackageKit gives the installed size of an installed package and
-            // the size of the download for any other.
-            const quint64 size = report.sizes.value(id);
-            const bool installed = Transaction::packageData(id).startsWith("installed"_L1);
-            (installed ? details.installedBytes : details.downloadBytes) = size;
+            const Sizes sizes = report.sizes.value(id);
+            details.installedBytes = sizes.installed;
+            details.downloadBytes = sizes.download;
             answer(details);
         });
     });
@@ -231,9 +233,10 @@ QFuture<QList<Entry>> AptSource::search(const QString & /*text*/)
 void AptSource::simulateRemoval(const QString &package, int job,
                                 const std::function<void(const QString &id, const RemovalPlan &)> &done)
 {
-    findPackage(package, job, [this, package, job, done](const QString &id, const Report &found) {
+    findPackage(package, job, [this, package, job, done](const Package &match, const Report &found) {
+        const QString id = match.id;
         RemovalPlan plan;
-        if (id.isEmpty() || !Transaction::packageData(id).startsWith("installed"_L1)) {
+        if (id.isEmpty() || !match.installed()) {
             plan.outcome = found.outcome;
             if (plan.outcome.error == Outcome::Error::None) {
                 plan.outcome.error = Outcome::Error::NotFound;
@@ -253,6 +256,13 @@ void AptSource::simulateRemoval(const QString &package, int job,
             }
             effects.packages.sort();
             effects.essential = essentialPackages(QStringList(package) + effects.packages);
+            if (effects.outcome.error == Outcome::Error::Essential) {
+                // apt's own list, of which it reports no packages.
+                effects.outcome = {};
+                if (effects.essential.isEmpty()) {
+                    effects.essential.append(package);
+                }
+            }
             done(id, effects);
         });
     });
@@ -303,7 +313,8 @@ void AptSource::start(int job, const Operation &operation)
 
 void AptSource::install(int job, const Entry &entry)
 {
-    findPackage(entry.offer(UbuntuSourceId)->handle, job, [this, job](const QString &id, const Report &found) {
+    findPackage(entry.offer(UbuntuSourceId)->handle, job, [this, job](const Package &package, const Report &found) {
+        const QString id = package.id;
         if (found.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
             finish(job, found.outcome);
             return;
@@ -312,7 +323,7 @@ void AptSource::install(int job, const Entry &entry)
             finish(job, {.error = Outcome::Error::NotFound, .details = {}, .packages = {}});
             return;
         }
-        if (Transaction::packageData(id).startsWith("installed"_L1)) {
+        if (package.installed()) {
             finish(job, {});
             return;
         }
@@ -321,9 +332,9 @@ void AptSource::install(int job, const Entry &entry)
                                                                  Transaction::TransactionFlagOnlyTrusted);
         run(simulation, job, [this, job, id](const Report &report) {
             QStringList removed;
-            for (const Package &package : report.packages) {
-                if (goesAway(package.info)) {
-                    removed.append(package.name);
+            for (const Package &other : report.packages) {
+                if (goesAway(other.info)) {
+                    removed.append(other.name);
                 }
             }
             if (report.outcome.error != Outcome::Error::None || m_jobs.value(job).cancelled) {
@@ -376,6 +387,7 @@ void AptSource::cancel(int job)
     }
     // Also stops between two transactions of the same job.
     running->cancelled = !running->showProgress;
+    running->cancelRequested = true;
     if (running->transaction) {
         running->transaction->cancel();
     }
@@ -385,6 +397,10 @@ void AptSource::showProgress(int job)
 {
     const Job running = m_jobs.value(job);
     if (!running.showProgress || running.transaction.isNull()) {
+        return;
+    }
+    // The queue says "Cancelling" until the job ends or it is too late for that.
+    if (running.cancelRequested && running.transaction->allowCancel()) {
         return;
     }
     constexpr uint unknown = 101;

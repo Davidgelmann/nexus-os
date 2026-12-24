@@ -2,8 +2,6 @@
 
 #include <QLoggingCategory>
 
-#include <utility>
-
 using namespace Qt::StringLiterals;
 
 namespace
@@ -16,9 +14,8 @@ constexpr int ConnectTimeout = 4000;
 
 } // namespace
 
-ServiceState::ServiceState(QString service, QObject *parent)
+ServiceState::ServiceState(QObject *parent)
     : QObject(parent)
-    , m_service(std::move(service))
 {
     m_connectTimer.setSingleShot(true);
     m_connectTimer.start(ConnectTimeout);
@@ -116,11 +113,11 @@ void ServiceState::signalReceived(const QString &name, const QVariantList &argum
     }
 }
 
-void ServiceState::call(const QString &service, const QString &method, const QVariantList &arguments, Callback callback)
+void ServiceState::call(const QString &method, const QVariantList &arguments, const Callback &callback)
 {
     const int token = ++m_lastToken;
-    m_calls.insert(token, std::move(callback));
-    Q_EMIT callRequested(service, method, arguments, token);
+    m_calls.insert(token, callback);
+    Q_EMIT callRequested(method, arguments, token);
 }
 
 void ServiceState::reply(int token, const QVariant &result, const QString &errorName, const QString &errorMessage)
@@ -135,16 +132,15 @@ void ServiceState::startJob(const QString &kind, const QString &method, const QV
 {
     dismiss();
     m_jobs.expect(kind);
-    call(m_service, method, arguments,
-         [this, kind](const QVariant &result, const QString &errorName, const QString &message) {
-             if (errorName.isEmpty()) {
-                 m_jobs.accept(result.toString());
-                 return;
-             }
-             m_jobs.reject();
-             onFinished({kind, false, errorName, message});
-             Q_EMIT changed();
-         });
+    call(method, arguments, [this, kind](const QVariant &result, const QString &errorName, const QString &message) {
+        if (errorName.isEmpty()) {
+            m_jobs.accept(result.toString());
+            return;
+        }
+        m_jobs.reject();
+        onFinished({kind, false, errorName, message});
+        Q_EMIT changed();
+    });
 }
 
 void ServiceState::cancelJob()
@@ -156,7 +152,7 @@ void ServiceState::cancelJob()
     m_cancelling = true;
     m_problem.clear();
     Q_EMIT changed();
-    call(m_service, u"CancelJob"_s, {job->id}, [this](const QVariant &, const QString &errorName, const QString &) {
+    call(u"CancelJob"_s, {job->id}, [this](const QVariant &, const QString &errorName, const QString &) {
         // The job can have ended in between. Then there is nothing to report.
         if (!errorName.isEmpty() && m_jobs.current()) {
             m_cancelling = false;
@@ -175,7 +171,7 @@ void ServiceState::dismiss()
 
 void ServiceState::fail(const JobResult &failure)
 {
-    qCWarning(log) << m_service << failure.kind << "failed:" << failure.error << failure.message;
+    qCWarning(log) << failure.kind << "failed:" << failure.error << failure.message;
     m_failure = failure;
     Q_EMIT changed();
 }
@@ -190,7 +186,14 @@ void ServiceState::onFinished(const JobResult &result)
 {
     m_cancelling = false;
     const QString kind = normalKind(result.kind);
+    jobEnded(kind, result.success);
     if (result.success) {
+        // Another program can have done what failed here.
+        const bool installs = kind == "install"_L1 || kind == "prepare"_L1;
+        if (kind == m_failure.kind ||
+            (installs && (m_failure.kind == "install"_L1 || m_failure.kind == "prepare"_L1))) {
+            m_failure = {};
+        }
         Q_EMIT jobSucceeded(kind);
     } else if (result.error == "Cancelled"_L1) {
         m_cancelledAction = kind;

@@ -5,16 +5,15 @@ import QtQuick.Layouts
 import Nexus.UI
 
 // List of packages that opens below its heading. `rows` is a list of
-// { name, version, note }. A long list starts with the first entries, because
-// each one is an item of its own.
+// { name, version, note }. A long list grows in steps, because each entry is
+// an item of its own and a release upgrade has thousands of them.
 Item {
     id: root
 
     property var rows: []
     property bool expanded: false
-    property bool showAll: false
+    property int limit: 40
 
-    readonly property int limit: 40
     readonly property bool narrow: width < 460
 
     implicitHeight: expanded ? content.implicitHeight : 0
@@ -50,7 +49,7 @@ Item {
             }
 
             Repeater {
-                model: root.showAll ? root.rows : root.rows.slice(0, root.limit)
+                model: root.rows.slice(0, root.limit)
 
                 GridLayout {
                     id: row
@@ -94,9 +93,10 @@ Item {
 
             NexusButton {
                 Layout.leftMargin: 12
-                visible: !root.showAll && root.rows.length > root.limit
-                text: qsTr("Show all %1").arg(root.rows.length)
-                onClicked: root.showAll = true
+                objectName: "showMore"
+                visible: root.rows.length > root.limit
+                text: qsTr("Show more (%1 left)").arg((root.rows.length - root.limit).toLocaleString(Qt.locale(), "f", 0))
+                onClicked: root.limit += 200
             }
 
             Item {

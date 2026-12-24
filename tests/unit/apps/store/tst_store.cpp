@@ -247,6 +247,30 @@ private Q_SLOTS:
         QVERIFY(!details.sourceReady());
     }
 
+    void showsWhereLinksGo()
+    {
+        ApplicationDetails details;
+        details.setStore(m_store.get());
+        // The source fills what the catalogue leaves out.
+        const auto open = [&](const QString &homepage) {
+            Entry own;
+            own.key = "org.example.Own"_L1 + QString::number(homepage.size());
+            own.name = own.key;
+            own.offers = {{.source = FlatpakSourceId, .handle = own.key, .version = {}}};
+            m_flatpak->offerDetails.texts.homepage = homepage;
+            m_flatpak->setInstalled({{own.key, {}}});
+            details.setKey(own.key);
+        };
+        open(u"https://kate-editor.org/about/?a=b"_s);
+        QTRY_COMPARE(details.homepageHost(), u"kate-editor.org"_s);
+        for (const QString &bad : {u"https://kde.org@bad.example/"_s, u"javascript:alert(1)"_s, u"file:///etc/passwd"_s,
+                                   u"https:///nohost"_s}) {
+            open(bad);
+            QTRY_VERIFY(!details.loading());
+            QVERIFY2(details.homepage().isEmpty(), qPrintable(bad));
+        }
+    }
+
     void passesRemovalOn()
     {
         m_ubuntu->setInstalled({{u"gwenview"_s, {}}});

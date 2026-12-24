@@ -8,20 +8,39 @@ Item {
 
     required property FlatpakSource source
 
+    // Bound one by one: `service.values` stays the same object when a value in
+    // it changes.
+    readonly property var available: service.values.Available
+    readonly property var remotes: service.values.Remotes
+    readonly property var installed: service.values.Installed
+
     function update(): void {
         if (service.ready)
             waiting.stop();
-        source.setService(service.ready, service.values);
+        source.setService(service.ready, {
+            Available: available,
+            Remotes: remotes,
+            Installed: installed
+        });
     }
+
+    function updateIfReady(): void {
+        if (service.ready)
+            update();
+    }
+
+    onAvailableChanged: updateIfReady()
+    onRemotesChanged: updateIfReady()
+    onInstalledChanged: updateIfReady()
 
     NexusService {
         id: service
 
         service: "Flatpak"
         onReadyChanged: root.update()
-        onValuesChanged: {
-            if (ready)
-                root.update();
+        onLost: {
+            if (restart.attempts < 3)
+                restart.start();
         }
         // Not a handler with arguments: Qt 6.10 generates code for it that does
         // not compile.
@@ -35,6 +54,21 @@ Item {
         running: true
         interval: 5000
         onTriggered: root.update()
+    }
+
+    // A service that stopped only comes back when somebody calls it, and the
+    // store offers nothing to click while it is gone.
+    Timer {
+        id: restart
+
+        property int attempts: 0
+
+        interval: 2000
+        onTriggered: {
+            attempts += 1;
+            if (!service.ready)
+                service.call("Search", ["", 1], () => {});
+        }
     }
 
     Connections {

@@ -8,6 +8,7 @@
 #include "apptest.h"
 
 #include <QClipboard>
+#include <QElapsedTimer>
 #include <QRandomGenerator>
 #include <QSignalSpy>
 
@@ -92,6 +93,34 @@ private Q_SLOTS:
         QVERIFY(!screen.cursorBlinks());
         screen.show("\x1b[0 q");
         QCOMPARE(screen.cursorShape(), TerminalScreen::CursorShape::Default);
+        // less and vim leave with this. The user's shape must come back.
+        screen.show("\x1b[?12l\x1b[?25h");
+        QCOMPARE(screen.cursorShape(), TerminalScreen::CursorShape::Default);
+        screen.show("\x1b[2 q");
+        QCOMPARE(screen.cursorShape(), TerminalScreen::CursorShape::Block);
+        QVERIFY(!screen.cursorBlinks());
+    }
+
+    void resetModes()
+    {
+        Screen screen(5, 40);
+        screen.show("before\x1b[?1049h\x1b[?1h\x1b[?1003h\x1b[?2004h\x1b[?1004h\x1b[?25l\x1b[31m\x1b]2;old\x07"
+                    "full");
+        // It ended in the middle of a title.
+        screen.show("\x1b]2;unfinished");
+        screen.resetModes();
+        QVERIFY(!screen.alternateScreen());
+        QVERIFY(screen.cursorVisible());
+        QVERIFY(!screen.bracketedPaste());
+        QCOMPARE(screen.mouseMode(), TerminalScreen::MouseMode::None);
+        QCOMPARE(screen.title(), QString());
+        screen.sendFocus(true);
+        screen.sendKey(Qt::Key_Up, {}, {});
+        QCOMPARE(screen.sent, "\x1b[A");
+        screen.show("next");
+        QCOMPARE(screen.row(0), "before");
+        QCOMPARE(screen.row(1), "next");
+        QCOMPARE(screen.cell(1, 0).text, CellColor());
     }
 
     void scrollback()
@@ -338,6 +367,44 @@ private Q_SLOTS:
         QCOMPARE(screen.row(0), "ok");
     }
 
+    // Answers arrive like something typed. None may contain a Return or another
+    // key, or text that the program chose.
+    void answersCannotType()
+    {
+        Screen screen(5, 20);
+        screen.show("\x1b]2;\rid\r\x07");
+        for (const QByteArray &question :
+             {QByteArray("\x1b[c"), QByteArray("\x1b[>c"), QByteArray("\x1b[5n"), QByteArray("\x1b[6n"),
+              QByteArray("\x1b[>q"), QByteArray("\x1b[21t"), QByteArray("\x1b[20t"), QByteArray("\x1b[?2004$p"),
+              QByteArray("\x1bP$q\rid\r\x1b\\"), QByteArray("\x1bP$qm\x1b\\"), QByteArray("\x1bP+q\rid\r\x1b\\"),
+              QByteArray("\x1b]10;\rid\r\x07"), QByteArray("\x1b]4;1;?\x07"), QByteArray("\x05")}) {
+            screen.show(question);
+            const QByteArray answer = screen.takeSent();
+            for (const char byte : answer) {
+                QVERIFY2(byte == '\x1b' || (byte >= ' ' && byte < '\x7f'), (question + answer).toPercentEncoding());
+            }
+            QVERIFY2(answer.isEmpty() || answer.startsWith('\x1b'), answer.toPercentEncoding());
+            QVERIFY2(!answer.contains("id"), answer.toPercentEncoding());
+        }
+        // Keys do not pass through the same filter.
+        screen.sendKey(Qt::Key_Return, {}, {});
+        QCOMPARE(screen.sent, "\r");
+    }
+
+    // The time grows with the length and not with its square.
+    void longLines()
+    {
+        Screen screen(5, 1000);
+        screen.show("http://a/" + QByteArray(200000, ')'));
+        QElapsedTimer elapsed;
+        elapsed.start();
+        const auto link = terminal::linkAt(screen, {0, 3});
+        QVERIFY(link.has_value());
+        QCOMPARE(link->url.toString(), "http://a/");
+        QVERIFY(!terminal::findNext(screen, u"nothing"_s, {0, 0}, false));
+        QVERIFY2(elapsed.elapsed() < 2000, qPrintable(QString::number(elapsed.elapsed())));
+    }
+
     void titleAndBell()
     {
         Screen screen(5, 20);
@@ -347,6 +414,9 @@ private Q_SLOTS:
         QCOMPARE(screen.title(), "user@host: ~");
         QCOMPARE(titles.size(), 1);
         QCOMPARE(bells.size(), 1);
+        // However often it rings, it is one signal for each part of the output.
+        screen.show(QByteArray(1000, '\x07'));
+        QCOMPARE(bells.size(), 2);
         screen.show(u"\x1b]2;a\u202eb\n  c\x1b\\"_s.toUtf8());
         QCOMPARE(screen.title(), "ab c");
         screen.show("\x1b]2;" + QByteArray(1000000, 'x') + "\x07");

@@ -6,7 +6,10 @@ SidebarWindow {
     id: root
 
     // Nothing is measured while nobody can see it.
-    readonly property bool watched: visible && visibility !== Window.Minimized
+    readonly property bool watched: visible && exposure.exposed
+    readonly property ExposureWatch exposure: ExposureWatch {
+        window: root
+    }
 
     title: qsTr("Control Center")
     heading: qsTr("Control Center")

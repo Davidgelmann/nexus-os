@@ -166,6 +166,7 @@ NexusPage {
 
             NexusSelect {
                 objectName: "displayResolution"
+                Layout.fillWidth: true
                 accessibleName: qsTr("Resolution")
                 options: root.display?.resolutions ?? []
                 currentValue: root.display?.resolution
@@ -180,6 +181,7 @@ NexusPage {
 
             NexusSelect {
                 objectName: "displayRefreshRate"
+                Layout.fillWidth: true
                 accessibleName: qsTr("Refresh rate")
                 options: root.display?.refreshRates ?? []
                 currentValue: root.display?.modeId
@@ -195,6 +197,7 @@ NexusPage {
 
             NexusSelect {
                 objectName: "displayScale"
+                Layout.fillWidth: true
                 accessibleName: qsTr("Scale")
                 options: root.display?.scales ?? []
                 currentValue: root.display?.scale
@@ -241,6 +244,7 @@ NexusPage {
 
             NexusSelect {
                 objectName: "displayPosition"
+                Layout.fillWidth: true
                 accessibleName: qsTr("Position")
                 options: root.placeOptions()
                 currentValue: root.display?.mirrorOf ? "" : root.currentPlace()

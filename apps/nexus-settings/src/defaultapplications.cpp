@@ -100,11 +100,13 @@ bool saveTerminal(const KService::Ptr &service)
     return config.sync();
 }
 
-/// hasMimeType() alone does not know types of links, such as
-/// "x-scheme-handler/http".
+/// Asks the same source as candidates(), because KService itself does not know
+/// types of links, such as "x-scheme-handler/http".
 bool canOpen(const KService::Ptr &service, const QString &type)
 {
-    return service->mimeTypes().contains(type) || service->hasMimeType(type);
+    return !KApplicationTrader::queryByMimeType(type, [&service](const KService::Ptr &found) {
+                return found->storageId() == service->storageId();
+            }).isEmpty();
 }
 
 /// Writes the same as KApplicationTrader::setPreferredService(), which does not

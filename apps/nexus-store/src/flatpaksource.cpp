@@ -119,15 +119,15 @@ QString FlatpakSource::flathub() const
 
 void FlatpakSource::setService(bool answered, const QVariantMap &values)
 {
-    const State state = answered && values.value(u"Available"_s).toBool() ? Ready : Unavailable;
+    const State state = answered && unwrapped(values.value(u"Available"_s)).toBool() ? Ready : Unavailable;
 
-    const QVariantList installed = values.value(u"Installed"_s).toList();
+    const QVariantList installed = unwrapped(values.value(u"Installed"_s)).toList();
     // The service also announces its jobs here, many times while one runs.
     const bool installedDiffers = installed != m_installedValues;
     if (installedDiffers) {
         readInstalled(installed);
     }
-    const QVariantList remotes = values.value(u"Remotes"_s).toList();
+    const QVariantList remotes = unwrapped(values.value(u"Remotes"_s)).toList();
     if (remotes != m_remotes) {
         m_remotes = remotes;
         Q_EMIT remotesChanged();
@@ -315,7 +315,8 @@ void FlatpakSource::start(int job, const Operation &operation)
 void FlatpakSource::install(int job, const Entry &entry)
 {
     Q_EMIT progress(job, -1, tr("Preparing"), true);
-    findDetails(possibleIds(entry), [this, job](const QVariant &result, const Outcome &outcome) {
+    const QStringList ids = possibleIds(entry);
+    findDetails(ids, [this, job, ids](const QVariant &result, const Outcome &outcome) {
         if (!m_jobs.contains(job)) {
             return;
         }
@@ -329,6 +330,10 @@ void FlatpakSource::install(int job, const Entry &entry)
         if (outcome.error != Outcome::Error::None) {
             finish(job, outcome);
         } else if (remote.isEmpty() || ref.isEmpty()) {
+            finish(job, {.error = Outcome::Error::NotFound, .details = {}, .packages = {}});
+        } else if (!ref.startsWith("app/"_L1) || !ids.contains(ref.section(u'/', 1, 1))) {
+            // Never install anything but the application on the page.
+            qCWarning(lcFlatpak) << "The service offered" << ref << "for" << ids;
             finish(job, {.error = Outcome::Error::NotFound, .details = {}, .packages = {}});
         } else {
             startJob(job, u"Install"_s, {remote, ref});
@@ -420,6 +425,10 @@ void FlatpakSource::receive(const QString &signal, const QVariantList &arguments
 void FlatpakSource::handle(int job, const Signal &signal)
 {
     if (signal.name == "JobProgress"_L1) {
+        if (m_jobs.value(job).cancelled) {
+            // The queue says "Cancelling" until the job ends.
+            return;
+        }
         const double fraction = signal.arguments.value(1).toDouble();
         Q_EMIT progress(job, fraction < 0 ? -1 : std::min(fraction, 1.0),
                         stageText(signal.arguments.value(2).toString(), m_jobs.value(job).kind), true);

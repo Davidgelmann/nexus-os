@@ -125,6 +125,7 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseUngrabEvent() override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void hoverMoveEvent(QHoverEvent *event) override;
@@ -148,6 +149,8 @@ private:
     void onUpdated(int first, int last);
 
     [[nodiscard]] qreal lowestTop() const;
+    /// Where the view is, or will be after the animation.
+    [[nodiscard]] qreal goalTop() const;
     void setTop(qreal top);
     void scrollBy(qreal lines, bool smooth);
     void reveal(const terminal::Range &range);
@@ -182,6 +185,7 @@ private:
     bool m_atEnd = true;
     qreal m_wheelRest = 0;
     qreal m_scrollGoal = 0;
+    bool m_scrollsToEnd = false;
     QVariantAnimation m_scrollAnimation;
 
     terminal::Range m_selection;
@@ -194,8 +198,8 @@ private:
     QElapsedTimer m_lastClick;
     QPointF m_lastClickPoint;
     int m_clicks = 0;
-    // Button that a program was told about, or 0.
-    int m_reportedButton = 0;
+    // Buttons that a program was told about, a bit for each.
+    unsigned m_reportedButtons = 0;
 
     QString m_searchText;
     terminal::Range m_match;

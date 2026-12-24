@@ -68,6 +68,9 @@ public:
     int refreshes = 0;
     /// The signals leave before the reply does.
     bool finishEarly = false;
+    /// The last job. Every job has a name of its own.
+    QString job;
+    int jobs = 0;
     /// Error name for JobFinished, or empty for success.
     QString jobError;
 
@@ -76,7 +79,7 @@ public:
         for (QVariantMap &driver : drivers) {
             driver[QStringLiteral("installed")] = driver[QStringLiteral("installed")].toBool() || jobError.isEmpty();
         }
-        Q_EMIT JobFinished(QStringLiteral("job1"), jobError.isEmpty(), jobError,
+        Q_EMIT JobFinished(job, jobError.isEmpty(), jobError,
                            jobError.isEmpty() ? QString() : QStringLiteral("details"));
     }
 
@@ -88,16 +91,17 @@ public Q_SLOTS:
         if (fail()) {
             return {};
         }
+        job = QStringLiteral("job%1").arg(++jobs);
         if (finishEarly) {
             finish();
         } else {
             Q_EMIT JobProgress(QStringLiteral("other"), 0.9, QStringLiteral("Not ours"));
             QMetaObject::invokeMethod(
                 this,
-                [this] { Q_EMIT JobProgress(QStringLiteral("job1"), 0.4, QStringLiteral("Downloading packages")); },
+                [this] { Q_EMIT JobProgress(job, 0.4, QStringLiteral("Downloading packages")); },
                 Qt::QueuedConnection);
         }
-        return QStringLiteral("job1");
+        return job;
     }
 
 Q_SIGNALS:
@@ -129,6 +133,7 @@ class MockRecovery : public MockService
     Q_PROPERTY(QString UnsupportedReason MEMBER reason)
     Q_PROPERTY(MockList Snapshots MEMBER snapshots)
     Q_PROPERTY(QString PendingRestore MEMBER pending)
+    Q_PROPERTY(QString BootedSnapshot MEMBER booted)
 
 public:
     using MockService::MockService;
@@ -137,6 +142,7 @@ public:
     QString reason;
     MockList snapshots;
     QString pending;
+    QString booted;
 
     void setSupported(bool value, const QString &why)
     {

@@ -167,6 +167,9 @@ QString filenames::freeName(const QUrl &folder, const QString &name)
 
 QString filenames::sizeText(quint64 bytes)
 {
+    if (bytes == 1) {
+        return tr("1 byte");
+    }
     return QLocale().formattedDataSize(static_cast<qint64>(bytes), 1, QLocale::DataSizeTraditionalFormat);
 }
 

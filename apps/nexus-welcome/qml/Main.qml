@@ -11,7 +11,7 @@ AppWindow {
 
     // Tests set these to see the first step as it is on a live medium.
     property bool live: Setup.liveSession
-    property string installer: "calamares"
+    property string installer: "nexus-installer"
 
     readonly property list<string> stepIds: ["greeting", "look", "connect", "applications", "tips", "done"]
     readonly property list<string> stepNames: [qsTr("Greeting"), qsTr("Look"), qsTr("Connect"), qsTr("Applications"), qsTr("Tips"), qsTr("Done")]
@@ -304,21 +304,21 @@ AppWindow {
     }
 
     // Drops of glass beside the name. They run into the pane when the first
-    // step is over and come out of it again on the way back.
+    // step is over and come out of it again on the way back. As solid circles
+    // they would only look like spots, so they are left out without glass.
     component Drop: GlassSurface {
-        id: drop
-
         required property int diameter
         // From the middle of the pane to the middle of the drop.
         required property point offset
         property real apart: root.first ? 1 : 0
 
+        objectName: "glassDrop"
         x: (stage.width - width) / 2 + offset.x * apart
         y: (stack.pageAt(0) as StepPage).pane.y + (stack.pageAt(0) as StepPage).pane.height / 2 - height / 2 + offset.y * apart
         width: diameter * Math.max(0, Math.min(1, apart * 1.5))
         height: width
         radius: width / 2
-        visible: apart > 0
+        visible: apart > 0 && !solid
 
         Behavior on apart {
             NumberAnimation {

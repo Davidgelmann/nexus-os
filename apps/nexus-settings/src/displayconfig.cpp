@@ -126,8 +126,8 @@ DisplayConfig arrangement::arranged(DisplayConfig config)
             waiting.append(&display);
         }
     }
-    std::ranges::stable_sort(waiting,
-                             [](const DisplayState *one, const DisplayState *other) { return one->primary && !other->primary; });
+    std::ranges::stable_sort(
+        waiting, [](const DisplayState *one, const DisplayState *other) { return one->primary && !other->primary; });
 
     QList<QRect> done;
     while (!waiting.isEmpty()) {

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using terminal::Position;
@@ -97,7 +98,10 @@ TerminalView::TerminalView(QQuickItem *parent)
     m_scrollAnimation.setEasingCurve(QEasingCurve::OutCubic);
     connect(&m_scrollAnimation, &QVariantAnimation::valueChanged, this,
             [this](const QVariant &value) { setTop(value.toReal()); });
-    connect(&m_scrollAnimation, &QVariantAnimation::finished, this, [this] { setTop(m_scrollGoal); });
+    connect(&m_scrollAnimation, &QVariantAnimation::finished, this, [this] {
+        // New output may have moved the end meanwhile.
+        setTop(m_scrollsToEnd ? lowestTop() : m_scrollGoal);
+    });
 }
 
 void TerminalView::setSession(TerminalSession *session)
@@ -274,7 +278,9 @@ void TerminalView::paint(QPainter *painter)
     const qreal rowHeight = cellSize().height();
     const QRectF area = painter->hasClipping() ? painter->clipBoundingRect() : boundingRect();
     const auto first = std::max(qint64(m_top), qint64(std::floor(m_top + area.top() / rowHeight)));
-    const auto last = std::min(current->endLine() - 1, qint64(std::ceil(m_top + area.bottom() / rowHeight)));
+    // Without the part of a row that is left below the last one.
+    const auto last = std::min({current->endLine() - 1, qint64(std::ceil(m_top + area.bottom() / rowHeight)),
+                                qint64(std::ceil(m_top)) + m_rows - 1});
     const qreal ratio = window() != nullptr ? window()->effectiveDevicePixelRatio() : 1;
     // Whole pixels keep the text sharp while it moves.
     const auto yOf = [&](qint64 line) { return std::round((qreal(line) - m_top) * rowHeight * ratio) / ratio; };
@@ -405,6 +411,11 @@ qreal TerminalView::scrollPosition() const
     return (m_top - qreal(current->firstLine())) / qreal(current->endLine() - current->firstLine());
 }
 
+qreal TerminalView::goalTop() const
+{
+    return m_scrollAnimation.state() == QAbstractAnimation::Running ? m_scrollGoal : m_top;
+}
+
 void TerminalView::setTop(qreal top)
 {
     const TerminalScreen *current = screen();
@@ -425,13 +436,12 @@ void TerminalView::setTop(qreal top)
 
 void TerminalView::scrollBy(qreal lines, bool smooth)
 {
-    const bool moving = m_scrollAnimation.state() == QAbstractAnimation::Running;
     const TerminalScreen *current = screen();
     if (current == nullptr) {
         return;
     }
-    const qreal from = moving ? m_scrollGoal : m_top;
-    m_scrollGoal = std::clamp(from + lines, qreal(current->firstLine()), lowestTop());
+    m_scrollGoal = std::clamp(goalTop() + lines, qreal(current->firstLine()), lowestTop());
+    m_scrollsToEnd = m_scrollGoal >= lowestTop();
     m_scrollAnimation.stop();
     if (!smooth || m_reducedMotion) {
         setTop(m_scrollGoal);
@@ -459,8 +469,9 @@ void TerminalView::scrollToEnd()
 void TerminalView::reveal(const Range &range)
 {
     const auto line = qreal(range.start.line);
-    if (line < m_top || line >= m_top + m_rows) {
-        scrollBy(std::round(line - m_rows / 2.0) - m_top, true);
+    const qreal top = goalTop();
+    if (line < top || line >= top + m_rows) {
+        scrollBy(std::round(line - m_rows / 2.0) - top, true);
     }
 }
 
@@ -485,7 +496,7 @@ bool TerminalView::findNext(bool backwards)
     const Position first{current->firstLine(), 0};
     const Position end{current->endLine(), 0};
     // The newest output is the most interesting, so a search begins there.
-    Position from = backwards ? Position{qint64(m_top) + m_rows, 0} : Position{qint64(m_top), 0};
+    Position from = backwards ? Position{qint64(goalTop()) + m_rows, 0} : Position{qint64(goalTop()), 0};
     if (!m_match.isEmpty()) {
         from = backwards ? m_match.start : m_match.end;
     }
@@ -857,10 +868,10 @@ void TerminalView::mousePressEvent(QMouseEvent *event)
         }
     }
     if (programWantsMouse(event->modifiers())) {
-        m_reportedButton = reportedButton(event->button());
-        if (m_reportedButton != 0) {
+        if (const int button = reportedButton(event->button()); button != 0) {
+            m_reportedButtons |= 1U << unsigned(button);
             screen()->sendMouseMove(screenCellAt(point), event->modifiers());
-            screen()->sendMouseButton(m_reportedButton, true, event->modifiers());
+            screen()->sendMouseButton(button, true, event->modifiers());
         }
         return;
     }
@@ -904,7 +915,7 @@ void TerminalView::mouseMoveEvent(QMouseEvent *event)
     if (screen() == nullptr) {
         return;
     }
-    if (m_reportedButton != 0) {
+    if (m_reportedButtons != 0) {
         screen()->sendMouseMove(screenCellAt(m_pointer), event->modifiers());
     } else if (m_selecting) {
         extendSelection(m_pointer);
@@ -924,10 +935,11 @@ void TerminalView::mouseReleaseEvent(QMouseEvent *event)
         m_pressedLink.clear();
         return;
     }
-    if (m_reportedButton != 0) {
+    const int button = reportedButton(event->button());
+    if ((m_reportedButtons & (1U << unsigned(button))) != 0) {
+        m_reportedButtons &= ~(1U << unsigned(button));
         screen()->sendMouseMove(screenCellAt(event->position()), event->modifiers());
-        screen()->sendMouseButton(m_reportedButton, false, event->modifiers());
-        m_reportedButton = 0;
+        screen()->sendMouseButton(button, false, event->modifiers());
         return;
     }
     if (m_selecting && event->button() == Qt::LeftButton) {
@@ -938,6 +950,25 @@ void TerminalView::mouseReleaseEvent(QMouseEvent *event)
             clipboard->setText(selectedText(), QClipboard::Selection);
         }
     }
+}
+
+void TerminalView::mouseUngrabEvent()
+{
+    // Also comes without a release, for example when the window goes away.
+    m_dragScroll.stop();
+    m_pressedLink.clear();
+    if (screen() == nullptr) {
+        return;
+    }
+    if (std::exchange(m_selecting, false)) {
+        m_selectionEnd = selectionEnd();
+    }
+    for (int button = 1; button <= 3; ++button) {
+        if ((m_reportedButtons & (1U << unsigned(button))) != 0) {
+            screen()->sendMouseButton(button, false, {});
+        }
+    }
+    m_reportedButtons = 0;
 }
 
 void TerminalView::hoverMoveEvent(QHoverEvent *event)

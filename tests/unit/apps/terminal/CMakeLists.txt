@@ -1,3 +1,4 @@
+nexus_add_app_test(tst_terminalpictures terminal SOURCES terminalwindowtest.h)
 nexus_add_app_test(tst_terminalscreen terminal)
 nexus_add_app_test(tst_terminalsession terminal)
-nexus_add_app_test(tst_terminalwindow terminal)
+nexus_add_app_test(tst_terminalwindow terminal SOURCES terminalwindowtest.h)

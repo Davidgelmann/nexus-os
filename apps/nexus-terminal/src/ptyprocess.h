@@ -87,4 +87,5 @@ private:
     pid_t m_pid = -1;
     int m_status = 0;
     bool m_hasEnded = false;
+    bool m_dropping = false;
 };

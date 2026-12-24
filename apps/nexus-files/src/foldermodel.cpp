@@ -5,6 +5,7 @@
 #include <QLocale>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -332,6 +333,7 @@ void FolderModel::setCurrentRow(int row)
     m_current = isValidRow(row) ? QPersistentModelIndex(index(row, 0)) : QPersistentModelIndex();
     m_lastCurrentRow = currentRow();
     Q_EMIT currentRowChanged();
+    Q_EMIT currentRowSet();
 }
 
 void FolderModel::selectAll()
@@ -429,15 +431,20 @@ void FolderModel::rowsChanged()
     if (rowCount() > 0 || !loading()) {
         m_lastCurrentRow = currentRow();
     }
-    Q_EMIT countChanged();
-    // Always, because the views move their own position with the rows too.
-    Q_EMIT currentRowChanged();
-    // Once for all the signals that a large folder sends while it loads.
+    // Later, because this runs before the views see the same change. A view that
+    // is given a new position now would mix up its rows, and a click on one file
+    // would act on another. Also once for all the changes while a folder loads.
+    m_rowsMoved = true;
     m_settleTimer.start();
 }
 
 void FolderModel::settle()
 {
+    if (std::exchange(m_rowsMoved, false)) {
+        Q_EMIT countChanged();
+        // Always, because the views move their own position with the rows too.
+        Q_EMIT currentRowChanged();
+    }
     applyPending();
     selectionTouched();
 }

@@ -28,7 +28,7 @@ public:
     Q_ENUM(Phase)
 
     explicit AppUpdates(QObject *parent = nullptr)
-        : ServiceState(QStringLiteral("Flatpak"), parent)
+        : ServiceState(parent)
     {
     }
 

@@ -7,7 +7,6 @@ NexusCard {
     id: root
 
     required property SystemUpdates updates
-    required property UpdateOptions options
     required property string unsupportedReason
     required property bool canOpenRecovery
     required property real now
@@ -28,18 +27,8 @@ NexusCard {
             if (!root.updates.recoverySupported)
                 return [qsTr("Snapshots are not available, so a failed update cannot be undone automatically. Keep a backup of important files."), root.unsupportedReason].filter(text => text.length > 0).join(" ");
             const newest = root.updates.newestSnapshot;
-            return [qsTr("A snapshot keeps the system as it is, so you can go back to it. Your personal files are not touched."), newest > 0 ? qsTr("The newest one was created %1.").arg(Phrases.ago(newest, root.now)) : qsTr("There is none yet.")].join(" ");
+            return [qsTr("The system makes a snapshot before updates are installed, so you can go back to it. Your personal files are not touched."), newest > 0 ? qsTr("The newest one was created %1.").arg(Phrases.ago(newest, root.now)) : qsTr("There is none yet.")].join(" ");
         }
-    }
-
-    SwitchRow {
-        Layout.fillWidth: true
-        visible: root.updates.recoverySupported
-        text: qsTr("Create a snapshot first")
-        description: qsTr("Before updates are installed. One from the last 10 minutes is used again.")
-        switchName: "snapshotSwitch"
-        checked: root.options.snapshotFirst
-        onToggled: checked => root.options.snapshotFirst = checked
     }
 
     NexusButton {

@@ -53,20 +53,20 @@ QtObject {
         return Qt.locale().formattedDataSize(bytes, 1, Locale.DataSizeSIFormat);
     }
 
-    // Services report a stage as a word or a short text.
+    // The words of the services Updates and Flatpak for the step they are in.
     function stage(text: string): string {
         const known = {
-            "download": qsTr("Downloading"),
-            "downloading": qsTr("Downloading"),
-            "install": qsTr("Installing"),
-            "installing": qsTr("Installing"),
-            "refresh": qsTr("Reading package lists"),
-            "refreshing": qsTr("Reading package lists"),
-            "wait": qsTr("Waiting for other programs"),
             "waiting": qsTr("Waiting for other programs"),
-            "setup": qsTr("Getting ready"),
-            "running": qsTr("Working"),
-            "finished": qsTr("Finishing")
+            "authorizing": qsTr("Waiting for your password"),
+            "preparing": qsTr("Getting ready"),
+            "refreshing": qsTr("Reading package lists"),
+            "downloading": qsTr("Downloading"),
+            "verifying": qsTr("Checking the downloads"),
+            "installing": qsTr("Installing"),
+            "updating": qsTr("Updating"),
+            "removing": qsTr("Removing"),
+            "cancelling": qsTr("Stopping"),
+            "finishing": qsTr("Finishing")
         };
         const word = text.trim();
         return known[word.toLowerCase()] ?? word.charAt(0).toUpperCase() + word.slice(1).replace(/-/g, " ");

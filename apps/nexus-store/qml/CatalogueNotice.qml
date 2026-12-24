@@ -41,7 +41,7 @@ ColumnLayout {
         title: root.anyReady ? qsTr("The catalogue is not here yet") : qsTr("The software services are not available")
         text: {
             if (!root.anyReady)
-                return qsTr("Neither Flatpak nor Ubuntu's package service answers, so applications can not be listed or installed. Restart the computer if this does not change.");
+                return qsTr("Neither Flatpak nor Ubuntu's package service answers, so applications cannot be listed or installed. Restart the computer if this does not change.");
             if (Store.catalogueError.length > 0)
                 return qsTr("The catalogue could not be read. Getting it again may help. Message: %1").arg(Store.catalogueError);
             return qsTr("The list of applications has to be downloaded once before you can look for something.");

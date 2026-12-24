@@ -48,8 +48,9 @@ QProcessEnvironment programEnvironment(const QString &shell)
 {
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     // Left over when the terminal itself was started from another terminal.
-    for (const QString &name : {u"COLUMNS"_s, u"LINES"_s, u"VTE_VERSION"_s, u"KONSOLE_VERSION"_s, u"WINDOWID"_s,
-                                u"TERM_PROGRAM_VERSION"_s, u"TERMCAP"_s}) {
+    for (const QString &name :
+         {u"COLUMNS"_s, u"LINES"_s, u"VTE_VERSION"_s, u"KONSOLE_VERSION"_s, u"WINDOWID"_s, u"TERM_PROGRAM_VERSION"_s,
+          u"TERMCAP"_s, u"XDG_ACTIVATION_TOKEN"_s, u"DESKTOP_STARTUP_ID"_s}) {
         environment.remove(name);
     }
     environment.insert(u"TERM"_s, u"xterm-256color"_s);
@@ -68,7 +69,10 @@ TerminalSession::TerminalSession(QObject *parent)
     connect(&m_process, &PtyProcess::output, &m_screen, &TerminalScreen::feed);
     connect(&m_process, &PtyProcess::outputPaused, &m_screen, &TerminalScreen::flush);
     connect(&m_process, &PtyProcess::finished, this, &TerminalSession::ended);
-    connect(&m_screen, &TerminalScreen::output, &m_process, &PtyProcess::write);
+    connect(&m_screen, &TerminalScreen::output, this, [this](const QByteArray &bytes) {
+        m_used = m_used || !m_screen.isAnswering();
+        m_process.write(bytes);
+    });
     connect(&m_screen, &TerminalScreen::titleChanged, this, &TerminalSession::titleChanged);
     connect(&m_screen, &TerminalScreen::bell, this, &TerminalSession::bell);
 }
@@ -124,7 +128,11 @@ void TerminalSession::start()
             return;
         }
     }
+    if (!m_program.isEmpty()) {
+        m_screen.resetModes();
+    }
     m_program = command.program;
+    m_used = false;
     setFailure(m_process.start(command, m_screen.rows(), m_screen.columns()));
     Q_EMIT titleChanged();
     Q_EMIT runningChanged();
@@ -145,7 +153,8 @@ void TerminalSession::ended(int exitCode, int signal)
     if (signal != 0) {
         setFailure(tr("%1 was ended by signal %2 (%3).")
                        .arg(programName(), QString::number(signal), QString::fromLocal8Bit(sigdescr_np(signal))));
-    } else if (exitCode != 0) {
+    } else if (exitCode != 0 && !(m_command.isEmpty() && m_used)) {
+        // A shell that the user leaves only repeats the code of the last command.
         setFailure(tr("%1 ended with exit code %2.").arg(programName(), QString::number(exitCode)));
     }
     Q_EMIT runningChanged();

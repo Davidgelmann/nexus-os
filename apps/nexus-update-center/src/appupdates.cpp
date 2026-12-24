@@ -6,11 +6,7 @@ using namespace Qt::StringLiterals;
 
 QString AppUpdates::normalKind(const QString &kind) const
 {
-    const QString name = kind.toLower();
-    if (name.contains("refresh"_L1) || name.contains("check"_L1)) {
-        return u"refresh"_s;
-    }
-    return name.contains("update"_L1) ? u"update"_s : u"other"_s;
+    return kind == "refresh"_L1 || kind == "update"_L1 ? kind : u"other"_s;
 }
 
 AppUpdates::Phase AppUpdates::phase() const

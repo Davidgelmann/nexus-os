@@ -30,6 +30,7 @@ public:
         /// First drive in the list, where the sidebar starts a new section.
         FirstDriveRole
     };
+    Q_ENUM(Role)
 
     explicit PlacesModel(QObject *parent = nullptr);
 

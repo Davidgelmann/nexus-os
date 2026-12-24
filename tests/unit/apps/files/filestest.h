@@ -66,4 +66,37 @@ inline QStringList names(const QString &folder)
     return QDir(folder).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDir::Name);
 }
 
+/// Where the made up stick is mounted. Nothing needs to exist there.
+inline QString stickPath()
+{
+    return QStringLiteral("/media/me/STICK");
+}
+
+/// Lets Solid read made up drives from a file instead of asking udisks. Call it
+/// before anything uses Solid.
+inline void makeDrives(const QString &folder)
+{
+    const QString file = folder + QStringLiteral("/drives.xml");
+    write(file, QStringLiteral(R"(<machine>
+<device udi="/org/kde/solid/fakehw/computer"><property key="name">Computer</property></device>
+<device udi="/org/kde/solid/fakehw/disk">
+<property key="name">Stick</property>
+<property key="interfaces">StorageDrive,Block</property>
+<property key="isRemovable">true</property><property key="isHotpluggable">true</property>
+<property key="parent">/org/kde/solid/fakehw/computer</property>
+</device>
+<device udi="/org/kde/solid/fakehw/volume">
+<property key="name">STICK</property>
+<property key="interfaces">Block,StorageVolume,StorageAccess</property>
+<property key="isIgnored">false</property><property key="isMounted">true</property>
+<property key="mountPoint">%1</property>
+<property key="usage">filesystem</property><property key="fsType">vfat</property>
+<property key="parent">/org/kde/solid/fakehw/disk</property>
+</device>
+</machine>)")
+                    .arg(stickPath())
+                    .toUtf8());
+    qputenv("SOLID_FAKEHW", file.toUtf8());
+}
+
 } // namespace filestest

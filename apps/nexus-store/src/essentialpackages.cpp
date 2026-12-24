@@ -16,7 +16,9 @@ bool isEssentialPackage(const QString &name)
         uR"(plasma-(?:desktop|workspace|framework|integration|activities|nm|pa|session))(?:-.+)?|)"
         uR"((?:dbus|dbus-user-session|dbus-daemon|apt|dpkg|libc|libpam|libstdc\+\+|polkitd|polkit-kde-agent|packagekit|flatpak|)"
         uR"(appstream|network-manager|pipewire|wireplumber|xwayland|dracut|sudo|bash|coreutils|util-linux|base-files|)"
-        uR"(login|passwd|init|udev|layer-shell-qt|kactivitymanagerd|kscreen|powerdevil|kio|libkf6[a-z]+|)"
+        uR"(tar|gzip|grep|sed|findutils|diffutils|debianutils|dash|hostname|mount|perl-base|base-passwd|bsdutils|)"
+        uR"(ncurses-base|ncurses-bin|init-system-helpers|sysvinit-utils|libcrypt|libgcc-s|zlib|)"
+        uR"(login|passwd|init|udev|layer-shell-qt|kactivitymanagerd|kscreen|powerdevil|kio|libkf6[a-z]+|libkf6i18n|)"
         uR"(libqt6(?:core|gui|qml|quick|dbus|network|svg)|libgl1-mesa-dri|mesa-vulkan-drivers)[0-9tg.]*(?:-[0-9]+)?)\z)"_s);
     return pattern.match(name.section(u':', 0, 0)).hasMatch();
 }

@@ -101,8 +101,8 @@ private Q_SLOTS:
     {
         const QString path = u"/org/freedesktop/locale1"_s;
         MockObject mock(m_mockBus, u"org.freedesktop.locale1"_s, path);
-        mock.properties[path] = {
-            {u"Locale"_s, QStringList{u"LANG=en_US.UTF-8"_s, u"LANGUAGE=en_US"_s, u"LC_COLLATE=C.UTF-8"_s}}};
+        mock.properties[path] = {{u"Locale"_s, QStringList{u"LANG=en_US.UTF-8"_s, u"LANGUAGE=en_US"_s,
+                                                           u"LC_MESSAGES=en_GB.UTF-8"_s, u"LC_COLLATE=C.UTF-8"_s}}};
         LocaleSettings locale(m_bus);
         QTRY_VERIFY(locale.ready());
         QCOMPARE(locale.language(), u"en_US.UTF-8"_s);

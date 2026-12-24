@@ -62,11 +62,11 @@ private Q_SLOTS:
         QFuture<OfferDetails> kate = source.details(operationFor(Operation::Kind::Install, u"kate"_s).entry);
         QTRY_VERIFY(kate.isFinished());
         QCOMPARE(kate.result().downloadBytes, 9000000U);
-        QCOMPARE(kate.result().installedBytes, 0U);
+        QCOMPARE(kate.result().installedBytes, 27000000U);
         QCOMPARE(kate.result().texts.version, u"4:25.08.1"_s);
         QFuture<OfferDetails> gwenview = source.details(operationFor(Operation::Kind::Install, u"gwenview"_s).entry);
         QTRY_VERIFY(gwenview.isFinished());
-        QCOMPARE(gwenview.result().installedBytes, 7000000U);
+        QCOMPARE(gwenview.result().installedBytes, 21000000U);
     }
 
     void installs()
@@ -173,6 +173,26 @@ private Q_SLOTS:
         QCOMPARE(plan(source, operation.entry).essential, QStringList({u"nexus-shell"_s, u"plasma-desktop"_s}));
         // Not even with agreement.
         operation.confirmed = {u"plasma-desktop"_s, u"nexus-shell"_s};
+        QCOMPARE(run(source, operation).error, Outcome::Error::Essential);
+        QVERIFY(!m_service->log().contains(u"remove gwenview"_s));
+    }
+
+    void believesAptAboutEssentialPackages()
+    {
+        startService();
+        AptSource source;
+        QTRY_COMPARE(source.state(), SourceBackend::Ready);
+        const auto refuse = [this] {
+            m_service->edit([](MockPackages &state) {
+                state.nextSimulationError = PackageKit::Transaction::ErrorCannotRemoveSystemPackage;
+            });
+        };
+        const Operation operation = operationFor(Operation::Kind::Remove, u"gwenview"_s);
+        refuse();
+        const RemovalPlan plan = this->plan(source, operation.entry);
+        QCOMPARE(plan.outcome.error, Outcome::Error::None);
+        QCOMPARE(plan.essential, QStringList({u"gwenview"_s}));
+        refuse();
         QCOMPARE(run(source, operation).error, Outcome::Error::Essential);
         QVERIFY(!m_service->log().contains(u"remove gwenview"_s));
     }

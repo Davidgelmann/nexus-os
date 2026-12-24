@@ -54,7 +54,7 @@ Q_SIGNALS:
     void runningChanged();
     void failureChanged();
     void bell();
-    /// The program ended without an error.
+    /// The program ended without an error, or the user left the shell.
     void completed();
 
 private:
@@ -70,4 +70,6 @@ private:
     QString m_failure;
     int m_scrollbackLines = 10000;
     int m_exitCode = 0;
+    // The user sent input since the program started.
+    bool m_used = false;
 };

@@ -1,122 +1,16 @@
-#include "launchrequest.h"
-#include "terminalview.h"
-
-#include "apptest.h"
+#include "terminalwindowtest.h"
 
 #include <QClipboard>
 #include <QInputMethodEvent>
-#include <QSettings>
 #include <QSignalSpy>
 #include <QStyleHints>
 
-#include <memory>
-
-using namespace Qt::StringLiterals;
-
-namespace
-{
-
-// Draws a full page on the alternate screen, like less or vim.
-constexpr auto PagerScript = R"sh(
-printf '\033[?1049h\033[H\033[2J'
-printf '\033[1mNEXUS(1)                      User commands                      NEXUS(1)\033[0m\r\n\r\n'
-printf '\033[1mNAME\033[0m\r\n       nexus-terminal - use the command line\r\n\r\n'
-printf '\033[1mSYNOPSIS\033[0m\r\n       \033[1mnexus-terminal\033[0m [\033[4mfolder\033[0m]\r\n\r\n'
-printf '\033[1mTEXT\033[0m\r\n       '
-printf '\033[3mitalic\033[0m \033[9mstrike\033[0m \033[4:3mcurly\033[0m \033[21mdouble\033[0m \033[7mreverse\033[0m\r\n       '
-printf '日本語 한국어 e\314\201 🙂 ─┬─ ▁▂▃▄▅▆▇█ ░▒▓ https://example.org/a\r\n\r\n'
-printf '\033[1mCOLOURS\033[0m\r\n       '
-for i in 0 1 2 3 4 5 6 7; do printf '\033[3%dm text \033[0m' $i; done; printf '\r\n       '
-for i in 0 1 2 3 4 5 6 7; do printf '\033[9%dm text \033[0m' $i; done; printf '\r\n       '
-for i in 0 1 2 3 4 5 6 7; do printf '\033[4%dm fill \033[0m' $i; done; printf '\r\n       '
-for i in 0 1 2 3 4 5 6 7; do printf '\033[97;10%dm fill \033[0m' $i; done; printf '\r\n       '
-i=0; while [ $i -lt 48 ]; do printf '\033[48;2;%d;120;%dm \033[0m' $((i*5)) $((255-i*5)); i=$((i+1)); done
-printf '\r\n       '
-i=16; while [ $i -lt 64 ]; do printf '\033[48;5;%dm \033[0m' $i; i=$((i+1)); done
-printf '\033[999;1H\033[7m Manual page nexus-terminal(1) line 1 \033[0m'
-read answer
-printf '\033[?1049l'
-)sh";
-
-} // namespace
-
-/// The real window with real shells.
-class TestTerminalWindow : public QObject
+/// What a user does in the window.
+class TestTerminalWindow : public TerminalWindowTest
 {
     Q_OBJECT
 
-private:
-    std::unique_ptr<apptest::TemporaryHome> m_home;
-    std::unique_ptr<QQmlApplicationEngine> m_engine;
-    QQuickWindow *m_window = nullptr;
-
-    [[nodiscard]] QQuickItem *item(const QString &name) const { return apptest::findByName(m_window, name); }
-    [[nodiscard]] TerminalView *view() const { return qobject_cast<TerminalView *>(item(u"view"_s)); }
-    [[nodiscard]] QString text() const
-    {
-        const TerminalScreen &screen = view()->session()->screen();
-        return terminal::textOf(screen, {{screen.firstLine(), 0}, {screen.endLine(), 0}});
-    }
-    [[nodiscard]] QObject *dialog(const char *name) const
-    {
-        return m_window->findChild<QObject *>(QString::fromLatin1(name));
-    }
-    [[nodiscard]] bool isOpen(const char *name) const { return dialog(name)->property("open").toBool(); }
-    [[nodiscard]] int tabCount() const { return item(u"tabBar"_s)->property("tabCount").toInt(); }
-    [[nodiscard]] QPoint cellPoint(int column, int row) const
-    {
-        const QSizeF cell = view()->cellSize();
-        return view()->mapToScene(QPointF((column + 0.3) * cell.width(), (row + 0.5) * cell.height())).toPoint();
-    }
-    void type(const QString &command) const { view()->session()->screen().sendText(command + u'\r'); }
-    void picture(const QString &name) const
-    {
-        QTest::qWait(500);
-        QVERIFY(apptest::savePicture(m_window, QStringLiteral(SCREENSHOT_DIR), u"terminal-"_s + name));
-    }
-    static void setMode(const QString &mode)
-    {
-        QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
-                               u"/nexus-os/nexus-shell.conf"_s,
-                           QSettings::IniFormat);
-        settings.setValue("appearance/colorMode", mode);
-    }
-
-    void load(const QStringList &arguments = {})
-    {
-        LaunchRequest::instance().set({}, arguments, m_home->path());
-        m_engine = std::make_unique<QQmlApplicationEngine>();
-        m_window = apptest::loadWindow(*m_engine, "Nexus.Terminal");
-        QVERIFY(m_window != nullptr);
-        QTRY_VERIFY(view() != nullptr);
-        if (arguments.isEmpty()) {
-            QTRY_VERIFY(text().contains("@nexus"));
-        }
-    }
-
 private Q_SLOTS:
-    void initTestCase()
-    {
-        m_home = std::make_unique<apptest::TemporaryHome>();
-        qputenv("SHELL", "/bin/bash");
-        QFile profile(m_home->path() + u"/.bashrc"_s);
-        QVERIFY(profile.open(QIODevice::WriteOnly));
-        profile.write(
-            "PS1='\\[\\e]0;\\u@nexus: \\w\\a\\e[1;32m\\]\\u@nexus\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\\$ '\n"
-            "alias ls='ls --color=auto'\n");
-        profile.close();
-        QFile pager(m_home->path() + u"/page.sh"_s);
-        QVERIFY(pager.open(QIODevice::WriteOnly));
-        pager.write(PagerScript);
-    }
-
-    void cleanup()
-    {
-        m_engine.reset();
-        m_window = nullptr;
-        QFile::remove(m_home->path() + u"/config/nexus-os/NexusTerminal.conf"_s);
-    }
-
     void typeAndRead()
     {
         load();
@@ -182,7 +76,8 @@ private Q_SLOTS:
         QGuiApplication::clipboard()->setText(u"echo first\nrm -r important-folder\necho third\n"_s);
         QTest::keyClick(m_window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY(isOpen("pasteDialog"));
-        QCOMPARE(item(u"pastePreview"_s)->property("text").toString(), QGuiApplication::clipboard()->text());
+        QCOMPARE(item(u"pastePreview"_s)->property("text").toString(),
+                 "echo first\nrm -r important-folder\necho third");
         picture(u"paste"_s);
         QTest::keyClick(m_window, Qt::Key_Escape);
         QVERIFY(!isOpen("pasteDialog"));
@@ -195,6 +90,45 @@ private Q_SLOTS:
         QVERIFY(item(u"dialogCancel"_s)->hasActiveFocus());
         apptest::click(item(u"dialogConfirm"_s));
         QTRY_VERIFY(text().count("echo third") == 2);
+        QTRY_VERIFY(view()->hasActiveFocus());
+    }
+
+    // The question belongs to one tab. If that ends, the text goes nowhere.
+    void pasteStaysInItsTab()
+    {
+        load();
+        type(u"clear; cat"_s);
+        QTRY_COMPARE(view()->session()->busyProgram(), "cat");
+        QTest::keyClick(m_window, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(text().contains("@nexus:~"));
+        type(u"cat; exit"_s);
+        QTRY_COMPARE(view()->session()->busyProgram(), "cat");
+        QGuiApplication::clipboard()->setText(u"dangerous\n"_s);
+        view()->paste();
+        QVERIFY(isOpen("pasteDialog"));
+        view()->session()->screen().sendText(u"\x04"_s);
+        QTRY_COMPARE(tabCount(), 1);
+        QVERIFY(!isOpen("pasteDialog"));
+        QTRY_VERIFY(view()->hasActiveFocus());
+        QTest::qWait(50);
+        QVERIFY(!text().contains("dangerous"));
+    }
+
+    // A tab that ends behind a dialog must not take the focus away from it.
+    void tabEndsBehindDialog()
+    {
+        load();
+        QTest::keyClick(m_window, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(text().contains("@nexus:~"));
+        QTest::keyClick(m_window, Qt::Key_Comma, Qt::ControlModifier);
+        QVERIFY(isOpen("preferences"));
+        // The code of the last command is not a failure of the shell.
+        type(u"false; exit"_s);
+        QTRY_COMPARE(tabCount(), 1);
+        QVERIFY(isOpen("preferences"));
+        QVERIFY(!view()->hasActiveFocus());
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QVERIFY(!isOpen("preferences"));
         QTRY_VERIFY(view()->hasActiveFocus());
     }
 
@@ -247,6 +181,9 @@ private Q_SLOTS:
         QTRY_VERIFY(text().contains("@nexus"));
         type(u"sleep 100"_s);
         QTRY_COMPARE(view()->session()->busyProgram(), "sleep");
+        // The buttons glide over this place when a tab is added.
+        QTRY_VERIFY(item(u"newTab"_s)->mapToScene(QPointF()).x() >
+                    item(u"closeTab1"_s)->mapToScene(QPointF(item(u"closeTab1"_s)->width(), 0)).x());
         apptest::click(item(u"closeTab1"_s));
         QVERIFY(isOpen("closeDialog"));
         QVERIFY(dialog("closeDialog")->property("text").toString().contains("sleep"));
@@ -335,8 +272,16 @@ private Q_SLOTS:
             }
         }
         QCOMPARE(view()->searchText(), "Entry 25");
-        QTRY_VERIFY(!view()->atEnd());
         QVERIFY(item(u"notFound"_s) == nullptr);
+        // The newest match is "entry 259", and it is in the middle of the view.
+        const auto lineInMiddle = [this] {
+            const TerminalScreen &screen = view()->session()->screen();
+            const qreal top =
+                view()->scrollPosition() * qreal(screen.endLine() - screen.firstLine()) + qreal(screen.firstLine());
+            const qint64 line = std::lround(top + view()->rows() / 2.0);
+            return terminal::textOf(screen, {{line, 0}, {line, screen.columns()}});
+        };
+        QTRY_COMPARE(lineInMiddle(), "entry 259");
         picture(u"find"_s);
         QTest::keyClick(m_window, 'x');
         QTRY_VERIFY(item(u"notFound"_s) != nullptr);
@@ -361,11 +306,19 @@ private Q_SLOTS:
         };
         QTest::mouseClick(m_window, Qt::LeftButton, {}, cellPoint(4, 2));
         QCOMPARE(bytes(), "\x1b[<0;5;3M\x1b[<0;5;3m");
+        // Two buttons at once are two reports, and none stays pressed.
+        QTest::mousePress(m_window, Qt::LeftButton, {}, cellPoint(4, 2));
+        QTest::mousePress(m_window, Qt::RightButton, {}, cellPoint(4, 2));
+        QTest::mouseRelease(m_window, Qt::LeftButton, {}, cellPoint(4, 2));
+        QTest::mouseRelease(m_window, Qt::RightButton, {}, cellPoint(4, 2));
+        QCOMPARE(bytes().sliced(QByteArray("\x1b[<0;5;3M\x1b[<0;5;3m").size()),
+                 "\x1b[<0;5;3M\x1b[<2;5;3M\x1b[<0;5;3m\x1b[<2;5;3m");
+        const QByteArray before = bytes();
         // Shift selects text instead.
         QTest::mousePress(m_window, Qt::LeftButton, Qt::ShiftModifier, cellPoint(0, 0));
         QTest::mouseMove(m_window, cellPoint(3, 0));
         QTest::mouseRelease(m_window, Qt::LeftButton, Qt::ShiftModifier, cellPoint(3, 0));
-        QCOMPARE(bytes(), "\x1b[<0;5;3M\x1b[<0;5;3m");
+        QCOMPARE(bytes(), before);
     }
 
     void linkNeedsControl()
@@ -419,62 +372,22 @@ private Q_SLOTS:
     {
         load();
         QTRY_VERIFY(view()->hasActiveFocus());
-        QTest::qWait(100);
+        // The cursor stays where the prompt ends.
+        QTRY_VERIFY(view()->session()->screen().cursor().x() >= int(qstrlen("@nexus:~$ ")));
         const auto cursorImage = [this] {
             const QPoint cursor = view()->session()->screen().cursor();
             const QPoint place = cellPoint(cursor.x(), cursor.y());
             return m_window->grabWindow().pixelColor(place);
         };
-        const QColor first = cursorImage();
-        QTRY_VERIFY_WITH_TIMEOUT(cursorImage() != first, 2000);
+        const QColor steady = view()->accentColor();
+        QTRY_VERIFY_WITH_TIMEOUT(cursorImage() == steady, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(cursorImage() != steady, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(cursorImage() == steady, 5000);
         view()->setReducedMotion(true);
-        const QColor steady = cursorImage();
         for (int i = 0; i < 10; ++i) {
             QTest::qWait(130);
             QCOMPARE(cursorImage(), steady);
         }
-    }
-
-    void pictures_data()
-    {
-        QTest::addColumn<QString>("mode");
-        QTest::addColumn<QSize>("size");
-        QTest::newRow("light") << u"Light"_s << QSize(1080, 720);
-        QTest::newRow("dark") << u"Dark"_s << QSize(1080, 720);
-        QTest::newRow("light-narrow") << u"Light"_s << QSize(480, 720);
-        QTest::newRow("dark-narrow") << u"Dark"_s << QSize(480, 720);
-    }
-
-    void pictures()
-    {
-        QFETCH(QString, mode);
-        QFETCH(QSize, size);
-        setMode(mode);
-        load();
-        m_window->resize(size);
-        const QString name = QString::fromLatin1(QTest::currentDataTag());
-        type(u"clear; ls -l /etc | head -8; ls /etc /dev; printf '\\e[31merror:\\e[0m not found\\n'"_s);
-        QTRY_VERIFY(text().contains("not found\n"));
-        QTest::keyClick(m_window, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
-        QTRY_VERIFY(m_window->title().contains("@nexus"));
-        QTest::keyClick(m_window, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
-        QTest::qWait(300);
-        QTest::keyClick(m_window, Qt::Key_PageDown, Qt::ControlModifier);
-        picture(name + u"-ls"_s);
-        type(u"sh ~/page.sh"_s);
-        QTRY_VERIFY(view()->session()->screen().alternateScreen());
-        picture(name + u"-page"_s);
-        if (size.width() < 600) {
-            QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
-            picture(name + u"-find"_s);
-            QTest::keyClick(m_window, Qt::Key_Escape);
-            QTest::keyClick(m_window, Qt::Key_Comma, Qt::ControlModifier);
-            picture(name + u"-preferences"_s);
-        } else {
-            apptest::click(item(u"mainMenu"_s));
-            picture(name + u"-menu"_s);
-        }
-        setMode(u"System"_s);
     }
 };
 

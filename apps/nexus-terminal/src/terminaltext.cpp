@@ -58,6 +58,14 @@ LogicalLine logicalLine(const TerminalScreen &screen, qint64 number)
         const Line &line = screen.line(current);
         const int columns = line.wrapped ? std::max(int(line.cells.size()), 1) : int(line.cells.size());
         for (int column = 0; column < columns; ++column) {
+            // Nearly all cells are like this, and a search visits millions.
+            const terminal::Cell *simple =
+                std::size_t(column) < line.cells.size() ? &line.cells[std::size_t(column)] : nullptr;
+            if (simple != nullptr && simple->character != 0 && simple->character < 0x300 && simple->marks == 0) {
+                result.text += QChar(char16_t(simple->character));
+                result.positions.push_back({current, column});
+                continue;
+            }
             const QString cell = line.cellText(column);
             result.text += cell;
             result.positions.insert(result.positions.end(), std::size_t(cell.size()), {current, column});
@@ -93,11 +101,16 @@ CharacterClass classOf(QChar character)
 // "See https://example.org/a_(b)." ends with the bracket.
 qsizetype linkLength(QStringView link)
 {
+    // Counted once, because output can contain a link of thousands of brackets.
+    qsizetype round = link.count(u')') - link.count(u'(');
+    qsizetype square = link.count(u']') - link.count(u'[');
     while (!link.isEmpty()) {
         const QChar last = link.back();
-        const bool unmatched = (last == u')' && link.count(u')') > link.count(u'(')) ||
-                               (last == u']' && link.count(u']') > link.count(u'['));
-        if (!unmatched && !u".,;:!?'*"_s.contains(last)) {
+        if (last == u')' && round > 0) {
+            --round;
+        } else if (last == u']' && square > 0) {
+            --square;
+        } else if (!u".,;:!?'*"_s.contains(last)) {
             break;
         }
         link.chop(1);

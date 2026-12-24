@@ -117,6 +117,9 @@ private Q_SLOTS:
     {
         QVERIFY(writeFixture(m_home.path(), u"cache/app/data"_s, QByteArray(50000, 'x')));
         StorageMonitor storage;
+        QCOMPARE(storage.cacheFolder(), m_home.path() + "/cache"_L1);
+        // Not measured yet is not the same as unusable.
+        QVERIFY(storage.cacheUsable());
         storage.measure();
         QTRY_VERIFY(storage.cacheSize() >= 50000);
         QVERIFY(storage.cacheUsable());
@@ -136,15 +139,23 @@ private Q_SLOTS:
         KIO::Job *job = KIO::trash(QUrl::fromLocalFile(file), KIO::HideProgressInfo);
         QVERIFY2(job->exec(), qPrintable(job->errorString()));
         QVERIFY(!QFile::exists(file));
+        // Of a link only the link goes, not what it points to.
+        QVERIFY(writeFixture(m_home.path(), u"outside/keep"_s, "important"));
+        const QString link = m_home.path() + "/link"_L1;
+        QVERIFY(QFile::link(m_home.path() + "/outside"_L1, link));
+        job = KIO::trash(QUrl::fromLocalFile(link), KIO::HideProgressInfo);
+        QVERIFY2(job->exec(), qPrintable(job->errorString()));
 
         StorageMonitor storage;
         storage.measure();
-        QTRY_COMPARE_WITH_TIMEOUT(storage.trashSize(), 70000.0, 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(storage.trashSize() >= 70000, 15000);
         QSignalSpy emptied(&storage, &StorageMonitor::trashEmptied);
         storage.emptyTrash();
         QTRY_COMPARE_WITH_TIMEOUT(emptied.count(), 1, 15000);
         QTRY_COMPARE_WITH_TIMEOUT(storage.trashSize(), 0.0, 15000);
-        QVERIFY(QDir(m_home.path() + "/data/Trash/files"_L1).isEmpty());
+        const QDir files(m_home.path() + "/data/Trash/files"_L1);
+        QVERIFY(files.isEmpty(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot));
+        QVERIFY(QFile::exists(m_home.path() + "/outside/keep"_L1));
     }
 
     void listsDisks()

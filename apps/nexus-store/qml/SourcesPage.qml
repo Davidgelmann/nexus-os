@@ -29,7 +29,7 @@ NexusPage {
         MessageBanner {
             Layout.fillWidth: true
             dismissible: false
-            text: Store.flatpakReady || Store.checkingSources ? "" : qsTr("The Flatpak service is not available. Flatpak applications can not be installed or removed now.")
+            text: Store.flatpakReady || Store.checkingSources ? "" : qsTr("The Flatpak service is not available. Flatpak applications cannot be installed or removed now.")
         }
 
         SettingRow {
@@ -96,7 +96,7 @@ NexusPage {
         MessageBanner {
             Layout.fillWidth: true
             dismissible: false
-            text: Store.ubuntuReady || Store.checkingSources ? "" : qsTr("Ubuntu's package service is not available. Packages can not be installed or removed now.")
+            text: Store.ubuntuReady || Store.checkingSources ? "" : qsTr("Ubuntu's package service is not available. Packages cannot be installed or removed now.")
         }
 
         SettingRow {

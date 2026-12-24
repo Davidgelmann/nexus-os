@@ -46,6 +46,33 @@ private Q_SLOTS:
         QCOMPARE(defaults.readXdgListEntry("text/html").value(0), u"firefox.desktop"_s);
     }
 
+    void keepsOtherAssociations()
+    {
+        const QString path =
+            QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/mimeapps.list"_s;
+        QFile::remove(path);
+        {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("[Default Applications]\napplication/pdf=okular.desktop;\nimage/png=gimp.desktop;\n\n"
+                       "[Added Associations]\nx-scheme-handler/http=other.desktop;firefox.desktop;\n\n"
+                       "[Removed Associations]\ntext/plain=kate.desktop;\n");
+        }
+        DefaultApplications applications;
+        applications.load();
+        applications.setDefault(u"browser"_s, u"firefox"_s);
+        const KConfig file(u"mimeapps.list"_s, KConfig::NoGlobals);
+        const auto entry = [&](const QString &group, const char *type) {
+            return file.group(group).readXdgListEntry(type);
+        };
+        QCOMPARE(entry(u"Default Applications"_s, "application/pdf"), QStringList{u"okular.desktop"_s});
+        QCOMPARE(entry(u"Default Applications"_s, "image/png"), QStringList{u"gimp.desktop"_s});
+        QCOMPARE(entry(u"Default Applications"_s, "x-scheme-handler/http"), QStringList{u"firefox.desktop"_s});
+        QCOMPARE(entry(u"Added Associations"_s, "x-scheme-handler/http"),
+                 (QStringList{u"firefox.desktop"_s, u"other.desktop"_s}));
+        QCOMPARE(entry(u"Removed Associations"_s, "text/plain"), QStringList{u"kate.desktop"_s});
+    }
+
     void changesTheTerminal()
     {
         DefaultApplications applications;

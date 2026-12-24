@@ -150,6 +150,10 @@ private Q_SLOTS:
         answer(u"job7"_s);
         QCOMPARE(m_calls.last().method, u"CancelJob"_s);
         QCOMPARE(m_calls.last().arguments, QVariantList({u"job7"_s}));
+        // Late progress must not offer to cancel once more.
+        QSignalSpy progress(m_source.get(), &SourceBackend::progress);
+        m_source->receive(u"JobProgress"_s, {u"job7"_s, 0.5, u"downloading"_s});
+        QCOMPARE(progress.size(), 0);
         m_source->receive(u"JobFinished"_s, {u"job7"_s, false, u"x.Error.Cancelled"_s, QString()});
         QCOMPARE(m_outcomes.first().second.error, Outcome::Error::Cancelled);
     }
@@ -180,6 +184,25 @@ private Q_SLOTS:
         m_source->reply(m_calls.last().number, {}, u"NotFound"_s, {});
         QCOMPARE(m_calls.last().arguments, QVariantList({u"org.kde.kate.desktop"_s}));
         m_source->reply(m_calls.last().number, {}, u"NotFound"_s, {});
+        QCOMPARE(m_outcomes.first().second.error, Outcome::Error::NotFound);
+    }
+
+    void installsNothingElse_data()
+    {
+        QTest::addColumn<QString>("ref");
+        QTest::newRow("other application") << u"app/org.example.Other/x86_64/stable"_s;
+        QTest::newRow("runtime") << u"runtime/org.kde.kate/x86_64/stable"_s;
+        QTest::newRow("longer") << u"app/org.kde.kate.Plugin/x86_64/stable"_s;
+    }
+
+    void installsNothingElse()
+    {
+        QFETCH(const QString, ref);
+        m_source->start(1, operationFor(Operation::Kind::Install));
+        QVariantMap map = details();
+        map.insert(u"ref"_s, ref);
+        answer(map);
+        QCOMPARE(m_calls.size(), 1);
         QCOMPARE(m_outcomes.first().second.error, Outcome::Error::NotFound);
     }
 

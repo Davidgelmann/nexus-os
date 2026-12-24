@@ -8,7 +8,9 @@ import Nexus.UI
 NexusSlider {
     id: root
 
-    required property ServiceClient service
+    // Tells when a change was refused. Without it the value comes back shortly
+    // after the person is done.
+    property ServiceClient service: null
     property real serviceValue: 0
 
     readonly property bool held: pressed || settling.running

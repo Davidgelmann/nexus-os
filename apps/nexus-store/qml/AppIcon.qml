@@ -1,7 +1,7 @@
 import QtQuick
 
 // Icon of an application, by theme name or absolute path. The provider comes
-// from Nexus.ShellKit, whose NexusIcon can not be loaded with Qt 6.10.
+// from Nexus.ShellKit, whose NexusIcon cannot be loaded with Qt 6.10.
 Image {
     property string name
     property int size: 24

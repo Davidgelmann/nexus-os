@@ -11,10 +11,9 @@ QtObject {
         values: root.updatesService.values
         recoveryReady: root.recoveryService.ready
         recoveryValues: root.recoveryService.values
-        snapshotFirst: root.options.snapshotFirst
         automaticCheck: root.options.automaticCheck
 
-        onCallRequested: (service, method, args, token) => root.forward(root.system, service, method, args, token)
+        onCallRequested: (method, args, token) => root.forward(root.system, root.updatesService, method, args, token)
         // One check covers everything the page shows.
         onCheckStarted: root.apps.refresh()
     }
@@ -23,7 +22,7 @@ QtObject {
         ready: root.flatpakService.ready
         values: root.flatpakService.values
 
-        onCallRequested: (service, method, args, token) => root.forward(root.apps, service, method, args, token)
+        onCallRequested: (method, args, token) => root.forward(root.apps, root.flatpakService, method, args, token)
     }
 
     readonly property UpdateOptions options: UpdateOptions {}
@@ -31,6 +30,9 @@ QtObject {
     readonly property bool canRestart: powerService.ready && (powerService.values.Actions ?? []).includes("reboot")
     readonly property string unsupportedReason: recoveryService.ready ? recoveryService.values.UnsupportedReason ?? "" : ""
     property string restartError
+    // The service was asked and may be waiting for the user's password.
+    property bool restoring: false
+    property string restoreError
 
     readonly property NexusService updatesService: NexusService {
         service: "Updates"
@@ -49,9 +51,35 @@ QtObject {
         service: "Power"
     }
 
-    function forward(state: var, service: string, method: string, args: var, token: int): void {
-        const target = service === "Recovery" ? recoveryService : service === "Flatpak" ? flatpakService : updatesService;
-        target.call(method, args, (error, result) => state.reply(token, result, error ? error.name : "", error ? error.message : ""));
+    function forward(state: var, service: NexusService, method: string, args: var, token: int): void {
+        service.call(method, args, (error, result) => state.reply(token, result, error ? error.name : "", error ? error.message : ""));
+    }
+
+    // Makes the snapshot that runs now the system that starts from now on.
+    function keepBootedSnapshot(): void {
+        const id = system.bootedSnapshot;
+        if (restoring || id.length === 0)
+            return;
+        restoring = true;
+        restoreError = "";
+        recoveryService.call("RestoreSnapshot", [id], error => {
+            root.restoring = false;
+            if (error)
+                root.restoreError = root.restoreAdvice(error.name, error.message);
+        });
+    }
+
+    function restoreAdvice(name: string, message: string): string {
+        switch (name) {
+        case "NotAuthorized":
+            return qsTr("Permission was not given, so nothing was restored.");
+        case "Busy":
+            return qsTr("Another restore already waits for the restart.");
+        case "NotFound":
+            return qsTr("This snapshot no longer exists, so it can't be restored. Restart to go back to the normal system.");
+        default:
+            return message.length > 0 ? qsTr("The state could not be restored. Try again. Details: %1").arg(message) : qsTr("The state could not be restored. Try again.");
+        }
     }
 
     function restart(): void {

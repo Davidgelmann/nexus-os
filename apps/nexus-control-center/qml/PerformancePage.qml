@@ -213,7 +213,8 @@ NexusPage {
                 }
 
                 NexusSymbol {
-                    visible: sensor.hot
+                    // Keeps its place, so all graphs have the same width.
+                    opacity: sensor.hot ? 1 : 0
                     name: "dialog-warning-symbolic"
                     color: Theme.colors.danger
                 }

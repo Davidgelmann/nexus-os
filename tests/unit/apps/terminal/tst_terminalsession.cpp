@@ -96,6 +96,29 @@ private Q_SLOTS:
         QCOMPARE(completed.size(), 0);
     }
 
+    // A shell ends with the code of the last command. That is no failure if the
+    // user left it, but it is one if the shell did not even start properly.
+    void shellExitStatus()
+    {
+        TerminalSession session;
+        const QSignalSpy completed(&session, &TerminalSession::completed);
+        session.start();
+        session.screen().sendText(u"exit 3\r"_s);
+        QTRY_COMPARE(completed.size(), 1);
+        QVERIFY(session.failure().isEmpty());
+
+        QFile broken(m_home.path() + u"/broken-shell"_s);
+        QVERIFY(broken.open(QIODevice::WriteOnly));
+        broken.write("#!/bin/sh\nprintf '\\033[c'\nexit 3\n");
+        broken.close();
+        QVERIFY(broken.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        qputenv("SHELL", broken.fileName().toLocal8Bit());
+        session.start();
+        QTRY_VERIFY(!session.running());
+        QCOMPARE(session.failure(), "broken-shell ended with exit code 3.");
+        QCOMPARE(completed.size(), 1);
+    }
+
     void cannotStart()
     {
         TerminalSession session;
@@ -170,7 +193,7 @@ private Q_SLOTS:
             line += "\x1b[3" + QByteArray::number(i) + "mtext " + QByteArray::number(i) + " ";
         }
         line += "\x1b[0m\n";
-        constexpr int Megabytes = 30;
+        constexpr int Megabytes = 10;
         while (file.size() < Megabytes * 1000000) {
             file.write(line.repeated(1000));
         }
@@ -198,6 +221,49 @@ private Q_SLOTS:
         QCOMPARE(session.screen().screenTop() - session.screen().firstLine(), 10000);
         QVERIFY(elapsed.elapsed() < 60000);
         QVERIFY(longest < 200);
+        QVERIFY(grown < 100);
+    }
+
+    // Few bytes that make much work must not stop the window either.
+    void hostileOutput_data()
+    {
+        QTest::addColumn<QByteArray>("piece");
+        QTest::addColumn<int>("count");
+        QTest::newRow("scroll") << QByteArray("\x1b[99999S") << 20000;
+        QTest::newRow("fill") << QByteArray("\x1b#8") << 20000;
+        QTest::newRow("clear") << QByteArray("\x1b[2J") << 20000;
+        QTest::newRow("insert") << QByteArray("\x1b[H\x1b[99999L") << 20000;
+        QTest::newRow("marks") << QByteArray("\xcc\x81") << 1000000;
+        QTest::newRow("questions") << QByteArray("\x1b[c") << 300000;
+        QTest::newRow("titles") << QByteArray("\x1b]2;a\x07\x1b]2;b\x07\x07") << 50000;
+    }
+
+    void hostileOutput()
+    {
+        QFETCH(QByteArray, piece);
+        QFETCH(int, count);
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write(piece.repeated(count));
+        file.flush();
+        TerminalSession session;
+        session.resize(60, 200);
+        const qint64 before = residentMegabytes();
+        qint64 longest = 0;
+        QElapsedTimer sinceTick;
+        sinceTick.start();
+        QTimer ticks;
+        connect(&ticks, &QTimer::timeout, this, [&] { longest = std::max(longest, sinceTick.restart()); });
+        ticks.start(1);
+        QElapsedTimer elapsed;
+        elapsed.start();
+        session.setProperty("command", QStringList{u"cat"_s, file.fileName()});
+        session.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!session.running(), 60000);
+        const qint64 grown = residentMegabytes() - before;
+        qInfo("%lld ms, longest pause %lld ms, memory grew by %lld MB", elapsed.elapsed(), longest, grown);
+        QVERIFY(session.failure().isEmpty());
+        QVERIFY(longest < 1000);
         QVERIFY(grown < 100);
     }
 

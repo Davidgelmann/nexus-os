@@ -7,6 +7,9 @@
 #include "placesmodel.h"
 #include "thumbnailer.h"
 
+#include <Solid/Device>
+#include <Solid/StorageAccess>
+
 #include <QAbstractItemModelTester>
 #include <QElapsedTimer>
 #include <QMimeData>
@@ -26,11 +29,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QVERIFY(m_home.path().startsWith(QDir::tempPath()));
-        // Solid reads made up drives from this file instead of asking udisks.
-        const QString drives = m_home.path() + "/drives.xml"_L1;
-        QVERIFY(QDir(m_home.path()).mkpath(u"stick/photos"_s));
-        write(drives, FakeDrives.arg(m_home.path() + "/stick"_L1).toUtf8());
-        qputenv("SOLID_FAKEHW", drives.toUtf8());
+        makeDrives(m_home.path());
     }
 
     void sortsAndKeepsSelection()
@@ -63,6 +62,22 @@ private Q_SLOTS:
         // A removed file leaves the selection too.
         QVERIFY(QFile::remove(folder.filePath(u"b9"_s)));
         QTRY_COMPARE(model.selectedCount(), 1);
+    }
+
+    /// KIO compares the time of a folder in whole seconds, and does not see the
+    /// second of two changes within one.
+    void noticesQuickChanges()
+    {
+        const QTemporaryDir folder;
+        FolderModel model;
+        model.setUrl(url(folder.path()));
+        QTRY_VERIFY(!model.loading());
+        for (int round = 0; round < 3; ++round) {
+            write(folder.filePath(u"brief"_s), "x");
+            QTRY_COMPARE(list(model), QStringList{u"brief"_s});
+            QVERIFY(QFile::remove(folder.filePath(u"brief"_s)));
+            QTRY_COMPARE(model.count(), 0);
+        }
     }
 
     void reportsMissingFolder()
@@ -155,20 +170,40 @@ private Q_SLOTS:
         QVERIFY(stick > 0);
         QVERIFY(places.data(places.index(stick), PlacesModel::FirstDriveRole).toBool());
         QVERIFY(places.data(places.index(stick), PlacesModel::MountedRole).toBool());
-        QCOMPARE(places.rowForUrl(url(m_home.path() + "/stick/photos"_L1)), stick);
+        QCOMPARE(places.rowForUrl(url(stickPath() + "/photos"_L1)), stick);
         QCOMPARE(places.rowForUrl(url(m_home.path() + "/other"_L1)), 0);
         QCOMPARE(places.rowForUrl(QUrl(u"trash:/0-x"_s)), stick - 1);
 
         const QSignalSpy left(&places, &PlacesModel::aboutToEject);
         const QSignalSpy ejected(&places, &PlacesModel::ejected);
         const QSignalSpy opened(&places, &PlacesModel::opened);
+        const auto is = [&places, stick](int role) { return places.data(places.index(stick), role).toBool(); };
+        // The made up drive changes its state, but does not report the end of
+        // the work as a real one does.
+        const Solid::Device device(u"/org/kde/solid/fakehw/volume"_s);
+        auto *access = const_cast<Solid::StorageAccess *>(device.as<Solid::StorageAccess>());
+        QVERIFY(access != nullptr);
         places.eject(stick);
         QCOMPARE(left.count(), 1);
-        QTRY_COMPARE(ejected.count(), 1);
-        QVERIFY(!places.data(places.index(stick), PlacesModel::MountedRole).toBool());
+        QVERIFY(is(PlacesModel::BusyRole));
+        QCOMPARE(ejected.count(), 0);
+        Q_EMIT access->teardownDone(Solid::NoError, {}, device.udi());
+        QCOMPARE(ejected.count(), 1);
+        QVERIFY(!is(PlacesModel::BusyRole));
+        QVERIFY(!is(PlacesModel::MountedRole));
+
         places.open(stick);
-        QTRY_COMPARE(opened.count(), 1);
-        QCOMPARE(opened.constFirst().constFirst().toUrl(), url(m_home.path() + "/stick"_L1));
+        QVERIFY(is(PlacesModel::BusyRole));
+        QCOMPARE(opened.count(), 0);
+        Q_EMIT access->setupDone(Solid::NoError, {}, device.udi());
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(opened.constFirst().constFirst().toUrl(), url(stickPath()));
+
+        const QSignalSpy failed(&places, &PlacesModel::failed);
+        places.eject(stick);
+        Q_EMIT access->teardownDone(Solid::DeviceBusy, {}, device.udi());
+        QCOMPARE(failed.count(), 1);
+        QCOMPARE(ejected.count(), 1);
     }
 
     void leavesOutSystemMounts()
@@ -221,24 +256,6 @@ private:
         }
         return names;
     }
-
-    inline static const QString FakeDrives = uR"(<machine>
-<device udi="/org/kde/solid/fakehw/computer"><property key="name">Computer</property></device>
-<device udi="/org/kde/solid/fakehw/disk">
-<property key="name">Stick</property>
-<property key="interfaces">StorageDrive,Block</property>
-<property key="isRemovable">true</property><property key="isHotpluggable">true</property>
-<property key="parent">/org/kde/solid/fakehw/computer</property>
-</device>
-<device udi="/org/kde/solid/fakehw/volume">
-<property key="name">STICK</property>
-<property key="interfaces">Block,StorageVolume,StorageAccess</property>
-<property key="isIgnored">false</property><property key="isMounted">true</property>
-<property key="mountPoint">%1</property>
-<property key="usage">filesystem</property><property key="fsType">vfat</property>
-<property key="parent">/org/kde/solid/fakehw/disk</property>
-</device>
-</machine>)"_s;
 
     const apptest::TemporaryHome m_home;
     const PrivateBus m_bus;

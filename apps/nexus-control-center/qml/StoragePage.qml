@@ -57,6 +57,8 @@ NexusPage {
         if (visible) {
             storage.readDisks();
             storage.measure();
+        } else {
+            message = "";
         }
     }
 
@@ -233,7 +235,7 @@ NexusPage {
 
         objectName: "cacheDialog"
         title: qsTr("Empty the cache?")
-        text: qsTr("Apps make these files again when they need them, so some may start slower next time. Close open apps first.")
+        text: qsTr("Apps make these files again when they need them, so some may start slower next time. Close open apps first.\n\nEverything in this folder is deleted: %1").arg(root.storage.cacheFolder)
         confirmText: qsTr("Empty")
         destructive: true
         onAccepted: root.storage.emptyCache()

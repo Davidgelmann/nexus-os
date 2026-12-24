@@ -12,7 +12,6 @@ namespace
 Q_LOGGING_CATEGORY(log, "nexus.updatecenter.options")
 
 constexpr auto AutomaticCheck = "AutomaticCheck"_L1;
-constexpr auto SnapshotFirst = "SnapshotFirst"_L1;
 constexpr auto SeenFailure = "SeenFailure"_L1;
 
 } // namespace
@@ -24,7 +23,6 @@ UpdateOptions::UpdateOptions(QObject *parent)
 {
     const QSettings settings(m_path, QSettings::IniFormat);
     m_automaticCheck = settings.value(AutomaticCheck, true).toBool();
-    m_snapshotFirst = settings.value(SnapshotFirst, true).toBool();
     m_seenFailure = settings.value(SeenFailure, 0).toLongLong();
 }
 
@@ -44,14 +42,6 @@ void UpdateOptions::setAutomaticCheck(bool enabled)
     if (m_automaticCheck != enabled) {
         m_automaticCheck = enabled;
         store(AutomaticCheck, enabled);
-    }
-}
-
-void UpdateOptions::setSnapshotFirst(bool enabled)
-{
-    if (m_snapshotFirst != enabled) {
-        m_snapshotFirst = enabled;
-        store(SnapshotFirst, enabled);
     }
 }
 

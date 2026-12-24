@@ -91,4 +91,15 @@ inline bool savePicture(QQuickWindow *window, const QString &name)
     return apptest::savePicture(window, QStringLiteral(SCREENSHOT_DIR), QStringLiteral("welcome-") + name);
 }
 
+/// Every application that a step links to.
+inline QStringList linkedApplications()
+{
+    return {QStringLiteral("io.github.davidgelmann.NexusControlCenter"),
+            QStringLiteral("io.github.davidgelmann.NexusTerminal"),
+            QStringLiteral("io.github.davidgelmann.NexusSettings"),
+            QStringLiteral("io.github.davidgelmann.NexusUpdateCenter"),
+            QStringLiteral("io.github.davidgelmann.NexusFiles"),
+            QStringLiteral("io.github.davidgelmann.NexusStore")};
+}
+
 } // namespace welcometest

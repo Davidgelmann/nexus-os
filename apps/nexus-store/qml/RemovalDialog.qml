@@ -19,7 +19,7 @@ NexusDialog {
         if (details.planning)
             return qsTr("Checking what else would be removed.");
         if (details.essential.length > 0)
-            return qsTr("This can not be removed, because these parts of the system would go with it:");
+            return qsTr("This cannot be removed, because these parts of the system would go with it:");
         if (details.planError.length > 0)
             return details.planError;
         if (details.alsoRemoved.length > 0)

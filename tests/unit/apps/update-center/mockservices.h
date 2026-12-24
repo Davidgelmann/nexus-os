@@ -31,11 +31,10 @@ public:
     /// The answer to a method. Without one, it returns nothing.
     void answer(const QString &method, const QVariant &result);
     void refuse(const QString &method, const QString &error, const QString &message = {});
+    /// Ends a refusal of a method that returns nothing.
+    void accept(const QString &method);
     /// Runs before the reply, for signals that come first.
     void beforeReply(const QString &method, const std::function<void()> &action);
-    /// Keeps the reply back until release().
-    void hold(const QString &method);
-    void release(const QString &method);
     [[nodiscard]] QStringList calls() const;
 
     [[nodiscard]] QString introspect(const QString &path) const override;
@@ -55,6 +54,5 @@ private:
     QHash<QString, QVariant> m_answers;
     QHash<QString, std::pair<QString, QString>> m_errors;
     QHash<QString, std::function<void()>> m_before;
-    QHash<QString, QDBusMessage> m_held;
     std::unique_ptr<QThread> m_thread;
 };

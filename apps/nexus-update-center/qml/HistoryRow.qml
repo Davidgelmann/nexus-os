@@ -84,7 +84,7 @@ FocusScope {
             Layout.fillWidth: true
             focus: true
             expanded: root.expanded
-            symbol: root.failed ? "mail-mark-important-symbolic" : root.counts.removed > 0 && root.counts.updated + root.counts.installed === 0 ? "edit-delete-symbolic" : root.counts.updated > 0 ? "system-software-update-symbolic" : "package-symbolic"
+            symbol: root.failed ? "messagebox_warning-symbolic" : root.counts.removed > 0 && root.counts.updated + root.counts.installed === 0 ? "edit-delete-symbolic" : root.counts.updated > 0 ? "system-software-update-symbolic" : "package-symbolic"
             symbolColor: root.failed ? Theme.colors.danger : Theme.colors.accent
             text: root.summary
             subtitle: [root.time, root.error.length > 0 ? qsTr("Ended with an error") : root.completed ? "" : qsTr("No end recorded"), root.source].filter(text => text.length > 0).join(" · ")

@@ -31,7 +31,7 @@ class ServiceState : public QObject
     Q_PROPERTY(bool cancellable READ cancellable NOTIFY changed)
     Q_PROPERTY(bool cancelling READ cancelling NOTIFY changed)
 
-    /// What failed last, or empty: a job kind, or "snapshot".
+    /// What failed last, or empty. A job kind.
     Q_PROPERTY(QString failedAction READ failedAction NOTIFY changed)
     Q_PROPERTY(QString failureName READ failureName NOTIFY changed)
     Q_PROPERTY(QString failureMessage READ failureMessage NOTIFY changed)
@@ -73,14 +73,14 @@ public:
 
 Q_SIGNALS:
     void changed();
-    void callRequested(const QString &service, const QString &method, const QVariantList &arguments, int token);
+    void callRequested(const QString &method, const QVariantList &arguments, int token);
     void jobSucceeded(const QString &kind);
 
 protected:
     using Callback = std::function<void(const QVariant &result, const QString &errorName, const QString &message)>;
 
-    ServiceState(QString service, QObject *parent);
-    void call(const QString &service, const QString &method, const QVariantList &arguments, Callback callback);
+    explicit ServiceState(QObject *parent);
+    void call(const QString &method, const QVariantList &arguments, const Callback &callback);
     /// Calls a method that returns a job.
     void startJob(const QString &kind, const QString &method, const QVariantList &arguments = {});
     void fail(const JobResult &failure);
@@ -89,6 +89,8 @@ protected:
     [[nodiscard]] virtual QString normalKind(const QString &kind) const = 0;
     /// Called after the values changed, before `changed`.
     virtual void valuesUpdated() {}
+    /// Called for the end of every job, also one that could not start.
+    virtual void jobEnded(const QString & /*kind*/, bool /*success*/) {}
     [[nodiscard]] const JobTracker &jobs() const { return m_jobs; }
     /// Kind of the running job after normalKind(), or empty.
     [[nodiscard]] QString jobKind() const;
@@ -97,7 +99,6 @@ private:
     void sync();
     void onFinished(const JobResult &result);
 
-    QString m_service;
     bool m_ready = false;
     QVariantMap m_values;
     JobTracker m_jobs;

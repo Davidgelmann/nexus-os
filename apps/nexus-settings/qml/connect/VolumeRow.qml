@@ -1,14 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 import Nexus.UI
-import Nexus.System
 import Nexus.Settings
 
 // Mute button, volume slider and the volume in percent.
 RowLayout {
     id: root
 
-    required property NexusService service
+    required property ServiceClient service
     // What the volume belongs to, for screen readers.
     property string subject
     property real volume: 0

@@ -21,6 +21,9 @@ class ApplicationDetails : public QObject
     Q_PROPERTY(QString iconName READ iconName NOTIFY changed)
     Q_PROPERTY(QString developer READ developer NOTIFY changed)
     Q_PROPERTY(QString homepage READ homepage NOTIFY changed)
+    /// The server alone, so nobody has to read an address to find it.
+    Q_PROPERTY(QString homepageHost READ homepageHost NOTIFY changed)
+    Q_PROPERTY(QString screenshotHost READ screenshotHost NOTIFY changed)
     Q_PROPERTY(QString license READ license NOTIFY changed)
     Q_PROPERTY(QString version READ version NOTIFY changed)
     /// 0 while unknown.
@@ -65,6 +68,8 @@ public:
     [[nodiscard]] QString iconName() const { return m_entry.icon; }
     [[nodiscard]] QString developer() const { return m_texts.developer; }
     [[nodiscard]] QString homepage() const;
+    [[nodiscard]] QString homepageHost() const;
+    [[nodiscard]] QString screenshotHost() const;
     [[nodiscard]] QString license() const;
     [[nodiscard]] QString version() const;
     [[nodiscard]] qint64 downloadBytes() const { return qint64(m_details.downloadBytes); }

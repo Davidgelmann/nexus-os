@@ -202,6 +202,46 @@ private Q_SLOTS:
         QVERIFY(!settings.confirming());
     }
 
+    void goesBackAfterADisplayWasUnplugged()
+    {
+        DisplayConfig config = FakeDisplays::two();
+        config[0].enabled = false;
+        config[0].primary = false;
+        config[1].primary = true;
+        config[1].position = {0, 0};
+        auto *backend = new FakeDisplays(config);
+        DisplaySettings settings(backend);
+        const QSignalSpy failed(&settings, &DisplaySettings::failed);
+        const QSignalSpy reverted(&settings, &DisplaySettings::reverted);
+        settings.load();
+        settings.setScale(2, 2);
+        settings.apply();
+        QVERIFY(settings.confirming());
+        // Only the display that was off is left.
+        backend->config.removeLast();
+        Q_EMIT backend->changed();
+        QVERIFY(settings.confirming());
+        settings.revert();
+        QCOMPARE(reverted.count(), 1);
+        QCOMPARE(failed.count(), 0);
+        QCOMPARE(backend->config.size(), 1);
+        QCOMPARE(backend->config.at(0).id, 1);
+        QVERIFY(backend->config.at(0).enabled);
+        QVERIFY(!settings.modified());
+    }
+
+    void aCopyDoesNotStayWithoutItsSource()
+    {
+        DisplayConfig config = FakeDisplays::two();
+        config[1].mirrorOf = 1;
+        DisplaySettings settings(new FakeDisplays(config));
+        settings.load();
+        settings.setEnabled(1, false);
+        QCOMPARE(settings.config().at(1).mirrorOf, 0);
+        QVERIFY(settings.config().at(1).primary);
+        QCOMPARE(placeOf(settings.config(), 2).topLeft(), QPoint(0, 0));
+    }
+
     void reportsARefusedChange()
     {
         auto *backend = new FakeDisplays(FakeDisplays::two());

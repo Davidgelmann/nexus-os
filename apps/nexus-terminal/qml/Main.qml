@@ -15,10 +15,14 @@ AppWindow {
     property int nextId: 0
     // Page of each tab by its id. The object is replaced to update bindings.
     property var pages: ({})
-    // Tabs to close or text to paste once the question is answered.
+    // Tab to close, and text and tab to paste it into, once the question is
+    // answered.
     property int askedTab: -1
+    property int askedPasteTab: -1
     property string askedText
     property bool closeConfirmed: false
+    // The current tab ended behind a dialog, so its focus is gone.
+    property bool focusPending: false
 
     readonly property TerminalPage currentPage: tabs.count > 0 ? pages[tabs.get(Math.min(currentTab, tabs.count - 1)).tabId] ?? null : null
     readonly property int fontSize: Math.max(TerminalSettings.minimumFontSize, Math.min(TerminalSettings.maximumFontSize, TerminalSettings.fontSize + zoom))
@@ -77,6 +81,11 @@ AppWindow {
             close();
             return;
         }
+        // The question has no meaning any more. The text must not go to another tab.
+        if (askedTab === tabId)
+            closeDialog.close();
+        if (askedPasteTab === tabId)
+            pasteDialog.close();
         const page = pages[tabId];
         const changed = Object.assign({}, pages);
         delete changed[tabId];
@@ -86,8 +95,10 @@ AppWindow {
         currentTab = next;
         pages = changed;
         page.destroy();
-        if (wasCurrent)
+        if (wasCurrent) {
+            focusPending = modal;
             focusTerminal();
+        }
     }
 
     function selectTab(index: int): void {
@@ -143,6 +154,13 @@ AppWindow {
         }
     }
 
+    onModalChanged: {
+        if (!modal && focusPending) {
+            focusPending = false;
+            Qt.callLater(focusTerminal);
+        }
+    }
+
     title: currentPage?.title ?? qsTr("Terminal")
 
     onClosing: close => {
@@ -178,11 +196,13 @@ AppWindow {
             objectName: "page" + tabId
             anchors.fill: parent
             current: root.currentPage === page
+            takesFocus: !root.modal
             fontSize: root.fontSize
             onCompleted: root.closeTab(tabId)
             onCloseRequested: root.requestClose(root.indexOf(tabId))
             onPasteNeedsConfirmation: text => {
                 root.askedText = text;
+                root.askedPasteTab = page.tabId;
                 pasteDialog.show();
             }
             onContextMenuRequested: (x, y) => {
@@ -374,7 +394,7 @@ AppWindow {
         text: qsTr("Each line may run as a command at once. Paste only text that you trust.")
         confirmText: qsTr("Paste")
         preferredWidth: 520
-        onAccepted: root.currentPage?.view.pasteText(root.askedText, true)
+        onAccepted: root.pages[root.askedPasteTab]?.view.pasteText(root.askedText, true)
 
         Rectangle {
             Layout.fillWidth: true
@@ -392,7 +412,8 @@ AppWindow {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: Theme.spaceSm
-                text: root.askedText.slice(0, 2000)
+                // A line break at the end would look like an empty line.
+                text: root.askedText.slice(0, 2000).replace(/\s+$/, "")
                 font.family: TerminalSettings.fontFamily
                 font.pixelSize: 13
                 color: Theme.colors.textPrimary

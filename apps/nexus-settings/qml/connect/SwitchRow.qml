@@ -1,14 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 import Nexus.UI
-import Nexus.System
 import Nexus.Settings
 
 // Switch over the full width with an optional explanation below its text.
 ColumnLayout {
     id: root
 
-    required property NexusService service
+    required property ServiceClient service
     property bool serviceValue: false
     property string text
     property string description

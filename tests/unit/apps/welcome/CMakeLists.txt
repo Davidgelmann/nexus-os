@@ -1,5 +1,6 @@
 nexus_add_app_test(tst_welcomesetup welcome)
 nexus_add_app_test(tst_welcomewindow welcome)
+nexus_add_app_test(tst_welcomepictures welcome)
 nexus_add_app_test(tst_welcomeservices welcome)
 
 # Runs the real program the way the autostart entry does.

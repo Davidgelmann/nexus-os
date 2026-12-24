@@ -184,7 +184,7 @@ void JobTracker::finish(const QString &id, bool success, const QString &error, c
     Q_EMIT changed();
 }
 
-void JobTracker::complete(const QString &id, JobResult result)
+void JobTracker::complete(const QString &id, const JobResult &result)
 {
     m_jobs.removeIf([&](const Entry &entry) { return entry.job.id == id; });
     m_ended.append(id);

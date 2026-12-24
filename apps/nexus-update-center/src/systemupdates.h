@@ -22,12 +22,19 @@ class SystemUpdates : public ServiceState
     Q_PROPERTY(bool recoveryReady READ recoveryReady WRITE setRecoveryReady NOTIFY changed)
     Q_PROPERTY(QVariantMap recoveryValues READ recoveryValues WRITE setRecoveryValues NOTIFY changed)
     Q_PROPERTY(bool recoverySupported READ recoverySupported NOTIFY changed)
-    /// A restore at the next restart would remove what is installed now.
+    /// The next restart goes back to a snapshot.
     Q_PROPERTY(bool restorePending READ restorePending NOTIFY changed)
+    /// Snapshot that runs instead of the installed system because the person
+    /// chose it in the boot menu, or empty.
+    Q_PROPERTY(QString bootedSnapshot READ bootedSnapshot NOTIFY changed)
+    /// Unix time of that snapshot, 0: unknown.
+    Q_PROPERTY(qint64 bootedSnapshotTime READ bootedSnapshotTime NOTIFY changed)
+    /// What is installed now would be gone after the next restart, and the
+    /// Recovery service makes APT refuse it.
+    Q_PROPERTY(bool installBlocked READ installBlocked NOTIFY changed)
     /// Unix time of the newest snapshot, 0: none.
     Q_PROPERTY(qint64 newestSnapshot READ newestSnapshot NOTIFY changed)
 
-    Q_PROPERTY(bool snapshotFirst READ snapshotFirst WRITE setSnapshotFirst NOTIFY changed)
     /// Check once if the last check is older than a day.
     Q_PROPERTY(bool automaticCheck READ automaticCheck WRITE setAutomaticCheck NOTIFY changed)
 
@@ -39,9 +46,9 @@ public:
         NotChecked,
         Checking,
         UpToDate,
+        /// No updates are known, but the last check failed or is long ago.
+        Outdated,
         Available,
-        /// Creating the snapshot before an installation.
-        Snapshot,
         /// The service was asked and may be waiting for the user's password.
         Starting,
         Downloading,
@@ -58,7 +65,6 @@ public:
     explicit SystemUpdates(QObject *parent = nullptr);
 
     [[nodiscard]] Phase phase() const;
-    [[nodiscard]] bool busy() const override { return m_creatingSnapshot || ServiceState::busy(); }
     [[nodiscard]] int count() const { return m_count; }
     [[nodiscard]] int securityCount() const { return m_securityCount; }
     [[nodiscard]] QVariantList groups() const { return m_groups; }
@@ -71,10 +77,11 @@ public:
     void setRecoveryValues(const QVariantMap &values);
     [[nodiscard]] bool recoverySupported() const;
     [[nodiscard]] bool restorePending() const;
+    [[nodiscard]] QString bootedSnapshot() const;
+    [[nodiscard]] qint64 bootedSnapshotTime() const;
+    [[nodiscard]] bool installBlocked() const { return restorePending() || !bootedSnapshot().isEmpty(); }
     [[nodiscard]] qint64 newestSnapshot() const;
 
-    [[nodiscard]] bool snapshotFirst() const { return m_snapshotFirst; }
-    void setSnapshotFirst(bool enabled);
     [[nodiscard]] bool automaticCheck() const { return m_automaticCheck; }
     void setAutomaticCheck(bool enabled);
 
@@ -85,8 +92,6 @@ public:
     Q_INVOKABLE void cancelOffline();
     /// Does what failed again.
     Q_INVOKABLE void retry();
-    /// After a snapshot failed.
-    Q_INVOKABLE void continueWithoutSnapshot();
 
 Q_SIGNALS:
     void updatesChanged();
@@ -95,11 +100,11 @@ Q_SIGNALS:
 protected:
     [[nodiscard]] QString normalKind(const QString &kind) const override;
     void valuesUpdated() override;
+    void jobEnded(const QString &kind, bool success) override;
 
 private:
-    [[nodiscard]] bool needsSnapshot() const;
+    [[nodiscard]] bool checkIsCurrent() const;
     void install(const QString &kind);
-    void startInstallation();
     void checkAutomatically();
 
     QVariantList m_updates;
@@ -108,11 +113,9 @@ private:
     int m_securityCount = 0;
     bool m_recoveryReady = false;
     QVariantMap m_recoveryValues;
-    bool m_snapshotFirst = true;
     bool m_automaticCheck = false;
     bool m_automaticCheckDone = false;
-    bool m_creatingSnapshot = false;
-    /// "prepare" or "install", for the time a snapshot takes and for retry().
-    QString m_wanted;
+    /// The last check that this program saw did not succeed.
+    bool m_checkFailed = false;
     QTimer m_automaticCheckTimer;
 };

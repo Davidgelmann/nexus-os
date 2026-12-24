@@ -175,7 +175,19 @@ QString ApplicationDetails::homepage() const
 {
     const QUrl url(m_texts.homepage);
     const bool web = url.scheme() == "https"_L1 || url.scheme() == "http"_L1;
-    return web && !url.host().isEmpty() ? m_texts.homepage : QString();
+    // A name before the host, as in "https://kde.org@other.example", only
+    // serves to deceive.
+    return web && !url.host().isEmpty() && url.userInfo().isEmpty() ? url.toString(QUrl::FullyEncoded) : QString();
+}
+
+QString ApplicationDetails::homepageHost() const
+{
+    return QUrl(homepage()).host();
+}
+
+QString ApplicationDetails::screenshotHost() const
+{
+    return QUrl(m_texts.screenshots.value(0).toMap().value(u"thumbnail"_s).toString()).host();
 }
 
 QString ApplicationDetails::license() const
@@ -200,7 +212,7 @@ QString ApplicationDetails::version() const
 
 QString ApplicationDetails::released() const
 {
-    return m_entry.released.isValid() ? QLocale().toString(m_entry.released.date(), QLocale::LongFormat) : QString();
+    return m_entry.released.isValid() ? QLocale().toString(m_entry.released.date(), QLocale::ShortFormat) : QString();
 }
 
 QStringList ApplicationDetails::sources() const

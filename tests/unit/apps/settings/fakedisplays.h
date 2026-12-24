@@ -2,6 +2,8 @@
 
 #include "displaybackend.h"
 
+#include <algorithm>
+
 /// Displays without a compositor. Answers like KScreenBackend, but at once.
 class FakeDisplays : public DisplayBackend
 {
@@ -25,6 +27,12 @@ public:
     void apply(const DisplayConfig &wanted) override
     {
         applications.append(wanted);
+        for (const DisplayState &display : wanted) {
+            if (std::ranges::find(config, display.id, &DisplayState::id) == config.end()) {
+                Q_EMIT applied(QStringLiteral("disconnected"));
+                return;
+            }
+        }
         if (error.isEmpty()) {
             config = wanted;
         }

@@ -1,4 +1,6 @@
 nexus_add_app_test(tst_fileswindow files)
+nexus_add_app_test(tst_filesactions files)
+nexus_add_app_test(tst_filespictures files)
 nexus_add_app_test(tst_filenames files)
 nexus_add_app_test(tst_fileoperations files)
-nexus_add_app_test(tst_filemodels files)
+nexus_add_app_test(tst_filemodels files LIBRARIES KF6::Solid)

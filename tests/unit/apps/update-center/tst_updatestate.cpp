@@ -14,7 +14,6 @@ namespace
 {
 
 struct Call {
-    QString service;
     QString method;
     QVariantList arguments;
     int token = 0;
@@ -46,8 +45,9 @@ struct Fixture {
     Fixture()
     {
         QObject::connect(&state, &ServiceState::callRequested, &state,
-                         [this](const QString &service, const QString &method, const QVariantList &arguments,
-                                int token) { calls.append({service, method, arguments, token}); });
+                         [this](const QString &method, const QVariantList &arguments, int token) {
+                             calls.append({method, arguments, token});
+                         });
         state.setTimeouts(50, 50);
         values = {{u"Available"_s, true},       {u"Updates"_s, QVariantList()}, {u"Jobs"_s, QVariantList()},
                   {u"RebootRequired"_s, false}, {u"OfflinePrepared"_s, false},  {u"LastChecked"_s, now()}};
@@ -83,7 +83,7 @@ struct Fixture {
     {
         QStringList names;
         for (const Call &call : calls) {
-            names.append(call.service + u'.' + call.method);
+            names.append(call.method);
         }
         return names;
     }
@@ -91,17 +91,6 @@ struct Fixture {
 
 using System = Fixture<SystemUpdates>;
 using Apps = Fixture<AppUpdates>;
-
-void supportRecovery(System &system, qint64 snapshotTime = 0)
-{
-    QVariantList snapshots;
-    if (snapshotTime > 0) {
-        snapshots.append(QVariantMap{{u"id"_s, u"1"_s}, {u"created"_s, snapshotTime}, {u"kind"_s, u"update"_s}});
-    }
-    system.state.setRecoveryValues(
-        {{u"Supported"_s, true}, {u"PendingRestore"_s, QString()}, {u"Snapshots"_s, snapshots}});
-    system.state.setRecoveryReady(true);
-}
 
 constexpr auto Prefix = "io.github.davidgelmann.Nexus1.Error."_L1;
 
@@ -165,7 +154,7 @@ private Q_SLOTS:
         system.start();
         const QSignalSpy succeeded(&system.state, &ServiceState::jobSucceeded);
         system.state.prepareOffline();
-        QCOMPARE(system.methods(), QStringList{u"Updates.PrepareOffline"_s});
+        QCOMPARE(system.methods(), QStringList{u"PrepareOffline"_s});
         QCOMPARE(system.state.phase(), SystemUpdates::Starting);
         system.answer(u"7"_s);
         QCOMPARE(system.state.phase(), SystemUpdates::Downloading);
@@ -287,7 +276,6 @@ private Q_SLOTS:
         QTest::addColumn<SystemUpdates::Phase>("phase");
         QTest::newRow("check") << u"check"_s << SystemUpdates::Checking;
         QTest::newRow("prepare") << u"prepare-offline"_s << SystemUpdates::Downloading;
-        QTest::newRow("prepare method") << u"PrepareOffline"_s << SystemUpdates::Downloading;
         QTest::newRow("install") << u"install"_s << SystemUpdates::Installing;
         QTest::newRow("unknown") << u"repair"_s << SystemUpdates::Working;
     }
@@ -309,7 +297,7 @@ private Q_SLOTS:
         system.start();
         system.state.cancelJob();
         system.state.cancelJob();
-        QCOMPARE(system.methods(), QStringList{u"Updates.CancelJob"_s});
+        QCOMPARE(system.methods(), QStringList{u"CancelJob"_s});
         QCOMPARE(system.calls.last().arguments, QVariantList{u"3"_s});
         QVERIFY(system.state.cancelling());
         system.refuse(u"Failed"_s);
@@ -364,54 +352,101 @@ private Q_SLOTS:
         QCOMPARE(system.state.phase(), SystemUpdates::UpToDate);
     }
 
-    void snapshotComesFirst()
+    void upToDateNeedsACurrentCheck()
     {
         System system;
-        system.set(u"Updates"_s, TwoUpdates);
         system.start();
-        supportRecovery(system, System::now() - 86400);
-        system.state.prepareOffline();
-        QCOMPARE(system.state.phase(), SystemUpdates::Snapshot);
-        QCOMPARE(system.methods(), QStringList{u"Recovery.CreateSnapshot"_s});
-        system.answer(u"snap"_s);
-        QCOMPARE(system.calls.last().method, u"PrepareOffline"_s);
-        QCOMPARE(system.state.phase(), SystemUpdates::Starting);
-    }
-
-    void snapshotIsNotRepeated()
-    {
-        System system;
-        system.set(u"Updates"_s, TwoUpdates);
-        system.start();
-        supportRecovery(system, System::now() - 60);
-        system.state.installNow();
-        QCOMPARE(system.methods(), QStringList{u"Updates.Install"_s});
-
-        System without;
-        without.set(u"Updates"_s, TwoUpdates);
-        without.start();
-        supportRecovery(without);
-        without.state.setSnapshotFirst(false);
-        without.state.installNow();
-        QCOMPARE(without.methods(), QStringList{u"Updates.Install"_s});
-    }
-
-    void snapshotFails()
-    {
-        System system;
-        system.set(u"Updates"_s, TwoUpdates);
-        system.start();
-        supportRecovery(system);
-        system.state.installNow();
-        system.refuse(u"NotAuthorized"_s);
-        QCOMPARE(system.state.phase(), SystemUpdates::Failed);
-        QCOMPARE(system.state.failedAction(), u"snapshot"_s);
-        QCOMPARE(system.calls.size(), 1);
-        system.state.retry();
-        QCOMPARE(system.calls.last().method, u"CreateSnapshot"_s);
+        QCOMPARE(system.state.phase(), SystemUpdates::UpToDate);
+        // Dismissing a failure does not make it a result.
+        system.state.check();
         system.refuse(u"Failed"_s);
-        system.state.continueWithoutSnapshot();
-        QCOMPARE(system.calls.last().method, u"Install"_s);
+        QCOMPARE(system.state.phase(), SystemUpdates::Failed);
+        system.state.dismiss();
+        QCOMPARE(system.state.phase(), SystemUpdates::Outdated);
+        // Neither does stopping it.
+        system.state.check();
+        system.answer(u"1"_s);
+        system.finish(u"1"_s, false, Prefix + "Cancelled"_L1);
+        QCOMPARE(system.state.phase(), SystemUpdates::Outdated);
+        system.state.check();
+        system.answer(u"2"_s);
+        system.finish(u"2"_s);
+        QCOMPARE(system.state.phase(), SystemUpdates::UpToDate);
+
+        system.set(u"LastChecked"_s, System::now() - 691200);
+        QCOMPARE(system.state.phase(), SystemUpdates::Outdated);
+        system.set(u"LastChecked"_s, System::now() + 172800);
+        QCOMPARE(system.state.phase(), SystemUpdates::Outdated);
+    }
+
+    void successElsewhereEndsAFailure()
+    {
+        System system;
+        system.start();
+        system.state.check();
+        system.refuse(u"Busy"_s);
+        QCOMPARE(system.state.phase(), SystemUpdates::Failed);
+        system.set(u"Jobs"_s, QVariantList{job(u"5"_s, u"check"_s)});
+        system.finish(u"5"_s);
+        QCOMPARE(system.state.phase(), SystemUpdates::UpToDate);
+    }
+
+    void serviceRenewsAPreparedUpdate()
+    {
+        System system;
+        system.set(u"Updates"_s, TwoUpdates);
+        system.set(u"OfflinePrepared"_s, true);
+        system.start();
+        QCOMPARE(system.state.phase(), SystemUpdates::Prepared);
+        // New package lists have undone it, and the service starts a job itself.
+        system.set(u"OfflinePrepared"_s, false);
+        system.set(u"Jobs"_s, QVariantList{job(u"4"_s, u"prepare-offline"_s)});
+        QCOMPARE(system.state.phase(), SystemUpdates::Downloading);
+        system.finish(u"4"_s, false, Prefix + "Failed"_L1);
+        QCOMPARE(system.state.phase(), SystemUpdates::Failed);
+        QCOMPARE(system.state.failedAction(), u"prepare"_s);
+    }
+
+    void snapshotStates_data()
+    {
+        QTest::addColumn<QString>("pending");
+        QTest::addColumn<QVariant>("booted");
+        QTest::addColumn<bool>("blocked");
+        QTest::newRow("normal") << QString() << QVariant(QString()) << false;
+        QTest::newRow("property is missing") << QString() << QVariant() << false;
+        QTest::newRow("started") << QString() << QVariant(u"20261223-231501"_s) << true;
+        QTest::newRow("pending") << u"20261223-231501"_s << QVariant() << true;
+    }
+
+    void snapshotStates()
+    {
+        QFETCH(const QString, pending);
+        QFETCH(const QVariant, booted);
+        QFETCH(const bool, blocked);
+        System system;
+        system.set(u"Updates"_s, TwoUpdates);
+        system.set(u"OfflinePrepared"_s, true);
+        system.start();
+        QVariantMap values{{u"Supported"_s, true},
+                           {u"PendingRestore"_s, pending},
+                           {u"Snapshots"_s, QVariantList{QVariantMap{{u"id"_s, u"20261223-231501"_s},
+                                                                     {u"created"_s, 1782256501},
+                                                                     {u"kind"_s, u"update"_s}}}}};
+        if (booted.isValid()) {
+            values.insert(u"BootedSnapshot"_s, booted);
+        }
+        system.state.setRecoveryValues(values);
+        system.state.setRecoveryReady(true);
+        QCOMPARE(system.state.installBlocked(), blocked);
+        QCOMPARE(system.state.bootedSnapshot(), booted.toString());
+        QCOMPARE(system.state.bootedSnapshotTime(), booted.toString().isEmpty() ? 0 : 1782256501);
+        // A prepared update does not happen when the restart leaves this state.
+        QCOMPARE(system.state.phase(), blocked ? SystemUpdates::Available : SystemUpdates::Prepared);
+        system.set(u"OfflinePrepared"_s, false);
+        system.state.installNow();
+        system.state.prepareOffline();
+        // The service makes the snapshot, so nothing else is called.
+        QCOMPARE(system.methods(), blocked ? QStringList() : QStringList{u"Install"_s});
     }
 
     void automaticCheck_data()

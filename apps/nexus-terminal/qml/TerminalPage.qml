@@ -15,6 +15,9 @@ FocusScope {
     property alias session: session
     property int fontSize: TerminalSettings.fontSize
     property bool current: false
+    // Off while a dialog has the focus.
+    property bool takesFocus: true
+    property bool started: false
     // Rang while another tab was shown.
     property bool attention: false
 
@@ -40,7 +43,8 @@ FocusScope {
         if (current) {
             attention = false;
             entrance.restart();
-            view.forceActiveFocus(Qt.OtherFocusReason);
+            if (takesFocus)
+                view.forceActiveFocus(Qt.OtherFocusReason);
         }
     }
 
@@ -113,8 +117,10 @@ FocusScope {
 
         // Not earlier, so the program knows the right size from the beginning.
         onGridChanged: {
-            if (!session.running && !root.failed && session.exitCode === 0)
-                session.start();
+            if (root.started)
+                return;
+            root.started = true;
+            session.start();
         }
         onPasteNeedsConfirmation: text => root.pasteNeedsConfirmation(text)
         onContextMenuRequested: (x, y) => root.contextMenuRequested(x + view.x, y + view.y)

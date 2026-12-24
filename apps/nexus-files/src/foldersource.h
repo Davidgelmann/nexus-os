@@ -5,6 +5,7 @@
 
 #include <QAbstractListModel>
 #include <QCollator>
+#include <QFileSystemWatcher>
 #include <QTimer>
 #include <QUrl>
 
@@ -62,12 +63,15 @@ private:
     void setLoading(bool loading);
     void setError(const QString &error);
     void clear();
+    void watch();
     /// Reads the type of some files from their content and continues later.
     void findTypes();
 
     KCoreDirLister m_lister;
     QCollator m_collator;
     QTimer m_typeTimer;
+    QFileSystemWatcher m_watcher;
+    QTimer m_recheckTimer;
     std::size_t m_nextType = 0;
     std::vector<Entry> m_entries;
     QUrl m_url;

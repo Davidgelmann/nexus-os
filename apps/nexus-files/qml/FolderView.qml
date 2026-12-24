@@ -209,7 +209,7 @@ FocusScope {
             arrival.restart();
         }
 
-        function onCurrentRowChanged(): void {
+        function onCurrentRowSet(): void {
             // Later, because the view has not seen new rows yet.
             Qt.callLater(root.reveal, root.folder.currentRow);
         }

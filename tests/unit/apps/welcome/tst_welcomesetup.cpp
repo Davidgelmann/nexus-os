@@ -154,6 +154,8 @@ private Q_SLOTS:
         QDir().mkpath(home.filePath(u"nexus-os"_s));
         QVERIFY(write(home.filePath(u"nexus-os/NexusWelcome.conf"_s), "[General]\nfinished=true\n"));
         QCOMPARE(output(), QByteArray());
+        QVERIFY(write(home.filePath(u"nexus-os/NexusWelcome.conf"_s), "[General]\nshowAtLogin=false\n"));
+        QCOMPARE(output(), QByteArray());
     }
 
     void liveSessionIsDetected()

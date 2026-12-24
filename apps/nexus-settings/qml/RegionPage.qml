@@ -27,7 +27,12 @@ NexusPage {
     TimeSettings {
         id: time
 
-        onFailed: message => root.error = message
+        onFailed: message => {
+            root.error = message;
+            // Without the list there is nothing to wait for.
+            if (timeZones.length === 0)
+                zonePicker.close();
+        }
         onValuesChanged: root.updateClock()
     }
 

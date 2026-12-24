@@ -860,7 +860,7 @@ AppWindow {
             cancelText: qsTr("Keep open")
             destructive: true
             onAccepted: {
-                for (const task of [...operations.tasks])
+                for (const task of [...fileOperations.tasks])
                     task.cancel();
                 root.closeAnyway = true;
                 root.close();

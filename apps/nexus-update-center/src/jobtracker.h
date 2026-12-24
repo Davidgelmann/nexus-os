@@ -73,7 +73,7 @@ private:
     };
 
     [[nodiscard]] Entry *find(const QString &id);
-    void complete(const QString &id, JobResult result);
+    void complete(const QString &id, const JobResult &result);
     void releaseHeld();
     void dropMissing();
 

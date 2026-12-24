@@ -29,15 +29,15 @@ ConnectCard {
             text: qsTr("Slow")
         }
 
-        NexusSlider {
+        ServiceSlider {
             objectName: "pointerSpeed"
             Layout.fillWidth: true
             accessibleName: qsTr("Pointer speed")
             from: -1
             to: 1
             stepSize: 0.1
-            value: root.device.pointerAcceleration ?? 0
-            onMoved: root.edited("pointerAcceleration", value)
+            serviceValue: root.device.pointerAcceleration ?? 0
+            onEdited: value => root.edited("pointerAcceleration", value)
         }
 
         NexusLabel {

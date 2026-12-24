@@ -180,11 +180,18 @@ void DisplaySettings::setEnabled(int id, bool enabled)
         Q_EMIT displaysChanged();
         return;
     }
-    edit(id, [enabled](DisplayState &display) {
+    edit(id, [this, id, enabled](DisplayState &display) {
         display.enabled = enabled;
         display.mirrorOf = 0;
+        // A copy of a display that is off would show nothing.
+        for (DisplayState &other : m_edited) {
+            if (!enabled && other.mirrorOf == id) {
+                other.mirrorOf = 0;
+            }
+        }
     });
-    if (std::ranges::none_of(m_edited, [](const DisplayState &display) { return display.enabled && display.primary; })) {
+    if (std::ranges::none_of(m_edited,
+                             [](const DisplayState &display) { return display.enabled && display.primary; })) {
         const auto next = std::ranges::find_if(m_edited, &DisplayState::enabled);
         if (next != m_edited.end()) {
             setPrimary(next->id);
@@ -316,10 +323,13 @@ void DisplaySettings::onApplied(const QString &error)
         Q_EMIT secondsLeftChanged();
         m_countdown.start();
         setStep(Step::Confirming);
+        // A display can have been unplugged in the meantime.
+        m_backend->load();
     } else if (finished == Step::Reverting) {
         m_current = m_before;
         m_edited = m_before;
         setStep(Step::Idle);
+        m_backend->load();
         Q_EMIT reverted();
     }
     Q_EMIT displaysChanged();
@@ -347,6 +357,18 @@ void DisplaySettings::revert()
 {
     if (m_step == Step::Confirming) {
         m_countdown.stop();
+        // A display that was unplugged since then must not stop the others from
+        // coming back.
+        const auto gone = m_before.removeIf([this](const DisplayState &old) {
+            return std::ranges::none_of(m_current, [&old](const DisplayState &now) { return now.id == old.id; });
+        });
+        if (!m_before.isEmpty() && std::ranges::none_of(m_before, &DisplayState::enabled)) {
+            m_before.first().enabled = true;
+            m_before.first().primary = true;
+        }
+        if (gone > 0) {
+            m_before = arrangement::arranged(m_before);
+        }
         setStep(Step::Reverting);
         m_backend->apply(m_before);
     }

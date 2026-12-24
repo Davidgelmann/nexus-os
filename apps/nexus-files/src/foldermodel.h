@@ -49,6 +49,7 @@ public:
         SelectedRole,
         CutRole
     };
+    Q_ENUM(Role)
 
     enum class SortKey {
         Name,
@@ -121,6 +122,8 @@ Q_SIGNALS:
     void sortChanged();
     void cutUrlsChanged();
     void currentRowChanged();
+    /// The user or an operation moved it, so it should be in sight.
+    void currentRowSet();
     void selectionChanged();
     void summaryChanged();
     /// The folder shown got this new address.
@@ -153,6 +156,7 @@ private:
     QPersistentModelIndex m_current;
     QPersistentModelIndex m_anchor;
     int m_lastCurrentRow = -1;
+    bool m_rowsMoved = false;
     int m_selectedCount = 0;
     quint64 m_selectedSize = 0;
     int m_selectedFolders = 0;

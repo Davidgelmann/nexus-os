@@ -18,15 +18,13 @@ NexusPage {
     readonly property bool narrow: width < 560
     readonly property bool flatpak: details.source === "flatpak"
     readonly property bool idle: details.job === 0
+    // An application that is not here yet costs a download first.
+    readonly property bool showsDownload: details.downloadBytes > 0 && !details.installed
 
     signal back
 
     function sizeText(bytes: real): string {
         return Qt.locale().formattedDataSize(bytes, 1, Locale.DataSizeTraditionalFormat);
-    }
-
-    function hostOf(address: string): string {
-        return address.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     }
 
     onOpenKeyChanged: {
@@ -220,8 +218,8 @@ NexusPage {
             }
 
             Fact {
-                label: details.installedBytes > 0 ? qsTr("Size on disk") : qsTr("Download")
-                value: details.installedBytes > 0 ? root.sizeText(details.installedBytes) : details.downloadBytes > 0 ? root.sizeText(details.downloadBytes) : details.loading ? "…" : qsTr("Not known")
+                label: root.showsDownload ? qsTr("Download") : qsTr("Size on disk")
+                value: root.showsDownload ? root.sizeText(details.downloadBytes) : details.installedBytes > 0 ? root.sizeText(details.installedBytes) : details.loading ? "…" : qsTr("Not known")
             }
 
             Fact {
@@ -252,6 +250,10 @@ NexusPage {
             boundsBehavior: Flickable.StopAtBounds
             clip: true
             model: details.screenshots
+            // Pictures change their width when they arrive and with the window,
+            // which can leave a gap before the first one.
+            onContentWidthChanged: Qt.callLater(returnToBounds)
+            onHeightChanged: Qt.callLater(positionViewAtBeginning)
             T.ScrollBar.horizontal: NexusScrollBar {}
 
             delegate: ScreenshotThumbnail {
@@ -270,7 +272,7 @@ NexusPage {
             Layout.fillWidth: true
             role: NexusLabel.Role.Secondary
             font.pixelSize: Theme.fontCaption
-            text: details.screenshots.length > 0 ? qsTr("Pictures from %1").arg(root.hostOf(details.screenshots[0].thumbnail)) : ""
+            text: qsTr("Pictures from %1").arg(details.screenshotHost)
         }
     }
 
@@ -318,7 +320,7 @@ NexusPage {
         objectName: "homepageButton"
         visible: details.homepage.length > 0
         symbol: "globe-symbolic"
-        text: qsTr("Website: %1").arg(root.hostOf(details.homepage))
+        text: qsTr("Website: %1").arg(details.homepageHost)
         onClicked: AppLauncher.openUrl(details.homepage)
     }
 

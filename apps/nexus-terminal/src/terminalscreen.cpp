@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <span>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using terminal::Cell;
@@ -223,6 +224,10 @@ struct TerminalScreen::Callbacks {
             break;
         case VTERM_PROP_CURSORSHAPE:
             screen.m_cursorShape = value->number;
+            // Programs return to a blinking block when they want the default.
+            // libvterm reports the blinking first. Without a shape it is only
+            // a mode that programs such as less change when they end.
+            screen.m_cursorChosen = value->number != VTERM_PROP_CURSORSHAPE_BLOCK || !screen.m_cursorBlinks;
             break;
         case VTERM_PROP_ALTSCREEN:
             screen.m_alternateScreen = value->boolean != 0;
@@ -235,7 +240,7 @@ struct TerminalScreen::Callbacks {
                 const QString title = terminal::cleanTitle(QString::fromUtf8(screen.m_titleBytes));
                 if (title != screen.m_title) {
                     screen.m_title = title;
-                    Q_EMIT screen.titleChanged();
+                    screen.m_titleDirty = true;
                 }
             }
             break;
@@ -247,7 +252,7 @@ struct TerminalScreen::Callbacks {
 
     static int bell(void *user)
     {
-        Q_EMIT self(user).bell();
+        self(user).m_rang = true;
         return 1;
     }
 
@@ -416,11 +421,20 @@ TerminalScreen::~TerminalScreen() = default;
 
 void TerminalScreen::feed(QByteArrayView bytes)
 {
+    m_feeding = true;
     vterm_input_write(m_terminal.get(), bytes.data(), std::size_t(bytes.size()));
+    m_feeding = false;
 }
 
 void TerminalScreen::flush()
 {
+    // Once for all output since the last time, however often it happened.
+    if (std::exchange(m_rang, false)) {
+        Q_EMIT bell();
+    }
+    if (std::exchange(m_titleDirty, false)) {
+        Q_EMIT titleChanged();
+    }
     vterm_screen_flush_damage(m_screen);
     if (m_dirtyFirst > m_dirtyLast && !m_changed) {
         return;
@@ -434,6 +448,23 @@ void TerminalScreen::flush()
     m_dirtyLast = -1;
     m_changed = false;
     Q_EMIT updated(first, last);
+}
+
+void TerminalScreen::resetModes()
+{
+    // Ends a sequence that is not complete.
+    feed("\x18");
+    if (m_alternateScreen) {
+        feed("\x1b[?1049l");
+    }
+    // The soft reset keeps the text, but not the place of the cursor.
+    const QPoint place = m_cursor;
+    feed("\x1b[!p\x1b[?1000l\x1b[?1006l\x1b]2;\x07");
+    feed("\x1b[" + QByteArray::number(place.y() + 1) + ";1H");
+    if (place.x() > 0) {
+        feed("\r\n");
+    }
+    flush();
 }
 
 void TerminalScreen::damage(int first, int last)
@@ -508,8 +539,7 @@ TerminalScreen::CursorShape TerminalScreen::cursorShape() const
     case VTERM_PROP_CURSORSHAPE_BAR_LEFT:
         return CursorShape::Bar;
     default:
-        // Programs return to a blinking block when they want the default.
-        return m_cursorBlinks ? CursorShape::Default : CursorShape::Block;
+        return m_cursorChosen ? CursorShape::Block : CursorShape::Default;
     }
 }
 
@@ -533,6 +563,12 @@ void TerminalScreen::write(const QByteArray &bytes)
 {
     if (m_probe != nullptr) {
         *m_probe += bytes;
+    } else if (m_feeding) {
+        // An answer to a question from the program. It arrives like something
+        // typed, so it must never be able to press Return in a shell.
+        QByteArray answer = bytes;
+        answer.removeIf([](char byte) { return (byte >= 0 && byte < ' ' && byte != '\x1b') || byte == '\x7f'; });
+        Q_EMIT output(answer);
     } else {
         Q_EMIT output(bytes);
     }

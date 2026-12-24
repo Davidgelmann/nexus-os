@@ -33,17 +33,28 @@ private:
         PackageKit::Transaction::Info info = PackageKit::Transaction::InfoUnknown;
         QString id;
         QString name;
+
+        /// The last part of the ID cannot tell: apt's is "manual:..." or
+        /// "auto:..." for installed packages, others have "installed".
+        [[nodiscard]] bool installed() const { return info == PackageKit::Transaction::InfoInstalled; }
+    };
+    struct Sizes {
+        quint64 installed = 0;
+        quint64 download = 0;
     };
     /// Everything that a transaction reported.
     struct Report {
         Outcome outcome;
         QList<Package> packages;
         /// By package ID.
-        QHash<QString, quint64> sizes;
+        QHash<QString, Sizes> sizes;
     };
     struct Job {
         QPointer<PackageKit::Transaction> transaction;
+        /// Asked for before the real change began, so there will be none.
         bool cancelled = false;
+        /// Asked for at any time.
+        bool cancelRequested = false;
         /// Progress of the simulation says nothing about the real work.
         bool showProgress = false;
     };
@@ -52,7 +63,8 @@ private:
     /// Collects what `transaction` reports. `job` is 0 for questions.
     void run(PackageKit::Transaction *transaction, int job, const Done &done);
     void readInstalled();
-    void findPackage(const QString &name, int job, const std::function<void(const QString &id, const Report &)> &found);
+    void findPackage(const QString &name, int job,
+                     const std::function<void(const Package &package, const Report &)> &found);
     void simulateRemoval(const QString &package, int job,
                          const std::function<void(const QString &id, const RemovalPlan &)> &done);
     void install(int job, const Entry &entry);

@@ -7,6 +7,8 @@ nexus_add_application(NAME control-center MODULE ControlCenter
     SOURCES
         src/computerinfo.cpp
         src/computerinfo.h
+        src/exposurewatch.cpp
+        src/exposurewatch.h
         src/filesystems.cpp
         src/filesystems.h
         src/foldercleaner.cpp

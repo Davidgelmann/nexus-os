@@ -3,16 +3,15 @@
 #include "displaysettings.h"
 #include "fakedisplays.h"
 #include "launchrequest.h"
-#include "mockobject.h"
-#include "mockservices.h"
-#include "sampleapplications.h"
 #include "shellsettings.h"
+#include "windowtest.h"
 
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QSettings>
 
 using namespace Qt::StringLiterals;
+using namespace windowtest;
 
 namespace
 {
@@ -20,27 +19,6 @@ namespace
 const QStringList PageIds{u"network"_s, u"bluetooth"_s,    u"sound"_s,   u"power"_s,
                           u"display"_s, u"appearance"_s,   u"desktop"_s, u"notifications"_s,
                           u"input"_s,   u"applications"_s, u"region"_s,  u"about"_s};
-
-QVariantMap pointerDevice(const QString &name, bool touchpad)
-{
-    return {{u"name"_s, name},
-            {u"pointer"_s, true},
-            {u"touchpad"_s, touchpad},
-            {u"supportsPointerAcceleration"_s, true},
-            {u"pointerAcceleration"_s, 0.2},
-            {u"supportsPointerAccelerationProfileFlat"_s, !touchpad},
-            {u"supportsPointerAccelerationProfileAdaptive"_s, !touchpad},
-            {u"pointerAccelerationProfileFlat"_s, false},
-            {u"pointerAccelerationProfileAdaptive"_s, true},
-            {u"supportsNaturalScroll"_s, true},
-            {u"naturalScroll"_s, touchpad},
-            {u"supportsLeftHanded"_s, !touchpad},
-            {u"leftHanded"_s, false},
-            {u"supportsDisableWhileTyping"_s, touchpad},
-            {u"disableWhileTyping"_s, true},
-            {u"tapFingerCount"_s, touchpad ? 3 : 0},
-            {u"tapToClick"_s, true}};
-}
 
 } // namespace
 
@@ -51,8 +29,7 @@ class TestSettingsWindow : public QObject
 
 public:
     explicit TestSettingsWindow(const QString &address)
-        : m_address(address)
-        , m_mockBus(QDBusConnection::connectToBus(address, u"mocks"_s))
+        : m_mockBus(QDBusConnection::connectToBus(address, u"mocks"_s))
     {
     }
 
@@ -201,6 +178,42 @@ private Q_SLOTS:
         QTRY_COMPARE(mocks.host->calls.size(), 1);
     }
 
+    /// KWin's answers to earlier positions must not pull the handle back.
+    void dragsThePointerSpeed()
+    {
+        const Mocks mocks(m_mockBus);
+        QQmlApplicationEngine engine;
+        QQuickWindow *window = apptest::loadWindow(engine, "Nexus.Settings");
+        QVERIFY(window != nullptr);
+        openPage(window, u"input"_s);
+        QTRY_VERIFY(apptest::findByName(window, u"pointerSpeed"_s) != nullptr);
+        settle(window);
+        QVERIFY(mocks.kwin->calls.isEmpty());
+        QQuickItem *slider = apptest::findByName(window, u"pointerSpeed"_s);
+        const auto at = [&](double part) {
+            return slider->mapToScene(QPointF(10 + ((slider->width() - 20) * part), slider->height() / 2)).toPoint();
+        };
+        QTest::mousePress(window, Qt::LeftButton, {}, at(0.6));
+        for (int step = 1; step <= 30; ++step) {
+            QTest::mouseMove(window, at(0.6 + (step * 0.01)));
+            const double here = slider->property("value").toDouble();
+            QTest::qWait(10);
+            QCOMPARE(slider->property("value").toDouble(), here);
+        }
+        QTest::mouseRelease(window, Qt::LeftButton, {}, at(0.9));
+        const double released = slider->property("value").toDouble();
+        QVERIFY(released > 0.7);
+        const auto stored = [&] {
+            return mocks.kwin->properties[u"/org/kde/KWin/InputDevice/event4"_s]
+                .value(u"pointerAcceleration"_s)
+                .toDouble();
+        };
+        QTRY_COMPARE(stored(), released);
+        QVERIFY2(mocks.kwin->calls.size() < 25, "every pixel was sent");
+        QTest::qWait(900);
+        QCOMPARE(slider->property("value").toDouble(), released);
+    }
+
     void editsDisplays()
     {
         auto *backend = new FakeDisplays(FakeDisplays::two());
@@ -247,113 +260,7 @@ private Q_SLOTS:
         QVERIFY(apptest::savePicture(window, SCREENSHOT_DIR, u"settings-display-narrow"_s));
     }
 
-    void rendersPages()
-    {
-        const Mocks mocks(m_mockBus);
-        MockServices nexus(m_address);
-        nexus.load(u"Hardware"_s,
-                   {{u"Summary"_s, QVariantMap{{u"vendor"_s, u"Example"_s},
-                                               {u"model"_s, u"Notebook 14"_s},
-                                               {u"cpuModel"_s, u"AMD Ryzen 7 7840U"_s},
-                                               {u"memoryBytes"_s, qulonglong(16) << 30},
-                                               {u"kernel"_s, u"7.0.0-22-generic"_s}}},
-                    {u"Devices"_s, QVariant::fromValue(Dictionaries{{{u"id"_s, u"1"_s},
-                                                                     {u"class"_s, u"gpu"_s},
-                                                                     {u"vendor"_s, u"AMD"_s},
-                                                                     {u"model"_s, u"Radeon 780M"_s}}})}});
-        QVERIFY(nexus.start());
-        ShellSettings(configFolder())
-            .setPinnedApps({u"dolphin"_s, u"firefox"_s, u"konsole"_s, u"kate"_s, u"org.example.Removed"_s});
-        writeLayouts();
-
-        QQmlApplicationEngine engine;
-        QQuickWindow *window = apptest::loadWindow(engine, "Nexus.Settings");
-        QVERIFY(window != nullptr);
-        AppearanceWriter writer(configFolder());
-        const QStringList pages = PageIds.mid(5);
-        for (const auto &[mode, name, size] :
-             {std::tuple{1, u""_s, QSize(1080, 720)}, std::tuple{2, u"-dark"_s, QSize(1080, 720)},
-              std::tuple{2, u"-narrow"_s, QSize(480, 900)}}) {
-            QVERIFY(writer.setColorMode(mode));
-            window->resize(size);
-            for (const QString &page : pages) {
-                openPage(window, page);
-                settle(window);
-                QVERIFY(apptest::savePicture(window, SCREENSHOT_DIR, u"settings-"_s + page + name));
-                QQuickItem *flickable = apptest::findByName(window, page + u"Page"_s);
-                const double hidden = flickable->property("contentHeight").toDouble() - flickable->height();
-                if (hidden > 1) {
-                    flickable->setProperty("contentY", hidden);
-                    settle(window);
-                    QVERIFY(apptest::savePicture(window, SCREENSHOT_DIR, u"settings-"_s + page + name + u"-end"_s));
-                    flickable->setProperty("contentY", 0);
-                }
-            }
-        }
-        window->resize(1080, 720);
-        openPage(window, u"input"_s);
-        settle(window);
-        apptest::click(apptest::findByName(window, u"addLayout"_s));
-        settle(window);
-        QVERIFY(apptest::savePicture(window, SCREENSHOT_DIR, u"settings-picker-dark"_s));
-        QTest::keyClick(window, Qt::Key_Escape);
-        openPage(window, u"about"_s);
-        settle(window);
-        apptest::click(apptest::findByName(window, u"renameComputer"_s));
-        settle(window);
-        QVERIFY(apptest::savePicture(window, SCREENSHOT_DIR, u"settings-rename-dark"_s));
-    }
-
 private:
-    /// What the desktop and systemd offer in a running session.
-    struct Mocks {
-        explicit Mocks(const QDBusConnection &bus)
-            : time(std::make_unique<MockObject>(bus, u"org.freedesktop.timedate1"_s, u"/org/freedesktop/timedate1"_s))
-            , locale(std::make_unique<MockObject>(bus, u"org.freedesktop.locale1"_s, u"/org/freedesktop/locale1"_s))
-            , host(std::make_unique<MockObject>(bus, u"org.freedesktop.hostname1"_s, u"/org/freedesktop/hostname1"_s))
-            , kwin(std::make_unique<MockObject>(bus, u"org.kde.KWin"_s, u"/org/kde/KWin/InputDevice"_s))
-        {
-            time->properties[u"/org/freedesktop/timedate1"_s] = {{u"Timezone"_s, u"Europe/Berlin"_s},
-                                                                 {u"NTP"_s, true},
-                                                                 {u"CanNTP"_s, true},
-                                                                 {u"NTPSynchronized"_s, true}};
-            time->results[u"ListTimezones"_s] = QStringList{u"America/New_York"_s, u"Europe/Berlin"_s, u"UTC"_s};
-            locale->properties[u"/org/freedesktop/locale1"_s] = {
-                {u"Locale"_s, QStringList{u"LANG=en_US.UTF-8"_s, u"LC_TIME=de_DE.UTF-8"_s}}};
-            host->properties[u"/org/freedesktop/hostname1"_s] = {{u"StaticHostname"_s, u"nexus-laptop"_s}};
-            kwin->properties[u"/org/kde/KWin/InputDevice"_s] = {
-                {u"devicesSysNames"_s, QStringList{u"event4"_s, u"event5"_s}}};
-            kwin->properties[u"/org/kde/KWin/InputDevice/event4"_s] = pointerDevice(u"Example Wireless Mouse"_s, false);
-            kwin->properties[u"/org/kde/KWin/InputDevice/event5"_s] = pointerDevice(u"Example Touchpad"_s, true);
-        }
-
-        std::unique_ptr<MockObject> time;
-        std::unique_ptr<MockObject> locale;
-        std::unique_ptr<MockObject> host;
-        std::unique_ptr<MockObject> kwin;
-    };
-
-    static QString configFolder()
-    {
-        return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/nexus-os"_s;
-    }
-
-    static void writeLayouts()
-    {
-        QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/kxkbrc"_s);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("[Layout]\nUse=true\nLayoutList=us,de\nVariantList=,nodeadkeys\n");
-    }
-
-    static void openPage(QQuickWindow *window, const QString &id) { window->setProperty("currentPage", id); }
-
-    /// Lets animations and answers of services finish.
-    static void settle(QQuickWindow *window)
-    {
-        window->requestUpdate();
-        QTest::qWait(550);
-    }
-
     /// Writes into the search field of an open picker and takes the first hit.
     static void type(QQuickWindow *window, const QString &text)
     {
@@ -376,22 +283,12 @@ private:
         return window != nullptr && QTest::qWaitForWindowActive(window) ? window : nullptr;
     }
 
-    QString m_address;
     QDBusConnection m_mockBus;
 };
 
 int main(int argc, char *argv[])
 {
-    const apptest::TemporaryHome home;
-    const PrivateBus bus;
-    // systemd's services are looked up on the system bus.
-    qputenv("DBUS_SYSTEM_BUS_ADDRESS", bus.address().toUtf8());
-    const QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationVersion(u"0.1.0-dev"_s);
-    nexus::ensureIconTheme();
-    installSampleApplications();
-    TestSettingsWindow test(bus.address());
-    return QTest::qExec(&test, argc, argv);
+    return windowtest::run<TestSettingsWindow>(argc, argv);
 }
 
 #include "tst_settingswindow.moc"

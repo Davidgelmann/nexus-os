@@ -16,6 +16,10 @@ NexusPage {
     readonly property var snapshots: supported ? recovery.values.Snapshots ?? [] : []
     readonly property string pending: recovery.values.PendingRestore ?? ""
     readonly property var pendingSnapshot: snapshots.find(snapshot => snapshot.id === pending) ?? null
+    // The snapshot that was started from the boot menu, or empty. Older services
+    // do not have the property.
+    readonly property string booted: recovery.ready ? recovery.values.BootedSnapshot ?? "" : ""
+    readonly property var bootedSnapshot: snapshots.find(snapshot => snapshot.id === booted) ?? null
     // What is running, or empty.
     property string work
     // The snapshot a question is about.
@@ -44,6 +48,11 @@ NexusPage {
         });
     }
 
+    function askToRestore(snapshot: var): void {
+        target = snapshot;
+        restoreDialog.show();
+    }
+
     function nameOf(snapshot: var): string {
         return snapshot.description || kindOf(snapshot.kind);
     }
@@ -62,6 +71,12 @@ NexusPage {
     }
 
     title: qsTr("Recovery")
+
+    // An old result would only confuse on the next visit.
+    onVisibleChanged: {
+        if (!visible)
+            message = "";
+    }
 
     MessageBanner {
         Layout.fillWidth: true
@@ -87,6 +102,32 @@ NexusPage {
 
     NexusCard {
         Layout.fillWidth: true
+        objectName: "bootedCard"
+        visible: root.supported && root.booted !== ""
+
+        CardHeader {
+            symbol: "backup-symbolic"
+            text: qsTr("This is a snapshot")
+        }
+
+        NexusLabel {
+            Layout.fillWidth: true
+            objectName: "bootedText"
+            text: (root.bootedSnapshot ? qsTr("The computer was started from “%1” from %2.").arg(root.nameOf(root.bootedSnapshot)).arg(Format.date(root.bootedSnapshot.created)) : qsTr("The computer was started from a snapshot.")) + " " + (root.pending === "" ? qsTr("Changes to the system are lost at the next restart. Your personal files are kept. To keep the system like this, go back to the snapshot.") : qsTr("Changes to the system are lost at the next restart. Your personal files are kept."))
+        }
+
+        NexusButton {
+            objectName: "restoreBooted"
+            visible: root.bootedSnapshot !== null && root.pending === ""
+            enabled: root.work === ""
+            kind: NexusButton.Kind.Primary
+            text: qsTr("Go back to this snapshot")
+            onClicked: root.askToRestore(root.bootedSnapshot)
+        }
+    }
+
+    NexusCard {
+        Layout.fillWidth: true
         objectName: "pendingCard"
         visible: root.supported && root.pending !== ""
 
@@ -97,7 +138,7 @@ NexusPage {
 
         NexusLabel {
             Layout.fillWidth: true
-            text: root.pendingSnapshot ? qsTr("At the next restart, the system goes back to “%1” from %2. Save your work, then restart from the power menu.").arg(root.nameOf(root.pendingSnapshot)).arg(Format.date(root.pendingSnapshot.created)) : qsTr("At the next restart, the system goes back to a snapshot. Save your work, then restart from the power menu.")
+            text: root.pendingSnapshot ? qsTr("At the next restart, the system goes back to “%1” from %2. Save your work, then restart from the power menu. Until then, no other snapshot can be made or chosen.").arg(root.nameOf(root.pendingSnapshot)).arg(Format.date(root.pendingSnapshot.created)) : qsTr("At the next restart, the system goes back to a snapshot. Save your work, then restart from the power menu. Until then, no other snapshot can be made or chosen.")
         }
 
         NexusButton {
@@ -118,8 +159,9 @@ NexusPage {
 
             NexusButton {
                 objectName: "createSnapshot"
-                enabled: root.work === ""
-                kind: NexusButton.Kind.Primary
+                // The service refuses it in both cases, because it would be lost.
+                enabled: root.work === "" && root.pending === "" && root.booted === ""
+                kind: root.booted === "" ? NexusButton.Kind.Primary : NexusButton.Kind.Normal
                 text: qsTr("New snapshot")
                 onClicked: {
                     description.clear();
@@ -163,27 +205,26 @@ NexusPage {
 
                 required property var modelData
                 readonly property bool isPending: modelData.id === root.pending
+                readonly property bool isBooted: modelData.id === root.booted
 
                 Layout.fillWidth: true
                 flat: true
                 symbol: modelData.kind === "update" ? "system-software-update-symbolic" : modelData.kind === "before-restore" ? "document-revert-symbolic" : "backup-symbolic"
                 text: root.nameOf(modelData)
-                subtitle: [Format.date(modelData.created), modelData.description ? root.kindOf(modelData.kind) : "", isPending ? qsTr("used at the next restart") : ""].filter(part => part.length > 0).join(" · ")
+                subtitle: [Format.date(modelData.created), modelData.description ? root.kindOf(modelData.kind) : "", isBooted ? qsTr("in use now") : "", isPending ? qsTr("used at the next restart") : ""].filter(part => part.length > 0).join(" · ")
 
                 NexusIconButton {
                     objectName: "restore-" + row.modelData.id
-                    enabled: root.work === "" && !row.isPending
+                    // Only one can wait for the restart.
+                    enabled: root.work === "" && root.pending === ""
                     symbol: "document-revert-symbolic"
                     text: qsTr("Go back to %1").arg(root.nameOf(row.modelData))
-                    onClicked: {
-                        root.target = row.modelData;
-                        restoreDialog.show();
-                    }
+                    onClicked: root.askToRestore(row.modelData)
                 }
 
                 NexusIconButton {
                     objectName: "delete-" + row.modelData.id
-                    enabled: root.work === "" && !row.isPending
+                    enabled: root.work === "" && !row.isPending && !row.isBooted
                     symbol: "edit-delete-symbolic"
                     text: qsTr("Delete %1").arg(root.nameOf(row.modelData))
                     onClicked: {
@@ -221,7 +262,7 @@ NexusPage {
 
         objectName: "restoreDialog"
         title: qsTr("Go back to this snapshot?")
-        text: qsTr("“%1”, %2\n\nThe system goes back at the next restart. Apps, updates and system settings from after that time are gone then. Your files in the home folder stay as they are. The current system is kept as a snapshot, so you can return to it.").arg(root.nameOf(root.target)).arg(Format.date(root.target.created ?? 0))
+        text: qsTr("“%1”, %2\n\nThe system goes back at the next restart. Apps, updates and system settings from after that time are gone then. Your files in the home folder stay as they are. The installed system is kept as a snapshot, so you can return to it.").arg(root.nameOf(root.target)).arg(Format.date(root.target.created ?? 0))
         confirmText: qsTr("Go back")
         destructive: true
         onAccepted: root.run("RestoreSnapshot", [root.target.id], qsTr("Preparing…"), qsTr("Ready. Restart the computer to go back."), qsTr("The snapshot cannot be used."))

@@ -18,6 +18,7 @@ struct MockPackages {
     struct Package {
         QString version;
         bool installed = false;
+        /// Of the download. It needs three times as much when installed.
         qulonglong size = 0;
     };
     QHash<QString, Package> packages;
@@ -26,6 +27,8 @@ struct MockPackages {
     QHash<QString, QStringList> removedBy;
     /// PackageKit's number of an error for the next real change, or 0.
     uint nextError = 0;
+    /// The same for the simulation of a removal.
+    uint nextSimulationError = 0;
     /// Time between two steps of a real change.
     int stepTime = 5;
     /// Methods that change something, and the simulations before them.
@@ -69,6 +72,9 @@ private:
     void finish(uint exit = 1);
     void fail(uint code, const QString &details);
     void change(uint workStatus, const std::function<void()> &apply);
+    /// Every transaction must be able to ask for a password, and only take
+    /// packages that are signed.
+    [[nodiscard]] bool isSafe(qulonglong flags) const;
     void step(int number, uint workStatus, const std::function<void()> &apply);
     void announce(uint percentage, uint status);
     [[nodiscard]] QString idOf(const QString &name) const;
@@ -77,6 +83,7 @@ private:
     QString m_path;
     MockPackages *m_state;
     QMutex *m_mutex;
+    QStringList m_hints;
     uint m_percentage = 101;
     uint m_status = 0;
     bool m_cancelled = false;

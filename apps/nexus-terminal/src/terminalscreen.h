@@ -97,6 +97,9 @@ public:
     /// Interprets output of the program. Call flush() after the last part.
     void feed(QByteArrayView bytes);
     void flush();
+    /// Undoes what a program that crashed left switched on, such as the mouse
+    /// or the alternate screen, and starts a new line for the next one.
+    void resetModes();
     void resize(int rows, int columns);
 
     [[nodiscard]] int rows() const { return m_rows; }
@@ -122,6 +125,8 @@ public:
     /// Colours reported to programs that ask, which use them to find out
     /// whether the theme is dark.
     void setReportedColors(QRgb text, QRgb fill);
+    /// True while output() sends an answer to the program, not the user's input.
+    [[nodiscard]] bool isAnswering() const { return m_feeding; }
 
     // What the user does. The results are sent with output().
     /// Returns false for keys that mean nothing to a terminal.
@@ -174,6 +179,7 @@ private:
     bool m_cursorVisible = true;
     bool m_cursorBlinks = true;
     int m_cursorShape = 1;
+    bool m_cursorChosen = false;
     bool m_alternateScreen = false;
     MouseMode m_mouseMode = MouseMode::None;
     QString m_title;
@@ -181,6 +187,9 @@ private:
     QByteArray m_colorQuery;
     QRgb m_reportedText = 0xff000000;
     QRgb m_reportedFill = 0xffffffff;
+    bool m_feeding = false;
+    bool m_titleDirty = false;
+    bool m_rang = false;
     // Catches output instead of sending it, to ask libvterm for its modes.
     QByteArray *m_probe = nullptr;
 };

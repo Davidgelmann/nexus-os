@@ -24,14 +24,6 @@ T.AbstractButton {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Behavior on width {
-        NumberAnimation {
-            duration: Theme.durationNormal
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.easeGlide
-        }
-    }
-
     background: Rectangle {
         radius: Theme.radiusMd
         color: picture.status === RemoteImage.Ready ? "transparent" : Qt.alpha(Theme.colors.surfaceHover, 0.6)

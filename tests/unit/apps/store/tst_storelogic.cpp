@@ -75,11 +75,11 @@ private Q_SLOTS:
         QTest::addColumn<bool>("essential");
         for (const char *name : {"nexus-shell", "nexus-store", "plasma-desktop", "plasma-workspace", "kwin-wayland",
                                  "systemd", "systemd-sysv", "libc6", "linux-image-generic", "sddm", "libkf6kiocore6",
-                                 "libqt6core6t64", "apt", "dbus", "packagekit", "kwin-common:amd64"}) {
+                                 "libqt6core6t64", "apt", "dbus", "packagekit", "bash", "tar", "zlib1g", "libkf6i18n6", "kwin-common:amd64"}) {
             QTest::newRow(name) << true;
         }
         for (const char *name : {"kate", "kdenlive", "plasma-discover", "nexuiz", "aptitude", "libkate1", "flatpak-builder",
-                                 "kwave", "gimp", "libreoffice-writer"}) {
+                                 "kwave", "gimp", "tartube", "dash-to-dock", "libreoffice-writer"}) {
             QTest::newRow(name) << false;
         }
     }

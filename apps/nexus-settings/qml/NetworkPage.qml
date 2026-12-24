@@ -67,14 +67,15 @@ NexusPage {
                 return;
             }
             const failure = qsTr("Could not connect to %1.").arg(ssid);
-            const rejected = ["Failed", "NotAuthorized", "InvalidArgument"].includes(problem.name);
-            const secured = ["wep", "wpa", "wpa3"].includes(security);
+            // The service's name for a password that is missing or wrong.
+            const wrongPassword = problem.name === "InvalidArgument" && security !== "none";
+            const reason = wrongPassword ? failure + " " + qsTr("Check the password and try again.") : network.describe(failure, problem.name, problem.message);
             if (asked)
-                wifiDialog.fail(rejected && password.length > 0 ? failure + " " + qsTr("Check the password and try again.") : network.describe(failure, problem.name, problem.message));
-            else if (rejected && secured && password.length === 0 && visible && !wifiDialog.open)
+                wifiDialog.fail(reason);
+            else if (wrongPassword && password.length === 0 && visible && !wifiDialog.open)
                 wifiDialog.ask(ssid, security, failure + " " + qsTr("The saved password may be wrong. Enter it again."));
             else
-                network.error = network.describe(failure, problem.name, problem.message);
+                network.error = reason;
         });
     }
 

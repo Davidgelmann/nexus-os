@@ -1,5 +1,8 @@
 #include "welcometest.h"
 
+#include <QAnimationDriver>
+#include <QSignalSpy>
+
 using namespace Qt::StringLiterals;
 
 namespace
@@ -7,12 +10,34 @@ namespace
 
 constexpr int StepCount = 6;
 
-QStringList linkedApplications()
+/// Moves animations by a fixed step per frame, so a busy computer cannot change
+/// what a frame shows.
+class SteppedClock : public QAnimationDriver
 {
-    return {u"io.github.davidgelmann.NexusControlCenter"_s, u"io.github.davidgelmann.NexusTerminal"_s,
-            u"io.github.davidgelmann.NexusSettings"_s,      u"io.github.davidgelmann.NexusUpdateCenter"_s,
-            u"io.github.davidgelmann.NexusFiles"_s,         u"io.github.davidgelmann.NexusStore"_s};
-}
+public:
+    void nextFrame()
+    {
+        constexpr int frameStep = 16;
+        // Qt starts new animations from the event loop.
+        QCoreApplication::processEvents();
+        m_elapsed += frameStep;
+        advanceAnimation();
+    }
+
+    void advance() override {}
+    [[nodiscard]] qint64 elapsed() const override { return m_elapsed; }
+
+protected:
+    // Qt counts from zero each time the first animation starts.
+    void start() override
+    {
+        m_elapsed = 0;
+        QAnimationDriver::start();
+    }
+
+private:
+    qint64 m_elapsed = 0;
+};
 
 } // namespace
 
@@ -61,10 +86,10 @@ private Q_SLOTS:
     {
         m_environment = std::make_unique<welcometest::Environment>();
         QVERIFY(m_environment->ready());
-        for (const QString &id : linkedApplications()) {
+        for (const QString &id : welcometest::linkedApplications()) {
             QVERIFY(m_environment->install(id));
         }
-        QVERIFY(m_environment->install(u"calamares"_s));
+        QVERIFY(m_environment->install(u"nexus-installer"_s));
     }
 
     void init()
@@ -175,17 +200,48 @@ private Q_SLOTS:
 
     void paneFlowsBetweenSteps()
     {
+        SteppedClock clock;
+        clock.install();
         QVERIFY(load());
-        QTest::qWait(500);
         const auto *pane = item("pane");
         const qreal before = pane->width();
+        const auto goal = [pane] { return pane->property("goal").toRectF().width(); };
         m_window->setProperty("step", 1);
-        const qreal after = pane->property("goal").toRectF().width();
+        const qreal after = goal();
         QVERIFY(after > before);
-        QTRY_VERIFY_WITH_TIMEOUT(pane->width() > before + 20, 400);
+        constexpr int framesOnTheWay = 8;
+        for (int i = 0; i < framesOnTheWay; ++i) {
+            clock.nextFrame();
+        }
+        QVERIFY(pane->width() > before + 20);
         QVERIFY(pane->width() < after);
         QVERIFY(apptest::savePicture(m_window, QStringLiteral(SCREENSHOT_DIR), u"welcome-transition"_s));
-        QTRY_COMPARE(pane->width(), after);
+        constexpr int framesToTheEnd = 30;
+        for (int i = 0; i < framesToTheEnd; ++i) {
+            clock.nextFrame();
+        }
+        QCOMPARE(pane->width(), goal());
+        QVERIFY(welcometest::settled(m_window));
+    }
+
+    void solidGreetingHasNoDrops()
+    {
+        QVERIFY(
+            m_environment->write(u"config/nexus-os/nexus-shell.conf"_s, "[appearance]\nreducedTransparency=true\n"));
+        QVERIFY(load());
+        QVERIFY(item("pane")->property("solid").toBool());
+        QVERIFY(m_window->findChild<QQuickItem *>(u"glassDrop"_s) != nullptr);
+        QVERIFY(item("glassDrop") == nullptr);
+        QVERIFY(apptest::savePicture(m_window, QStringLiteral(SCREENSHOT_DIR), u"welcome-greeting-solid"_s));
+    }
+
+    void closeShortcutOfTheTipsWorks()
+    {
+        QVERIFY(load());
+        const QSignalSpy quit(m_engine.get(), &QQmlEngine::quit);
+        // Ctrl+Q on Wayland. The platform of the tests knows only the Exit key.
+        QTest::keySequence(m_window, QKeySequence::keyBindings(QKeySequence::Quit).constFirst());
+        QTRY_COMPARE(quit.count(), 1);
     }
 
     void reducedMotionChangesStepsAtOnce()
@@ -246,11 +302,13 @@ private Q_SLOTS:
         QVERIFY(item("installButton") == nullptr);
         cleanup();
 
+        // The name does not rise with it, so the picture shows it at rest.
+        QVERIFY(m_environment->write(u"config/nexus-os/nexus-shell.conf"_s, "[appearance]\nreducedMotion=true\n"));
         QVERIFY(load({{u"live"_s, true}}));
         QTRY_VERIFY(item("installButton") != nullptr);
         QVERIFY(welcometest::savePicture(m_window, u"live-light"_s));
         apptest::click(item("installButton"));
-        QTRY_VERIFY(m_environment->started(u"calamares"_s));
+        QTRY_VERIFY(m_environment->started(u"nexus-installer"_s));
     }
 
     void missingApplicationIsReported()
@@ -262,34 +320,6 @@ private Q_SLOTS:
         QVERIFY(item("problem")->property("text").toString().contains(u"not installed"_s));
         QVERIFY(welcometest::goTo(m_window, 4));
         QVERIFY(item("problem") == nullptr);
-    }
-
-    void pictures_data()
-    {
-        QTest::addColumn<QString>("mode");
-        QTest::addColumn<QSize>("size");
-        QTest::newRow("light") << u"Light"_s << QSize(1080, 720);
-        QTest::newRow("dark") << u"Dark"_s << QSize(1080, 720);
-        QTest::newRow("narrow-light") << u"Light"_s << QSize(480, 720);
-        QTest::newRow("narrow-dark") << u"Dark"_s << QSize(480, 720);
-    }
-
-    void pictures()
-    {
-        QFETCH(const QString, mode);
-        QFETCH(const QSize, size);
-        QVERIFY(m_environment->write(u"config/nexus-os/nexus-shell.conf"_s,
-                                     "[appearance]\ncolorMode=" + mode.toLatin1() + "\n"));
-        QVERIFY(load());
-        m_window->resize(size);
-        QTest::qWait(500); // The name rises when the window opens.
-        const QStringList names = m_window->property("stepIds").toStringList();
-        QCOMPARE(names.size(), StepCount);
-        for (int i = 0; i < StepCount; ++i) {
-            QVERIFY(welcometest::goTo(m_window, i));
-            QVERIFY(
-                welcometest::savePicture(m_window, names.at(i) + u'-' + QLatin1StringView(QTest::currentDataTag())));
-        }
     }
 };
 

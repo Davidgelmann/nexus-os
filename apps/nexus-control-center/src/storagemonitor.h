@@ -23,6 +23,8 @@ class StorageMonitor : public QObject
     Q_PROPERTY(QVariantList disks READ disks NOTIFY disksChanged)
     /// UDisks2 answered.
     Q_PROPERTY(bool disksKnown READ disksKnown NOTIFY disksChanged)
+    /// Everything in it is deleted by emptyCache().
+    Q_PROPERTY(QString cacheFolder READ cacheFolder CONSTANT)
     /// Bytes, or -1 while unknown.
     Q_PROPERTY(double cacheSize READ cacheSize NOTIFY cleanupChanged)
     Q_PROPERTY(double trashSize READ trashSize NOTIFY cleanupChanged)
@@ -38,6 +40,7 @@ public:
     [[nodiscard]] QVariantList fileSystems() const { return m_fileSystems; }
     [[nodiscard]] QVariantList disks() const { return m_disks; }
     [[nodiscard]] bool disksKnown() const { return m_disksKnown; }
+    [[nodiscard]] static QString cacheFolder();
     [[nodiscard]] double cacheSize() const { return m_cacheSize; }
     [[nodiscard]] double trashSize() const { return m_trashSize; }
     [[nodiscard]] bool cacheUsable() const { return m_cacheUsable; }
@@ -77,7 +80,8 @@ private:
     bool m_disksKnown = false;
     double m_cacheSize = -1;
     double m_trashSize = -1;
-    bool m_cacheUsable = false;
+    /// Until it was measured, nothing speaks against it.
+    bool m_cacheUsable = true;
     bool m_cleaning = false;
     QFutureWatcher<QList<FileSystem>> m_mounts;
     QFutureWatcher<FolderResult> m_measured;

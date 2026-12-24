@@ -1,5 +1,4 @@
 import QtQuick
-import Nexus.UI
 import Nexus.AppKit
 
 SidebarWindow {
@@ -8,9 +7,6 @@ SidebarWindow {
     // Files of the system that are only read. Tests use their own.
     property string logDirectory: "/var/log/apt"
     property string offlineResultFile: "/var/lib/PackageKit/offline-update-competed" // Spelled like this in PackageKit.
-
-    readonly property bool creatingSnapshot: backend.system.phase === SystemUpdates.Snapshot
-    property bool leaving: false
 
     title: qsTr("Update Center")
     heading: qsTr("Update Center")
@@ -32,18 +28,6 @@ SidebarWindow {
         }
     ]
 
-    // A running job belongs to the service and goes on without this window. Only
-    // the step from the snapshot to the installation is done here.
-    onClosing: close => {
-        if (creatingSnapshot && !leaving) {
-            close.accepted = false;
-            leaveDialog.show();
-        }
-    }
-    onCreatingSnapshotChanged: {
-        if (!creatingSnapshot)
-            leaveDialog.close();
-    }
     onCurrentPageChanged: {
         if (currentPage === "history")
             history.reload();
@@ -78,21 +62,6 @@ SidebarWindow {
         objectName: "updatesPage"
         backend: root.backend
         systemStatus: root.systemStatus
-
-        NexusDialog {
-            id: leaveDialog
-
-            objectName: "leaveDialog"
-            title: qsTr("Close before the updates start?")
-            text: qsTr("The snapshot is still being created. If you close this window now, the updates will not be installed. Once they have started, you can close it.")
-            confirmText: qsTr("Close anyway")
-            cancelText: qsTr("Keep open")
-            destructive: true
-            onAccepted: {
-                root.leaving = true;
-                root.close();
-            }
-        }
     }
 
     HistoryPage {

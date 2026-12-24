@@ -30,7 +30,10 @@ Item {
         radius: height / 2
         color: root.fill
 
+        // A hidden page would otherwise keep the window drawing.
         Behavior on width {
+            enabled: root.visible
+
             NumberAnimation {
                 duration: Theme.durationSlow
                 easing.type: Easing.BezierSpline
@@ -39,6 +42,8 @@ Item {
         }
 
         Behavior on color {
+            enabled: root.visible
+
             ColorAnimation {
                 duration: Theme.durationNormal
             }

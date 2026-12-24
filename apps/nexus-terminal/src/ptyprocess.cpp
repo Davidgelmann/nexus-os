@@ -32,6 +32,9 @@ namespace
 
 // Leaves most of a frame for drawing.
 constexpr qint64 ReadBudgetMs = 8;
+// Small, because a few bytes can make the screen do much work, such as scrolling
+// all of it, and the time is only checked between two parts.
+constexpr std::size_t ReadSize = 512;
 // How long to wait for output that is still on its way when the program ends
 // but something it left behind keeps the terminal open.
 constexpr std::chrono::milliseconds LastOutputWait{200};
@@ -130,7 +133,13 @@ PtyProcess::PtyProcess(QObject *parent)
 {
     m_lastOutput.setSingleShot(true);
     m_lastOutput.setInterval(LastOutputWait);
-    connect(&m_lastOutput, &QTimer::timeout, this, &PtyProcess::finish);
+    connect(&m_lastOutput, &QTimer::timeout, this, [this] {
+        // On a busy computer the last output can be here, but not read yet.
+        read();
+        if (running()) {
+            finish();
+        }
+    });
 }
 
 PtyProcess::~PtyProcess()
@@ -266,9 +275,14 @@ void PtyProcess::write(const QByteArray &bytes)
         return;
     }
     if (m_pending.size() + bytes.size() > MaximumPending) {
-        qCWarning(lcPty) << "Dropping" << bytes.size() << "bytes of input that the program does not read";
+        // Only once, because output with endless questions would fill the log.
+        if (!m_dropping) {
+            qCWarning(lcPty) << "Dropping input that the program does not read";
+        }
+        m_dropping = true;
         return;
     }
+    m_dropping = false;
     m_pending += bytes;
     writePending();
 }
@@ -302,7 +316,7 @@ pid_t PtyProcess::foregroundGroup() const
 
 void PtyProcess::read()
 {
-    std::array<char, 16384> buffer; // NOLINT(cppcoreguidelines-pro-type-member-init)
+    std::array<char, ReadSize> buffer; // NOLINT(cppcoreguidelines-pro-type-member-init)
     QElapsedTimer elapsed;
     elapsed.start();
     bool closed = false;

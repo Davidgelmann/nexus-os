@@ -53,7 +53,7 @@ QString LocaleSettings::formats() const
 
 bool LocaleSettings::isLocaleName(const QString &locale)
 {
-    static const QRegularExpression pattern(u"^[a-z]{2,3}(_[A-Z]{2,3})?(\\.[A-Za-z0-9-]+)?(@[a-z]+)?$"_s);
+    static const QRegularExpression pattern(u"^[a-z]{2,3}(_[A-Z]{2,3})?(\\.[A-Za-z0-9-]+)?(@[a-z]+)?\\z"_s);
     return pattern.match(locale).hasMatch();
 }
 
@@ -122,8 +122,8 @@ void LocaleSettings::setLanguage(const QString &locale)
     const QStringList current = value(u"Locale"_s).toStringList();
     for (const QString &assignment : current) {
         const QString name = assignment.section(u'=', 0, 0);
-        // LANGUAGE would keep the old language, because it is stronger than LANG.
-        if (name != "LANG"_L1 && name != "LANGUAGE"_L1) {
+        // The others would keep the old language, because they are stronger than LANG.
+        if (name != "LANG"_L1 && name != "LANGUAGE"_L1 && name != "LC_MESSAGES"_L1) {
             assignments.append(assignment);
         }
     }

@@ -6,9 +6,12 @@
 #include <KIO/Job>
 
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QHash>
 #include <QMimeType>
 #include <QSet>
+
+#include <chrono>
 
 using namespace Qt::StringLiterals;
 
@@ -17,6 +20,9 @@ namespace
 
 /// Time that finding file types may take from the interface in one go.
 constexpr qint64 TypeSliceMs = 6;
+
+/// Longer than KIO needs to show a change on its own.
+constexpr auto RecheckAfter = std::chrono::milliseconds(900);
 
 QCollator makeCollator()
 {
@@ -40,6 +46,21 @@ FolderSource::FolderSource(QObject *parent)
     m_typeTimer.setInterval(0);
     connect(&m_typeTimer, &QTimer::timeout, this, &FolderSource::findTypes);
 
+    // KIO compares the time of a folder in whole seconds. After two changes
+    // within one it can go on showing a file that is gone.
+    m_recheckTimer.setSingleShot(true);
+    m_recheckTimer.setInterval(RecheckAfter);
+    connect(&m_recheckTimer, &QTimer::timeout, this, [this] {
+        if (m_error.isEmpty() && !m_loading) {
+            m_lister.updateDirectory(m_url);
+        }
+    });
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
+        if (!m_recheckTimer.isActive()) {
+            m_recheckTimer.start();
+        }
+    });
+
     connect(&m_lister, &KCoreDirLister::newItems, this, &FolderSource::add);
     connect(&m_lister, &KCoreDirLister::itemsDeleted, this, &FolderSource::remove);
     connect(&m_lister, &KCoreDirLister::refreshItems, this, &FolderSource::change);
@@ -53,6 +74,7 @@ FolderSource::FolderSource(QObject *parent)
     });
     connect(&m_lister, &KCoreDirLister::redirection, this, [this](const QUrl & /*from*/, const QUrl &to) {
         m_url = filenames::cleaned(to);
+        watch();
         Q_EMIT renamed(m_url);
     });
 }
@@ -70,7 +92,19 @@ void FolderSource::open(const QUrl &url)
     setError({});
     clear();
     setLoading(true);
+    watch();
     m_lister.openUrl(url);
+}
+
+void FolderSource::watch()
+{
+    m_recheckTimer.stop();
+    if (const QStringList before = m_watcher.directories(); !before.isEmpty()) {
+        m_watcher.removePaths(before);
+    }
+    if (m_url.isLocalFile() && QFileInfo(m_url.toLocalFile()).isDir()) {
+        m_watcher.addPath(m_url.toLocalFile());
+    }
 }
 
 void FolderSource::refresh()
@@ -84,6 +118,7 @@ void FolderSource::refresh()
         setError({});
         clear();
         setLoading(true);
+        watch();
         m_lister.openUrl(url, KCoreDirLister::Reload);
     }
 }

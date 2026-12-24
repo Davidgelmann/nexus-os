@@ -35,13 +35,8 @@ NexusPage {
     // "", "searching", "done" or "failed"
     property string driverState
     property string driverProblem
-    // The package being installed, and its job once the service named it.
+    // The package being installed.
     property string installing
-    property string job
-    property real fraction: -1
-    property string stage
-    // A job can finish before the call that started it returns.
-    property var earlyResults: ({})
     property string message
     property bool messageIsError: false
 
@@ -72,35 +67,26 @@ NexusPage {
     function install(packageName: string): void {
         message = "";
         installing = packageName;
-        job = "";
-        fraction = -1;
-        stage = "";
-        earlyResults = {};
         hardware.call("InstallDriver", [packageName], (error, result) => {
-            if (error) {
+            if (error)
                 root.finish(false, error.name, error.message);
-                return;
-            }
-            root.job = result;
-            const early = root.earlyResults[result];
-            if (early)
-                root.finish(early[1], early[2], early[3]);
+            else
+                job.jobId = result;
         });
     }
 
     function finish(success: bool, error: string, details: string): void {
         const packageName = installing;
         installing = "";
-        job = "";
-        const name = error.split(".").pop();
+        job.jobId = "";
         if (success) {
             report(qsTr("%1 is installed. Restart the computer to use it.").arg(packageName), false);
             findDrivers();
-        } else if (name === "NotAuthorized" || name === "Cancelled") {
+        } else if (error === "NotAuthorized" || error === "Cancelled") {
             // The person changed their mind, which is not a fault.
             report(qsTr("Nothing was installed, because permission was not given."), false);
         } else {
-            report(Format.problem(qsTr("%1 could not be installed.").arg(packageName), name, details), true);
+            report(Format.problem(qsTr("%1 could not be installed.").arg(packageName), error, details), true);
         }
     }
 
@@ -120,24 +106,15 @@ NexusPage {
                     root.findDrivers();
             } else {
                 root.driverState = "";
-                if (root.installing !== "")
-                    root.finish(false, "", qsTr("The hardware service stopped."));
             }
         }
+    }
 
-        function onNotified(name: string, details: list<var>): void {
-            if (root.installing === "")
-                return;
-            if (name === "JobProgress" && details[0] === root.job) {
-                root.fraction = details[1];
-                root.stage = details[2];
-            } else if (name === "JobFinished") {
-                if (root.job === "")
-                    root.earlyResults[details[0]] = [...details];
-                else if (details[0] === root.job)
-                    root.finish(details[1], details[2], details[3]);
-            }
-        }
+    NexusJob {
+        id: job
+
+        service: root.hardware
+        onFinished: (success, error, details) => root.finish(success, error, details)
     }
 
     MessageBanner {
@@ -291,8 +268,8 @@ NexusPage {
                 NexusProgressBar {
                     Layout.fillWidth: true
                     visible: driver.busy
-                    indeterminate: root.fraction < 0
-                    value: Math.max(0, root.fraction)
+                    indeterminate: job.fraction < 0
+                    value: Math.max(0, job.fraction)
                     accessibleName: qsTr("Installing %1").arg(driver.modelData.package)
                 }
 
@@ -301,7 +278,7 @@ NexusPage {
                     visible: driver.busy && text.length > 0
                     role: NexusLabel.Role.Secondary
                     font.pixelSize: Theme.fontCaption
-                    text: root.stage
+                    text: job.stage
                 }
             }
         }

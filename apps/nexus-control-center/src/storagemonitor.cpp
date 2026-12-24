@@ -31,11 +31,6 @@ const QString DisksService = u"org.freedesktop.UDisks2"_s;
 const QString DisksPath = u"/org/freedesktop/UDisks2"_s;
 const QString DisksInterface = u"org.freedesktop.DBus.ObjectManager"_s;
 
-QString cacheFolder()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation);
-}
-
 QStringList preciousFolders()
 {
     QStringList result{QDir::homePath()};
@@ -116,9 +111,15 @@ StorageMonitor::StorageMonitor(QObject *parent)
         } else {
             Q_EMIT failed(tr("The cache folder could not be opened."));
         }
-        measure();
+        // Replaces a count that began before the files were gone.
+        m_measured.setFuture(QtConcurrent::run(measureCache, cacheFolder()));
         readMounts();
     });
+}
+
+QString StorageMonitor::cacheFolder()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation);
 }
 
 void StorageMonitor::setActive(bool active)

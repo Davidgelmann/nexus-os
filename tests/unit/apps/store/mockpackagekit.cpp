@@ -13,6 +13,7 @@ namespace
 
 constexpr auto transactionInterface = "org.freedesktop.PackageKit.Transaction"_L1;
 constexpr qulonglong installedFilter = 1ULL << 2;
+constexpr qulonglong onlyTrustedFlag = 1ULL << 1;
 constexpr qulonglong simulateFlag = 1ULL << 2;
 
 // PackageKit's numbers.
@@ -25,6 +26,7 @@ constexpr uint statusRefresh = 7;
 constexpr uint statusInstall = 9;
 constexpr uint exitFailed = 2;
 constexpr uint exitCancelled = 3;
+constexpr uint errorInternal = 4;
 constexpr uint errorNotFound = 8;
 constexpr uint errorDependencies = 13;
 constexpr uint errorCancelled = 17;
@@ -45,12 +47,20 @@ MockTransaction::MockTransaction(QDBusConnection bus, QString path, MockPackages
     m_bus.registerObject(m_path, this, QDBusConnection::ExportAllContents);
 }
 
-void MockTransaction::SetHints(const QStringList & /*hints*/) {}
+void MockTransaction::SetHints(const QStringList &hints)
+{
+    m_hints = hints;
+}
+
+bool MockTransaction::isSafe(qulonglong flags) const
+{
+    return (flags & onlyTrustedFlag) != 0 && m_hints.contains(u"interactive=true"_s);
+}
 
 QString MockTransaction::idOf(const QString &name) const
 {
     const auto package = m_state->packages.value(name);
-    return name + u';' + package.version + ";amd64;"_L1 + (package.installed ? "installed:ubuntu"_L1 : "ubuntu"_L1);
+    return name + u';' + package.version + ";amd64;"_L1 + (package.installed ? "manual:ubuntu-resolute-main"_L1 : "ubuntu-resolute-universe"_L1);
 }
 
 void MockTransaction::finish(uint exit)
@@ -100,7 +110,8 @@ void MockTransaction::GetDetails(const QStringList &ids)
 {
     const QMutexLocker lock(m_mutex);
     for (const QString &id : ids) {
-        Q_EMIT Details({{u"package-id"_s, id}, {u"size"_s, m_state->packages.value(nameOf(id)).size}});
+        Q_EMIT Details({{u"package-id"_s, id}, {u"size"_s, 3 * m_state->packages.value(nameOf(id)).size},
+                         {u"download-size"_s, m_state->packages.value(nameOf(id)).size}});
     }
     finish();
 }
@@ -112,6 +123,10 @@ void MockTransaction::InstallPackages(qulonglong flags, const QStringList &ids)
     const bool simulate = (flags & simulateFlag) != 0;
     m_state->log.append((simulate ? "simulate install "_L1 : "install "_L1) + name);
     const QStringList removed = m_state->removedBy.value(name);
+    if (!isSafe(flags)) {
+        fail(errorInternal, u"Needs only-trusted and interactive=true"_s);
+        return;
+    }
     if (!m_state->packages.contains(name)) {
         fail(errorNotFound, u"No such package"_s);
         return;
@@ -140,6 +155,14 @@ void MockTransaction::RemovePackages(qulonglong flags, const QStringList &ids, b
     const bool simulate = (flags & simulateFlag) != 0;
     m_state->log.append((simulate ? "simulate remove "_L1 : "remove "_L1) + name);
     const QStringList removed = m_state->removedWith.value(name);
+    if (!isSafe(flags)) {
+        fail(errorInternal, u"Needs only-trusted and interactive=true"_s);
+        return;
+    }
+    if (const uint error = simulate ? std::exchange(m_state->nextSimulationError, 0) : 0; error != 0) {
+        fail(error, u"The test asked for this"_s);
+        return;
+    }
     if (!removed.isEmpty() && !allowDependents) {
         fail(errorDependencies, u"Other packages need it"_s);
         return;

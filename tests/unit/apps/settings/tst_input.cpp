@@ -125,6 +125,25 @@ private Q_SLOTS:
         QCOMPARE(again.layouts().at(0).toMap().value(u"label"_s).toString(), u"English (US)"_s);
     }
 
+    void keepsOtherKeyboardSettings()
+    {
+        {
+            QFile file(configPath());
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("[Layout]\nModel=pc105\nOptions=caps:escape\nResetOldOptions=true\nUse=true\n"
+                       "LayoutList=us\nVariantList=\n\n[Other]\nkey=value\n");
+        }
+        KeyboardLayouts layouts(m_bus, u"kxkbrc"_s, rules());
+        layouts.load();
+        layouts.add(u"fr"_s);
+        QCOMPARE(entry("LayoutList"), u"us,fr"_s);
+        QCOMPARE(entry("Model"), u"pc105"_s);
+        QCOMPARE(entry("Options"), u"caps:escape"_s);
+        QCOMPARE(entry("ResetOldOptions"), u"true"_s);
+        const KConfig config(u"kxkbrc"_s, KConfig::NoGlobals);
+        QCOMPARE(config.group(u"Other"_s).readEntry("key", QString()), u"value"_s);
+    }
+
     void holdsFourLayouts()
     {
         KeyboardLayouts layouts(m_bus, u"kxkbrc"_s, rules());

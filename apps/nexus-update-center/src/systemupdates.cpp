@@ -11,16 +11,16 @@ namespace
 {
 
 constexpr qint64 Day = 86400;
-/// The service may create snapshots of the kind "update" itself, and a second
-/// attempt should not make another one.
-constexpr qint64 RecentSnapshot = 600;
+/// Older package lists say nothing about today. LastChecked leaves out what
+/// apt's own timer does, so this is not as short as a day.
+constexpr qint64 Week = 7 * Day;
 
 constexpr std::array Kinds{"security"_L1, "bugfix"_L1, "enhancement"_L1, "normal"_L1, "blocked"_L1};
 
 } // namespace
 
 SystemUpdates::SystemUpdates(QObject *parent)
-    : ServiceState(u"Updates"_s, parent)
+    : ServiceState(parent)
 {
     // Runs after QML has set every property.
     m_automaticCheckTimer.setSingleShot(true);
@@ -30,28 +30,16 @@ SystemUpdates::SystemUpdates(QObject *parent)
 
 QString SystemUpdates::normalKind(const QString &kind) const
 {
-    // The contract does not list the kinds, so this goes by words.
-    const QString name = kind.toLower();
-    const auto has = [&](QLatin1StringView word) { return name.contains(word); };
-    if (has("check"_L1) || has("refresh"_L1)) {
-        return u"check"_s;
-    }
-    if (has("prepare"_L1) || has("offline"_L1) || has("download"_L1)) {
+    if (kind == "prepare-offline"_L1) {
         return u"prepare"_s;
     }
-    if (has("install"_L1) || has("update"_L1)) {
-        return u"install"_s;
-    }
-    return u"other"_s;
+    return kind == "check"_L1 || kind == "install"_L1 || kind == "prepare"_L1 ? kind : u"other"_s;
 }
 
 SystemUpdates::Phase SystemUpdates::phase() const
 {
     if (!ready()) {
         return connecting() ? Connecting : Unavailable;
-    }
-    if (m_creatingSnapshot) {
-        return Snapshot;
     }
     if (jobs().expecting()) {
         return jobs().expectedKind() == "check"_L1 ? Checking : Starting;
@@ -69,16 +57,33 @@ SystemUpdates::Phase SystemUpdates::phase() const
     if (!failedAction().isEmpty()) {
         return Failed;
     }
-    if (values().value(u"OfflinePrepared"_s).toBool()) {
+    // A prepared update belongs to the state that the restart leaves.
+    if (values().value(u"OfflinePrepared"_s).toBool() && !installBlocked()) {
         return Prepared;
     }
     if (m_count > 0) {
         return Available;
     }
-    if (rebootRequired()) {
+    if (rebootRequired() && !installBlocked()) {
         return RestartRequired;
     }
-    return lastChecked() > 0 ? UpToDate : NotChecked;
+    if (lastChecked() == 0) {
+        return NotChecked;
+    }
+    return checkIsCurrent() ? UpToDate : Outdated;
+}
+
+bool SystemUpdates::checkIsCurrent() const
+{
+    const qint64 age = QDateTime::currentSecsSinceEpoch() - lastChecked();
+    return !m_checkFailed && age < Week && age > -Day;
+}
+
+void SystemUpdates::jobEnded(const QString &kind, bool success)
+{
+    if (kind == "check"_L1) {
+        m_checkFailed = !success;
+    }
 }
 
 qint64 SystemUpdates::lastChecked() const
@@ -155,6 +160,21 @@ bool SystemUpdates::restorePending() const
     return m_recoveryReady && !m_recoveryValues.value(u"PendingRestore"_s).toString().isEmpty();
 }
 
+QString SystemUpdates::bootedSnapshot() const
+{
+    // Older versions of the service do not have the property.
+    return m_recoveryReady ? m_recoveryValues.value(u"BootedSnapshot"_s).toString() : QString();
+}
+
+qint64 SystemUpdates::bootedSnapshotTime() const
+{
+    const QString id = bootedSnapshot();
+    const QVariantList snapshots = m_recoveryValues.value(u"Snapshots"_s).toList();
+    const auto booted = std::ranges::find_if(
+        snapshots, [&](const QVariant &snapshot) { return snapshot.toMap().value(u"id"_s).toString() == id; });
+    return id.isEmpty() || booted == snapshots.end() ? 0 : booted->toMap().value(u"created"_s).toLongLong();
+}
+
 qint64 SystemUpdates::newestSnapshot() const
 {
     qint64 newest = 0;
@@ -163,12 +183,6 @@ qint64 SystemUpdates::newestSnapshot() const
         newest = std::max(newest, snapshot.toMap().value(u"created"_s).toLongLong());
     }
     return recoverySupported() ? newest : 0;
-}
-
-void SystemUpdates::setSnapshotFirst(bool enabled)
-{
-    m_snapshotFirst = enabled;
-    Q_EMIT changed();
 }
 
 void SystemUpdates::setAutomaticCheck(bool enabled)
@@ -186,62 +200,22 @@ void SystemUpdates::check()
     Q_EMIT checkStarted();
 }
 
-bool SystemUpdates::needsSnapshot() const
-{
-    if (!m_snapshotFirst || !recoverySupported()) {
-        return false;
-    }
-    const qint64 age = QDateTime::currentSecsSinceEpoch() - newestSnapshot();
-    return age < 0 || age > RecentSnapshot;
-}
-
 void SystemUpdates::install(const QString &kind)
 {
-    if (busy() || !available() || m_count == 0) {
-        return;
-    }
-    m_wanted = kind;
-    dismiss();
-    if (!needsSnapshot()) {
-        startInstallation();
-        return;
-    }
-    m_creatingSnapshot = true;
-    Q_EMIT changed();
-    call(u"Recovery"_s, u"CreateSnapshot"_s, {tr("Before installing updates")},
-         [this](const QVariant &, const QString &errorName, const QString &message) {
-             m_creatingSnapshot = false;
-             if (errorName.isEmpty()) {
-                 startInstallation();
-             } else {
-                 fail({u"snapshot"_s, false, errorName, message});
-             }
-         });
-}
-
-void SystemUpdates::startInstallation()
-{
-    startJob(m_wanted, m_wanted == "prepare"_L1 ? u"PrepareOffline"_s : u"Install"_s);
-}
-
-void SystemUpdates::continueWithoutSnapshot()
-{
-    if (failedAction() == "snapshot"_L1 && !busy() && available()) {
-        startInstallation();
+    // No snapshot is requested here: the Recovery service makes one each time
+    // before packages change.
+    if (!busy() && available() && !installBlocked() && m_count > 0) {
+        startJob(kind, kind == "prepare"_L1 ? u"PrepareOffline"_s : u"Install"_s);
     }
 }
 
 void SystemUpdates::retry()
 {
     const QString action = failedAction();
-    if (action == "check"_L1) {
-        check();
-    } else if (action == "snapshot"_L1) {
-        install(m_wanted);
-    } else if (m_count > 0) {
+    if (action != "check"_L1 && m_count > 0) {
         install(action);
     } else {
-        // The list is gone, for example after half of the work was done.
+        // Without a list, half of the work may be done, so look first.
         check();
     }
 }
@@ -249,7 +223,7 @@ void SystemUpdates::retry()
 void SystemUpdates::cancelOffline()
 {
     dismiss();
-    call(u"Updates"_s, u"CancelOffline"_s, {}, [this](const QVariant &, const QString &errorName, const QString &) {
+    call(u"CancelOffline"_s, {}, [this](const QVariant &, const QString &errorName, const QString &) {
         if (!errorName.isEmpty()) {
             setProblem(u"cancel-offline"_s);
         }

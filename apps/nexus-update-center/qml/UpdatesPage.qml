@@ -55,14 +55,41 @@ NexusPage {
         objectName: "restorePending"
         Layout.fillWidth: true
         dismissible: false
-        text: root.updates.restorePending ? qsTr("The next restart goes back to a snapshot. Updates that you install before that will be gone. Restart first, then update.") : ""
+        text: root.updates.restorePending ? qsTr("The next restart goes back to a snapshot. Updates can be installed after that.") : ""
+
+        NexusButton {
+            objectName: "restartToRestore"
+            visible: root.backend.canRestart && !root.updates.busy
+            text: qsTr("Restart now…")
+            onClicked: restartDialog.show()
+        }
+    }
+
+    MessageBanner {
+        objectName: "bootedSnapshot"
+        Layout.fillWidth: true
+        dismissible: false
+        text: {
+            if (root.updates.bootedSnapshot.length === 0 || root.updates.restorePending)
+                return "";
+            const time = root.updates.bootedSnapshotTime;
+            const state = time > 0 ? qsTr("You started an older state of the system, from %1.").arg(Phrases.moment(time)) : qsTr("You started an older state of the system.");
+            return qsTr("%1 It lasts until the next restart, and updates can't be installed in it. If this state works better, you can keep it.").arg(state);
+        }
+
+        NexusButton {
+            objectName: "restoreBooted"
+            enabled: !root.backend.restoring
+            text: root.backend.restoring ? qsTr("Restoring…") : qsTr("Restore this state…")
+            onClicked: restoreDialog.show()
+        }
     }
 
     MessageBanner {
         objectName: "restartPending"
         Layout.fillWidth: true
         dismissible: false
-        text: root.updates.rebootRequired && root.updates.phase === SystemUpdates.Available ? qsTr("Earlier updates take effect after a restart.") : ""
+        text: root.updates.rebootRequired && !root.updates.installBlocked && root.updates.phase === SystemUpdates.Available ? qsTr("Earlier updates take effect after a restart.") : ""
 
         NexusButton {
             visible: root.backend.canRestart
@@ -78,11 +105,13 @@ NexusPage {
         text: {
             if (root.backend.restartError.length > 0)
                 return root.backend.restartError;
+            if (root.backend.restoreError.length > 0)
+                return root.backend.restoreError;
             if (root.recoveryError.length > 0)
                 return root.recoveryError;
             switch (root.updates.problem || root.backend.apps.problem) {
             case "cancel-job":
-                return qsTr("This step can't be stopped any more. It goes on until it is done.");
+                return qsTr("This step can't be stopped right now, so it goes on.");
             case "cancel-offline":
                 return qsTr("The planned installation could not be cancelled. It still happens during the next restart. Try again.");
             default:
@@ -91,6 +120,7 @@ NexusPage {
         }
         onDismissed: {
             root.backend.restartError = "";
+            root.backend.restoreError = "";
             root.recoveryError = "";
             root.dismissNotes();
         }
@@ -168,7 +198,6 @@ NexusPage {
         objectName: "recoveryCard"
         Layout.fillWidth: true
         updates: root.updates
-        options: root.backend.options
         unsupportedReason: root.backend.unsupportedReason
         canOpenRecovery: root.systemStatus.canOpenRecovery
         now: root.now
@@ -190,9 +219,38 @@ NexusPage {
 
         objectName: "restartDialog"
         title: qsTr("Restart now?")
-        text: root.updates.phase === SystemUpdates.Prepared ? qsTr("Save your work first. All programs close, and the updates are installed before the computer starts again. Do not turn it off meanwhile.") : qsTr("Save your work first. All programs close.")
+        text: {
+            const parts = [qsTr("Save your work first. All programs close.")];
+            if (root.updates.restorePending)
+                parts.push(qsTr("Then the system starts in the state of the snapshot."));
+            else if (root.updates.phase === SystemUpdates.Prepared)
+                parts.push(qsTr("The updates are installed before the computer starts again. Do not turn it off meanwhile."));
+            if (root.backend.apps.busy)
+                parts.push(qsTr("The work on your applications is not finished and stops."));
+            return parts.join(" ");
+        }
         confirmText: qsTr("Restart")
         onAccepted: root.backend.restart()
+    }
+
+    NexusDialog {
+        id: restoreDialog
+
+        objectName: "restoreDialog"
+        title: qsTr("Restore this state?")
+        text: qsTr("From the next restart on, the computer uses the system as it is in this snapshot. Programs, updates and system settings that came later are gone. Your personal files stay as they are, and the system that you replace is kept as another snapshot.")
+        confirmText: qsTr("Restore")
+        onAccepted: root.backend.keepBootedSnapshot()
+    }
+
+    // The question was asked for a state that is over. A restart now would stop
+    // an installation in the middle.
+    readonly property bool working: updates.busy
+    onWorkingChanged: {
+        if (working) {
+            installDialog.close();
+            restartDialog.close();
+        }
     }
 
     function dismissNotes(): void {

@@ -110,9 +110,10 @@ private Q_SLOTS:
         QCOMPARE(sample.temperatures[0].celsius, 45.5);
         QCOMPARE(sample.temperatures[0].critical, 100.0);
         QCOMPARE(sample.temperatures[2].label, u"Disk 2"_s);
-        QVERIFY(sample.battery);
-        QCOMPARE(sample.battery->level, 82);
-        QCOMPARE(sample.battery->state, u"Discharging"_s);
+        QVERIFY(sample.battery.has_value());
+        const Battery battery = sample.battery.value_or(Battery{});
+        QCOMPARE(battery.level, 82);
+        QCOMPARE(battery.state, u"Discharging"_s);
 
         // Nothing there at all.
         const SystemSample empty = readSystemSample({.proc = root + "/no"_L1, .sys = root + "/no"_L1});
