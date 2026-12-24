@@ -223,10 +223,7 @@ fn main() -> ExitCode {
 }
 
 /// The folder for results of one kind, below the state folder of the user.
-pub fn state_folder(
-    kind: &str,
-    get: impl Fn(&str) -> Option<OsString>,
-) -> Result<PathBuf, String> {
+pub fn state_folder(kind: &str, get: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, String> {
     let absolute = |name| {
         get(name)
             .map(PathBuf::from)

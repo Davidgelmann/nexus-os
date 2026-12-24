@@ -54,7 +54,9 @@ pub fn start(seconds: u32, as_json: bool) -> Result<(), Failure> {
         .filter_map(|tool| Some((tool, find_program(tool.name, path.as_deref())?)))
         .collect();
     if installed.is_empty() {
-        return Err(Failure::missing("Install vkmark or glmark2-es2-wayland first."));
+        return Err(Failure::missing(
+            "Install vkmark or glmark2-es2-wayland first.",
+        ));
     }
     let folder = state_folder("benchmarks", |name| std::env::var_os(name))
         .and_then(|folder| {
@@ -93,7 +95,11 @@ pub fn start(seconds: u32, as_json: bool) -> Result<(), Failure> {
     let file = folder.join(format!("{}.json", timestamp(started).replace(':', "-")));
     fs::write(&file, pretty(&result))
         .map_err(|error| Failure::failed(format!("{}: {error}.", file.display())))?;
-    print(&if as_json { pretty(&result) } else { text(&result) });
+    print(&if as_json {
+        pretty(&result)
+    } else {
+        text(&result)
+    });
     note(&format!("Saved {}.", file.display()));
     Ok(())
 }
@@ -107,7 +113,12 @@ fn run(tool: &Tool, program: &Path, seconds: u32) -> Value {
     let output = (|| {
         let mut child = command.stdout(Stdio::piped()).spawn()?;
         let mut output = String::new();
-        for line in child.stdout.take().into_iter().flat_map(|out| BufReader::new(out).lines()) {
+        for line in child
+            .stdout
+            .take()
+            .into_iter()
+            .flat_map(|out| BufReader::new(out).lines())
+        {
             output.push_str(&line?);
             output.push('\n');
         }
@@ -164,14 +175,13 @@ fn parse(tool: &Tool, output: &str) -> Value {
 }
 
 fn system_facts() -> Value {
-    let field = |file: &str, name, separator| {
-        files::field(&files::read(Path::new(file))?, name, separator)
-    };
+    let field =
+        |file: &str, name, separator| files::field(&files::read(Path::new(file))?, name, separator);
     let gpus: Vec<Value> = gpu::find(Path::new("/sys/bus/pci/devices"))
         .iter()
-        .map(|gpu| {
-            json!({ "address": gpu.address, "driver": gpu.driver, "discrete": gpu.discrete })
-        })
+        .map(
+            |gpu| json!({ "address": gpu.address, "driver": gpu.driver, "discrete": gpu.discrete }),
+        )
         .collect();
     json!({
         "os": field("/etc/os-release", "PRETTY_NAME", '='),
@@ -212,7 +222,12 @@ fn text(result: &Value) -> String {
     let mut output = String::new();
     let show = |value: &Value| value.as_str().unwrap_or("unknown").to_owned();
     let system = &result["system"];
-    let _ = writeln!(output, "{}, Linux {}", show(&system["os"]), show(&system["kernel"]));
+    let _ = writeln!(
+        output,
+        "{}, Linux {}",
+        show(&system["os"]),
+        show(&system["kernel"])
+    );
     let _ = writeln!(
         output,
         "{}, power profile {}",
@@ -224,7 +239,12 @@ fn text(result: &Value) -> String {
         if let Some(error) = tool["error"].as_str() {
             let _ = writeln!(output, "  Failed: {error}");
         }
-        let _ = writeln!(output, "  {}, driver {}", show(&tool["device"]), show(&tool["driver"]));
+        let _ = writeln!(
+            output,
+            "  {}, driver {}",
+            show(&tool["device"]),
+            show(&tool["driver"])
+        );
         if tool["software_renderer"] == true {
             let _ = writeln!(
                 output,
@@ -232,7 +252,12 @@ fn text(result: &Value) -> String {
             );
         }
         for scene in tool["scenes"].as_array().into_iter().flatten() {
-            let _ = writeln!(output, "  {:<12}{:>8} fps", show(&scene["scene"]), scene["fps"]);
+            let _ = writeln!(
+                output,
+                "  {:<12}{:>8} fps",
+                show(&scene["scene"]),
+                scene["fps"]
+            );
         }
         let _ = writeln!(output, "  {:<12}{:>8}", "Score", tool["score"]);
     }
@@ -263,7 +288,10 @@ mod tests {
         let vkmark = parse(&TOOLS[0], include_str!("../tests/data/vkmark.txt"));
         let glmark = parse(&TOOLS[1], include_str!("../tests/data/glmark2.txt"));
         for (result, tool) in [(&vkmark, &TOOLS[0]), (&glmark, &TOOLS[1])] {
-            assert_eq!(result["scenes"].as_array().unwrap().len(), tool.scenes.len());
+            assert_eq!(
+                result["scenes"].as_array().unwrap().len(),
+                tool.scenes.len()
+            );
             assert!(result["score"].as_f64().unwrap() > 0.0);
             assert_eq!(result["device"], "llvmpipe (LLVM 22.1.2, 256 bits)");
             assert_eq!(result["software_renderer"], true);

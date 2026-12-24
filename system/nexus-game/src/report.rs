@@ -204,14 +204,54 @@ struct Row {
 }
 
 const ROWS: [Row; 8] = [
-    Row { name: "Duration", key: "duration_s", unit: "s", value: |s| Some(s.seconds) },
-    Row { name: "Average", key: "average_fps", unit: "fps", value: |s| Some(s.average_fps) },
-    Row { name: "1 % low", key: "low_1_percent_fps", unit: "fps", value: |s| s.low_1_fps },
-    Row { name: "0.1 % low", key: "low_0_1_percent_fps", unit: "fps", value: |s| s.low_01_fps },
-    Row { name: "Median", key: "median_ms", unit: "ms", value: |s| Some(s.median_ms) },
-    Row { name: "99th percentile", key: "percentile_99_ms", unit: "ms", value: |s| Some(s.percentile_99_ms) },
-    Row { name: "Longest frame", key: "longest_ms", unit: "ms", value: |s| Some(s.longest_ms) },
-    Row { name: "Stutters", key: "stutters", unit: "", value: |s| Some(s.stutters as f64) },
+    Row {
+        name: "Duration",
+        key: "duration_s",
+        unit: "s",
+        value: |s| Some(s.seconds),
+    },
+    Row {
+        name: "Average",
+        key: "average_fps",
+        unit: "fps",
+        value: |s| Some(s.average_fps),
+    },
+    Row {
+        name: "1 % low",
+        key: "low_1_percent_fps",
+        unit: "fps",
+        value: |s| s.low_1_fps,
+    },
+    Row {
+        name: "0.1 % low",
+        key: "low_0_1_percent_fps",
+        unit: "fps",
+        value: |s| s.low_01_fps,
+    },
+    Row {
+        name: "Median",
+        key: "median_ms",
+        unit: "ms",
+        value: |s| Some(s.median_ms),
+    },
+    Row {
+        name: "99th percentile",
+        key: "percentile_99_ms",
+        unit: "ms",
+        value: |s| Some(s.percentile_99_ms),
+    },
+    Row {
+        name: "Longest frame",
+        key: "longest_ms",
+        unit: "ms",
+        value: |s| Some(s.longest_ms),
+    },
+    Row {
+        name: "Stutters",
+        key: "stutters",
+        unit: "",
+        value: |s| Some(s.stutters as f64),
+    },
 ];
 
 impl Row {
@@ -226,10 +266,18 @@ impl Row {
 
 fn describe(output: &mut String, report: &Report) {
     let system = &report.system;
-    let driver = if system.driver.is_empty() { "driver not logged" } else { &system.driver };
+    let driver = if system.driver.is_empty() {
+        "driver not logged"
+    } else {
+        &system.driver
+    };
     let _ = writeln!(output, "{}", report.file);
     let _ = writeln!(output, "  {}, {driver}", system.gpu);
-    let _ = writeln!(output, "  {}, {}, Linux {}", system.cpu, system.os, system.kernel);
+    let _ = writeln!(
+        output,
+        "  {}, {}, Linux {}",
+        system.cpu, system.os, system.kernel
+    );
     if is_software(&system.gpu) {
         let _ = writeln!(
             output,
@@ -244,7 +292,12 @@ pub fn text(reports: &[Report]) -> String {
         describe(&mut output, report);
         let _ = writeln!(output, "  {:<16}{:>12}", "Frames", report.statistics.frames);
         for row in &ROWS {
-            let _ = writeln!(output, "  {:<16}{:>12}", row.name, row.show(&report.statistics));
+            let _ = writeln!(
+                output,
+                "  {:<16}{:>12}",
+                row.name,
+                row.show(&report.statistics)
+            );
         }
         output.push('\n');
     }
@@ -403,7 +456,9 @@ mod tests {
 
     #[test]
     fn a_log_with_only_some_frames_is_an_error() {
-        let error = parse(&log("100,10,10000000\n100,10,110000000\n100,10,210000000\n"));
+        let error = parse(&log(
+            "100,10,10000000\n100,10,110000000\n100,10,210000000\n",
+        ));
         assert!(error.unwrap_err().contains("log_interval=0"));
     }
 

@@ -177,8 +177,16 @@ mod tests {
             fs::create_dir_all(folder.join("hwmon/hwmon3")).unwrap();
             fs::write(folder.join("class"), device.class).unwrap();
             fs::write(folder.join("vendor"), device.vendor).unwrap();
-            fs::write(folder.join("boot_vga"), if device.primary { "1\n" } else { "0\n" }).unwrap();
-            symlink(format!("../../drivers/{}", device.driver), folder.join("driver")).unwrap();
+            fs::write(
+                folder.join("boot_vga"),
+                if device.primary { "1\n" } else { "0\n" },
+            )
+            .unwrap();
+            symlink(
+                format!("../../drivers/{}", device.driver),
+                folder.join("driver"),
+            )
+            .unwrap();
             if device.northbridge {
                 fs::write(folder.join("hwmon/hwmon3/in1_input"), "800\n").unwrap();
             }
@@ -187,7 +195,10 @@ mod tests {
     }
 
     fn names(variables: &[(&'static str, String)]) -> Vec<String> {
-        variables.iter().map(|(name, value)| format!("{name}={value}")).collect()
+        variables
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect()
     }
 
     #[test]
@@ -199,7 +210,10 @@ mod tests {
             "__VK_LAYER_NV_optimus=NVIDIA_only",
         ];
         assert_eq!(names(&environment(&gpus, Choice::Auto).unwrap()), expected);
-        assert_eq!(names(&environment(&gpus, Choice::Discrete).unwrap()), expected);
+        assert_eq!(
+            names(&environment(&gpus, Choice::Discrete).unwrap()),
+            expected
+        );
         assert_eq!(
             names(&environment(&gpus, Choice::Integrated).unwrap()),
             [
@@ -225,7 +239,13 @@ mod tests {
 
     #[test]
     fn nouveau_is_a_mesa_driver() {
-        let gpus = computer(&[INTEGRATED, Device { driver: "nouveau", ..GEFORCE }]);
+        let gpus = computer(&[
+            INTEGRATED,
+            Device {
+                driver: "nouveau",
+                ..GEFORCE
+            },
+        ]);
         assert_eq!(
             names(&environment(&gpus, Choice::Auto).unwrap()),
             ["DRI_PRIME=pci-0000_01_00_0"]
@@ -235,8 +255,14 @@ mod tests {
     #[test]
     fn a_desktop_whose_screen_is_on_the_discrete_one_needs_nothing() {
         let gpus = computer(&[
-            Device { primary: false, ..INTEGRATED },
-            Device { primary: true, ..GEFORCE },
+            Device {
+                primary: false,
+                ..INTEGRATED
+            },
+            Device {
+                primary: true,
+                ..GEFORCE
+            },
         ]);
         assert!(environment(&gpus, Choice::Auto).unwrap().is_empty());
     }
@@ -254,8 +280,15 @@ mod tests {
     fn other_devices_and_processors_of_virtual_machines_are_left_out() {
         let gpus = computer(&[
             INTEGRATED,
-            Device { driver: "vfio-pci", ..GEFORCE },
-            Device { class: "0x040300", address: "0000:01:00.1", ..GEFORCE },
+            Device {
+                driver: "vfio-pci",
+                ..GEFORCE
+            },
+            Device {
+                class: "0x040300",
+                address: "0000:01:00.1",
+                ..GEFORCE
+            },
         ]);
         assert_eq!(gpus.len(), 1);
     }
