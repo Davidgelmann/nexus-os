@@ -1,0 +1,2 @@
+# Rebuilds the initial RAM disk with the files for started snapshots.
+activate-noawait update-initramfs

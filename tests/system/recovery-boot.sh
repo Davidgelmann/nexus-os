@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves in a virtual machine that a broken update can be undone.
 #
-# Usage: tests/system/recovery-boot.sh [--keep DIR] PROGRAM
+# Usage: tests/system/recovery-boot.sh [--initramfs-tools] [--keep DIR] PROGRAM
 #
 # PROGRAM is the built nexus-recoveryd. The test makes a small Ubuntu system on
 # a Btrfs disk image with the layout of the installer and starts it in QEMU:
@@ -15,8 +15,9 @@
 #      is requested in the running system, with a normal restart
 #   6  that system starts too
 #
-#   --keep DIR  keep the disk image, the package cache and the logs in DIR
-#   -h, --help  show this help
+#   --initramfs-tools  make the initial RAM disk with it instead of dracut
+#   --keep DIR         keep the disk image, the package cache and the logs in DIR
+#   -h, --help         show this help
 #
 # Needs root, loop devices and mounts, so run it in a throw-away privileged
 # container of Ubuntu 26.04 with the packages from recovery-boot.packages. Only
@@ -33,12 +34,14 @@ tests="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$tests/../../tools/lib/common.sh"
 
 keep=
+tool=dracut
 while [[ $# -gt 0 ]]; do
     case "$1" in
     --keep)
         keep="$(option_value "$@")"
         shift 2
         ;;
+    --initramfs-tools) tool=initramfs-tools && shift ;;
     -h | --help) print_help "$0" && exit 0 ;;
     -*) die "$EXIT_USAGE" "Unknown option: $1" ;;
     *) break ;;
@@ -79,12 +82,12 @@ results="${keep:-$work/results}"
 mkdir -p -- "$results"
 results="$(realpath -- "$results")"
 image="$results/disk.img"
-rootfs="$results/rootfs.tar"
+rootfs="$results/rootfs-$tool.tar"
 
 if [[ ! -f "$rootfs" ]]; then
     log_info "Downloading and unpacking a small Ubuntu system"
     mmdebstrap --mode=root --variant=minbase --components=main,universe \
-        --include="$(read_list "$tests/recovery-boot-guest.packages" | paste -sd,)" \
+        --include="$(read_list "$tests/recovery-boot-guest.packages" | sed "s/^dracut\$/$tool/" | paste -sd,)" \
         "$UBUNTU_CODENAME" "$results/partial.tar" "$mirror"
     mv -- "$results/partial.tar" "$rootfs"
 fi
@@ -125,6 +128,8 @@ END
 # The files go where the package will put them.
 install -D -m 755 -- "$program" "$root/usr/libexec/nexus-recovery/nexus-recoveryd"
 install -D -m 755 -- "$data/apt-hook" "$root/usr/libexec/nexus-recovery/apt-hook"
+install -D -m 755 -- "$data/initramfs-hook" "$root/usr/share/initramfs-tools/hooks/nexus-recovery"
+install -D -m 755 -- "$data/initramfs-script" "$root/usr/share/initramfs-tools/scripts/local-bottom/nexus-recovery"
 install -D -m 755 -t "$root/etc/grub.d" -- "$data/15_nexus-recovery"
 install -D -m 644 -t "$root/etc/apt/apt.conf.d" -- "$data/80nexus-recovery"
 install -D -m 644 -t "$root/etc/nexus" -- "$data/recovery.conf"
@@ -200,10 +205,14 @@ if [[ ! -e "/dev/disk/by-uuid/$uuid" ]]; then
 fi
 chroot "$root" systemctl enable --quiet nexus-test.service
 # The kernel needs an initial RAM disk for other hardware than this machine.
-echo 'hostonly="no"' >"$root/etc/dracut.conf.d/90-test.conf"
 kernels=("$root"/boot/vmlinuz-*)
 kernel="${kernels[0]##*/vmlinuz-}"
-chroot "$root" dracut --quiet --force "/boot/initrd.img-$kernel" "$kernel"
+if [[ "$tool" == dracut ]]; then
+    echo 'hostonly="no"' >"$root/etc/dracut.conf.d/90-test.conf"
+    chroot "$root" dracut --quiet --force "/boot/initrd.img-$kernel" "$kernel"
+else
+    chroot "$root" update-initramfs -c -k "$kernel"
+fi
 # This does what grub-install does with the signed files, because grub-install
 # needs a mounted FAT file system, which not every build machine has.
 mkdir -p -- "$root/boot/grub" "$work/efi/EFI/BOOT" "$work/efi/EFI/ubuntu"
